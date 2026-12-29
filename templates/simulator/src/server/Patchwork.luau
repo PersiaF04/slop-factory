@@ -6,6 +6,7 @@
 local PatchworkFlight = require("./PatchworkFlight")
 local PatchworkEchoes = require("./PatchworkEchoes")
 local PatchworkSeams = require("./PatchworkSeams")
+local RaidWorld = require("./RaidWorld") -- the raid deck's scale and its grow
 -- SkyQuilt lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
 local SkyQuilt = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.SkyQuilt)
@@ -14,12 +15,12 @@ local SkyQuilt = if game
 local Patchwork = {}
 
 Patchwork.CHECK = 30 -- seconds between event checks
-Patchwork.PLAZA = 80 -- studs round the arcade plaza (and its AFK cloud) the quilt keeps clear
+Patchwork.PLAZA = 110 -- studs (#1756: the 108 plaza's AFK cloud reaches 106 out) round the arcade plaza (and its AFK cloud) the quilt keeps clear
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
 Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
 -- The Iron Sovereign's keep over the hub; the raid (RaidWorld) centres on its deck at y + 2.
-Patchwork.FORTRESS = { x = 0, y = 260, z = 300 }
+Patchwork.FORTRESS = { x = 0, y = 260, z = 300, scale = RaidWorld.SCALE } -- grown, #1756
 -- Floating chunks of mismatched worlds, each a 3x3 quilt of two-tone patches with a Beacon,
 -- in a chain stepping down off the fortress's front (+Z): a glide from one to the next.
 Patchwork.CHUNKS = {
@@ -37,7 +38,8 @@ Patchwork.CHUNKS = {
 	},
 	{ kind = "Quilt", material = "Fabric", colours = { { 60, 170, 160 }, { 230, 180, 60 } } },
 }
-Patchwork.CHAIN = { first = 100, step = 60, drop = 14 } -- studs out from the keep, apart, down
+-- studs out from the keep, apart, down; `first` clears the grown deck's 99-stud half (#1756)
+Patchwork.CHAIN = { first = 130, step = 60, drop = 14 }
 
 export type Point = { x: number, y: number, z: number }
 -- `centre`, `radius` and `ground` (Patchwork.find) give the quilt the island's middle, a circle
@@ -483,7 +485,9 @@ function Patchwork.apply(
 		block(keep, "Handle", v(36, 3, 6), back * cf(38, 58, 0), iron, M.CorrodedMetal)
 		block(keep, "HandleEnd", v(6, 6, 6), back * cf(56, 58, 0), iron, M.CorrodedMetal).Shape =
 			rbx.Enum.PartType.Ball
-		keep.WorldPivot = at * cf(0, 4, 0) -- the deck's top: RaidWorld.site centres the raid here
+		local top = at * cf(0, 4, 0) -- the deck's top: RaidWorld.site centres the raid here
+		RaidWorld.grow(keep, top, f.scale or 1) -- the raid's 198-stud deck (#1756)
+		keep.WorldPivot = top
 		keep.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- seen from anywhere
 		sky.Parent = parent
 		-- The storm: the Lighting's own Atmosphere (or one made for the event) and a grade.

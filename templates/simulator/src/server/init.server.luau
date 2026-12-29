@@ -1312,10 +1312,9 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local InsertService = game:GetService("InsertService")
 local artDeps = {
-	load = function(assetId)
-		return InsertService:LoadAsset(assetId)
+	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
+		return game:GetService("InsertService"):LoadAsset(assetId)
 	end,
 	parent = workspace,
 	new = Instance.new,
@@ -1793,6 +1792,7 @@ remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, 
 end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and (root :: BasePart).Position
@@ -1908,18 +1908,18 @@ if (Config :: any).dive then
 	local DiveScore = require(ReplicatedStorage.Simulator.DiveScore)
 	local diveSync = Instance.new("RemoteEvent")
 	diveSync.Name, diveSync.Parent = "DiveSync", remotes
-	local pads: { [string]: Vector3 } = {}
+	local pads: { [string]: Vector3 }, jumps = {}, {} -- the target pad; the sites' jump pads
 	local function point(name: string): any
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
 	end
-	local dive = require(script.KiteDive).new(
+	dive = require(script.KiteDive).new(
 		diveSpec,
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
 		{
-			jump = function()
-				return point("jump")
+			jumps = function()
+				return jumps
 			end,
 			land = function()
 				return point("land")
@@ -1974,7 +1974,7 @@ if (Config :: any).dive then
 		local land = if diveSpec.land
 			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
 			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
-		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
+		pads.land = land
 		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
 		local function disc(name: string, at: Vector3, hex: string): BasePart
 			local part = Instance.new("Part")
@@ -1988,13 +1988,26 @@ if (Config :: any).dive then
 			return part
 		end
 		disc("DiveTargetPad", land, theme.primary)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
-		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
-		prompt.Parent = disc("DiveJumpPad", pads.jump, theme.accent)
-		prompt.Triggered:Connect(function(player)
-			dive.start(player)
-		end)
+		-- A jump pad per drop site (#1756): the islands after the hub, each higher further out;
+		-- `from`'s pad keeps the tutorial's DiveJumpPad name, the rest are DiveJumpPad<n>.
+		local sites = require(ReplicatedStorage.Simulator.DiveCourse).sites(
+			{ table.unpack(zoneIds, 2) },
+			diveSpec.height
+		)
+		for i, site in sites do
+			local at = marker("ZoneSpawn", table.find(zoneIds, site.zone))
+			if at then
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
+				prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
+				local name = if site.zone == diveSpec.from then "DiveJumpPad" else `DiveJumpPad{i}`
+				prompt.Parent = disc(name, at, theme.accent)
+				prompt.Triggered:Connect(function(player)
+					dive.start(player)
+				end)
+				table.insert(jumps, { x = at.X, y = at.Y, z = at.Z, height = site.height })
+			end
+		end
 	end)
 	remote("DiveFlare", {}, function(player)
 		dive.flare(player)
@@ -2021,6 +2034,8 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the plaza HUD hides for the round's hitters
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -2129,6 +2144,9 @@ _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in the
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
+if dive then
+	dive.wire(tutorials)
+end
 if tangleApi then -- the guided first duel's result card; Again is a practice bot
 	_minigameHub.register("tangle", {
 		card = true,
@@ -2223,18 +2241,7 @@ if Rules.minigames(Config).defence then
 		parent = workspace,
 		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
 		-- part fallback (a place without the map).
-		tree = (function()
-			for _, d in workspace:GetDescendants() do
-				if
-					d:IsA("MeshPart")
-					and d.Parent
-					and d.Parent.Name:match("^WindsweptAutumnTree")
-				then
-					return d
-				end
-			end
-			return nil
-		end)(),
+		tree = World.treeMesh(workspace),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
@@ -2258,6 +2265,7 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
 
@@ -2313,6 +2321,7 @@ if Rules.minigames(Config).obby then
 	local obbySync = Instance.new("RemoteEvent")
 	obbySync.Name, obbySync.Parent = "ObbySync", remotes
 	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local MinigameStats = require(ReplicatedStorage.Simulator.MinigameStats)
 	local function courseOf(zone: string): any?
 		local chest = world.chests[zone]
 		return chest and chest.Parent
@@ -2339,6 +2348,11 @@ if Rules.minigames(Config).obby then
 				end
 			end
 			return n
+		end,
+		tutorial = tutorials,
+		record = function(player, result)
+			local data = saves.get(player)
+			return data and MinigameStats.record(data, result, os.time())
 		end,
 	})
 	for zone, chest in world.chests do
@@ -2387,7 +2401,8 @@ end
 			games = Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 		end
-		local course = World.race(Config, MapKit, rbx, games)
+		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
+		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])
@@ -2404,6 +2419,7 @@ end
 			return seeded:NextNumber()
 		end
 		local lastM: { [Player]: number } = {} -- RaceSpeed attribute dedup (10 Hz writes otherwise)
+		local lastPos: { [Player]: any } = {} -- the path's plausibility anchor (#1902 R8)
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
@@ -2413,6 +2429,9 @@ end
 				for player in lobby do
 					table.insert(racers, player)
 					loop.join(player)
+					lastPos[player] = nil -- a fresh round re-anchors the path bound
+					player:SetAttribute("RaceLap", 1)
+					player:SetAttribute("RaceNext", 1)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
 					-- A guided first run: a leading ghost sets the pace and the meter
@@ -2436,13 +2455,30 @@ end
 					return RaceBot.step(r.bot, RaceTrack, track, len, now, dt, roll)
 				end
 				local root = id.Character and id.Character:FindFirstChild("HumanoidRootPart")
-				return root and root.Position
+				if not root then
+					return nil
+				end
+				-- Return the {x,y,z} the scorers read (a Vector3's .x is nil, which froze
+				-- progress) bound to the fastest legal glide — boost x draft on SPEED —
+				-- so a teleport can never buy a ring (#1902 R8).
+				local at = root.Position
+				local bound = RaceTrack.bound(
+					lastPos[id],
+					{ x = at.X, y = at.Y, z = at.Z },
+					RaceTrack.speedOf(track) * 2 * math.max(dt, 0.05)
+				)
+				lastPos[id] = bound
+				return bound
 			end,
 			speed = function(player, m)
 				if lastM[player] ~= m then
 					lastM[player] = m
 					player:SetAttribute("RaceSpeed", m)
 				end
+			end,
+			prog = function(player, run) -- server progress truth on every pass (#1902 R14)
+				player:SetAttribute("RaceLap", run.lap)
+				player:SetAttribute("RaceNext", run.next)
 			end,
 			sync = function(lobby, field, phase, extra)
 				local loop = field and field.loop
@@ -2487,6 +2523,7 @@ end
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					standings = run.standings,
 					-- The paid podium prize, so the card can draw what it granted
 					-- (#1862). Only when a currency is configured — the hub skips a
 					-- reward it can't pay, and the card must not lie about one.
@@ -2543,7 +2580,7 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
 -- topGustStars leaderboard — the server owns counts, payout and the board.
 local gustBoard

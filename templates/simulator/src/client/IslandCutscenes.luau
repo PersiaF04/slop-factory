@@ -18,6 +18,7 @@ local Mount = {}
 Mount.SETTLE = 5 -- seconds after join before a Zone_ change counts as a new unlock
 Mount.LOADING = 20 -- seconds at most to wait for the loading screen (its cap is 12)
 Mount.RETRY = table.freeze({ wait = 3, tries = 10 }) -- while another scene has the camera
+Mount.STREAM = 1 -- seconds a leg's stream request may wait; the scene never blocks on it
 
 local function point(id: string): CutscenePath.V3?
 	local at = workspace:GetAttribute(`CutsceneAt_{id}`)
@@ -29,6 +30,56 @@ function Mount.mount(env: any)
 	local player = require(script.Parent.ui.CutscenePlayer).new(env)
 	local queue: { () -> CutscenePath.Path? } = {}
 	local asked: { [string]: boolean } = {} -- reported this session, before the stamp comes back
+
+	-- Streaming (#1569): the islands sit outside the 512-stud target radius, so each leg's
+	-- look point is requested while the legs before it play; a late request never holds
+	-- the scene (each wait is capped and the pass runs off the scene's thread). After a
+	-- point's request the leg's eye ray is cast — a parked eye can sit inside a tree
+	-- crown, so it pulls short of whatever the ray hits.
+	local stream = env.stream
+		or function(at: CutscenePath.V3)
+			pcall(function()
+				me:RequestStreamAroundAsync(Vector3.new(at.x, at.y, at.z), Mount.STREAM)
+			end)
+		end
+	local cast = env.cast
+		or function(look: CutscenePath.V3, eye: CutscenePath.V3): number?
+			local a, b = Vector3.new(look.x, look.y, look.z), Vector3.new(eye.x, eye.y, eye.z)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { me.Character }
+			local hit = workspace:Raycast(a, b - a, params)
+			return hit and hit.Distance
+		end
+	local function prefetch(path: CutscenePath.Path)
+		task.spawn(function()
+			local keys = path.keys
+			for _, at in CutscenePath.lookPoints(path) do
+				stream(at)
+				for _, key in keys do
+					if key.look == at then
+						key.eye = CutscenePath.park(key.look, key.eye, cast(key.look, key.eye))
+					end
+				end
+			end
+		end)
+	end
+
+	-- The plaza HUD flashes between the loading screen closing and the intro's first
+	-- frame: hide it until the play() below takes the layers over itself.
+	local hud = env.layers and env.layers.get("HUD")
+	local hudOff = false
+	local function setHud(on: boolean)
+		if not hud then
+			return
+		end
+		if hud:IsA("LayerCollector") then
+			hud.Enabled = on
+		else
+			hud.Visible = on
+		end
+		hudOff = not on
+	end
 
 	-- Where the camera already is: its eye, looking at your character (your kite flies above it).
 	local function home(): CutscenePath.Shot?
@@ -61,19 +112,31 @@ function Mount.mount(env: any)
 			local path = queue[1]()
 			if not path or not pending(path.id) then
 				table.remove(queue, 1) -- no island yet, or already seen: drop it
-			elseif player.play(path, function(skipped)
-				report(path.id, skipped)
-			end) then
-				table.remove(queue, 1)
-				tries = 0
-				return
-			elseif tries < Mount.RETRY.tries then -- another scene has the camera
-				tries += 1
-				task.delay(Mount.RETRY.wait, pump)
-				return
+				if hudOff then
+					setHud(true) -- no cutscene after all: the HUD comes back
+				end
 			else
-				table.remove(queue, 1)
-				tries = 0
+				if hudOff then
+					setHud(true) -- play() snapshots the layers as on, then re-hides them
+				end
+				prefetch(path)
+				if player.play(path, function(skipped)
+					report(path.id, skipped)
+				end) then
+					table.remove(queue, 1)
+					tries = 0
+					return
+				elseif tries < Mount.RETRY.tries then -- another scene has the camera
+					tries += 1
+					task.delay(Mount.RETRY.wait, pump)
+					return
+				else
+					table.remove(queue, 1)
+					tries = 0
+					if hudOff then
+						setHud(true) -- the scene never took over: the HUD comes back
+					end
+				end
 			end
 		end
 	end
@@ -139,6 +202,7 @@ function Mount.mount(env: any)
 			waited += task.wait(0.5)
 		end
 		if pending("intro") and me:GetAttribute("CutscenesReady") == true then
+			setHud(false)
 			local character = me.Character or me.CharacterAdded:Wait()
 			character:WaitForChild("HumanoidRootPart", 10)
 			table.insert(queue, 1, intro)

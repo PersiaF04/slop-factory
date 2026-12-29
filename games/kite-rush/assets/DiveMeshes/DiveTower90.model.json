@@ -1,0 +1,135 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Platform",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          16.074,
+          2.44,
+          16.074
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              88.82,
+              -0.0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": true,
+        "CollisionFidelity": "Hull"
+      }
+    },
+    {
+      "name": "Pillar",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          17.356,
+          88.059,
+          17.303
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.386,
+              44.029,
+              0.245
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": false,
+        "CollisionFidelity": "Box",
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Trim",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          17.907,
+          13.97,
+          11.18
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              1.494,
+              96.985,
+              -2.03
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": false,
+        "CollisionFidelity": "Box",
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}
