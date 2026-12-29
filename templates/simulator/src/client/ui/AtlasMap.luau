@@ -368,7 +368,7 @@ function AtlasMap.mount(d: any)
 		local moved, sum = hasSet and at ~= v.at, 0
 		at, stars, hasSet, kiteLevel = v.at, v.stars or {}, true, v.at
 		for _, k in stars do
-			sum += math.clamp(k, 0, 3)
+			sum += math.clamp(k :: number, 0, 3)
 		end
 		totalStars = v.totalStars or sum
 		if kiteSpring then
