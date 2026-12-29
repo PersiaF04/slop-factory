@@ -4532,6 +4532,17 @@ if raceSpec then
 	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
 end
 
+-- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
+-- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
+if Rules.minigames(Config).obby then
+	local ObbyHud = require(script.ui.ObbyHud)
+	local obbyHud = ObbyHud.mount(ObbyHud.roblox(env))
+	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
+	obbySync.OnClientEvent:Connect(function(state: any)
+		obbyHud.render(if state then state.hud else nil)
+	end)
+end
+
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
 -- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
 -- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
