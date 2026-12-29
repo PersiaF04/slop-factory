@@ -122,10 +122,9 @@ end
 -- (#1862). The race line itself moved into the Roblox top bar's strip (#1862 relayout) —
 -- RaceHud draws on the Topbar layer in Offset px, so it has no slot here.
 local raceCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- the big centred 3-2-1
-local raceBoost = slot(0.2, 0.3, 0.9, 0.74, 0.5, 0.5, 5) -- "BOOST"
 local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
 raceCard.text[2] = 4
-for _, s in { raceCount, raceBoost, raceCard } do
+for _, s in { raceCount, raceCard } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -300,7 +299,6 @@ return {
 	diveCombo = diveCombo,
 	diveReplay = diveReplay,
 	raceCount = raceCount,
-	raceBoost = raceBoost,
 	raceCard = raceCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,

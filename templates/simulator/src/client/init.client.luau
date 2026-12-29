@@ -208,6 +208,7 @@ local env = {
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
+	raceFlying = nil :: any, -- RaceFly's armed read: sky cards hold while the tube runs (#1902)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -264,6 +265,9 @@ local env = {
 			game:GetService("RunService").PreRender:Connect(fn)
 		end,
 		paint = require(script.KitePaint).new(NumberSequence, NumberSequenceKeypoint),
+		inRun = function() -- a minigame session hides your own kite (#1902 R8)
+			return Players.LocalPlayer:GetAttribute(MinigameSession.ATTR) ~= nil
+		end,
 	}),
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
@@ -294,6 +298,10 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 		Fit.apply(card, Slots.zoneCard)
 	end,
 	position = function()
+		-- The race tube crosses altitude bands; no zone card may play mid-run (#1902 R4).
+		if env.raceFlying and env.raceFlying() then
+			return nil
+		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		return root and root.Position
 	end,
@@ -4429,6 +4437,14 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
+-- RaceView hides the menu icons while racing (#1902 round 3): setTopbarEnabled hides
+-- every TopbarPlus ScreenGui, not Roblox's top bar or the race row's own layer.
+env.menus = function(shown: boolean)
+	local tbp: any = TopbarPlus
+	if tbp.setTopbarEnabled then -- the Lune stub is an empty module
+		tbp.setTopbarEnabled(shown)
+	end
+end
 -- Shop and Index by key and pad too (the press only).
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])

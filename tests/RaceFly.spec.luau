@@ -19,4 +19,43 @@ return function(t)
 			"parks back on the pad"
 		)
 	end)
+
+	t.test(
+		"parks at the mouth, waits for a ready rig, leashes to the last ring (#1902 R5)",
+		function()
+			local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
+			t.expect(
+				fly:find("CFrame.lookAt(track[1], track[2])", 1, true) ~= nil,
+				"parks aimed past ring 1"
+			)
+			t.expect(
+				fly:find('state.phase == "racing" and not live', 1, true) ~= nil,
+				"the flag's first sync re-asserts the park"
+			)
+			t.expect(
+				fly:find("workspace.CurrentCamera", 1, true) ~= nil,
+				"arms once character and camera exist"
+			)
+			t.expect(
+				fly:find("if wantArm then", 1, true) ~= nil,
+				"the frame loop retries a late rig"
+			)
+			t.expect(
+				fly:find("S.offSpline", 1, true) ~= nil
+					and fly:find(".radius * 2", 1, true) ~= nil
+					and fly:find("offFor > 1.5", 1, true) ~= nil,
+				"the leash trips past 2 radii for 1.5 s"
+			)
+			t.expect(
+				fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
+					and fly:find("cps[nextI]", 1, true) ~= nil
+					and fly:find("CameraType = Enum.CameraType.Custom", 1, true) ~= nil,
+				"the camera faces the next ring and hands back on disarm"
+			)
+			t.expect(
+				fly:find("lastCp % S.CHECKPOINTS + 1", 1, true) ~= nil,
+				"the leash aims down-tube"
+			)
+		end
+	)
 end

@@ -7,7 +7,7 @@ local RaceHud = require("../templates/simulator/src/client/ui/RaceHud")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
-local function rig()
+local function rig(scale: (() -> number)?)
 	local rbx, made = FakeUi.world()
 	local delays = {}
 	local layers = {}
@@ -23,6 +23,7 @@ local function rig()
 			return layers[name]
 		end,
 		phone = true,
+		scale = scale,
 		delay = function(_t, f)
 			table.insert(delays, f)
 		end,
@@ -38,13 +39,20 @@ local function rig()
 end
 
 return function(t)
-	t.test("the strip row: lobby chip, then badge, Lap and pips", function()
+	t.test("the strip row: badge, Lap and pips; the lobby chip hangs below (#1902 R8)", function()
 		local r = rig()
 		t.expect(r.get("RaceRow").Parent == r.layers.Topbar, "the row rides the top bar")
+		local lobby = r.get("RaceLobby")
+		t.expect(
+			lobby.Parent == r.layers.Topbar and lobby.Position.Y.Offset > 40,
+			"the lobby chip hangs under the strip, clear of the menu icons"
+		)
 		r.hud.render({ phase = "lobby", left = 12, ready = 3 })
-		t.expect(r.get("Lobby").Text == "Race in 0:12 · 3 ready", "the lobby line")
+		t.expect(lobby.Text == "Race in 0:12 · 3 ready", "the lobby line")
+		t.expect(lobby.Visible and r.get("RaceRow").Visible == false, "chip, not row")
 		t.expect(r.get("Go").Visible == false, "no GO yet")
 		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })
+		t.expect(lobby.Visible == false, "the chip folds for the run")
 		t.expect(r.get("Place").Text == "2nd", "the place badge")
 		t.expect(r.get("Place").BackgroundTransparency == 0, "the badge is a plate")
 		t.expect(r.get("Lap").Text == "Lap 2/3", "the lap chip")
@@ -73,6 +81,18 @@ return function(t)
 		t.expect(r.get("Go").Visible == false, "GO pops off")
 	end)
 
+	t.test("a stranded digit flips to GO and pops when racing lands (#1902)", function()
+		local r = rig()
+		r.hud.render({ phase = "count", left = 0.4 }) -- the push stops at "1"
+		t.expect(r.get("Go").Text == "1", "the count's last tick")
+		r.hud.render({ phase = "racing", lap = 1, next = 1, place = 1, of = 4 })
+		t.expect(r.get("Go").Text == "GO!", "racing flips the digit to GO")
+		for _, f in r.delays do
+			f()
+		end
+		t.expect(r.get("Go").Visible == false, "and it pops off")
+	end)
+
 	t.test("an overtake toasts under the row and fades", function()
 		local r = rig()
 		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })
@@ -84,5 +104,22 @@ return function(t)
 			f()
 		end
 		t.expect(r.get("RaceToast").Visible == false, "the toast fades")
+	end)
+
+	t.test("the row takes the device scale — 1.7 on tablet, never under 1 (#1902 R7)", function()
+		local r = rig(function()
+			return 1.7
+		end)
+		r.hud.render({ phase = "lobby", left = 12, ready = 3 })
+		local row, toast = r.get("RaceRow"), r.get("RaceToast")
+		t.expect(
+			row:FindFirstChild("Scale").Scale == 1.7 and toast:FindFirstChild("Scale").Scale == 1.7,
+			"row and toast ride the tablet scale"
+		)
+		local phone = rig(function()
+			return 0.6 -- a viewport under the reference short side
+		end)
+		phone.hud.render({ phase = "lobby", left = 5, ready = 1 })
+		t.expect(phone.get("RaceRow"):FindFirstChild("Scale").Scale == 1, "phones never shrink")
 	end)
 end

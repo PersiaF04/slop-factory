@@ -44,6 +44,9 @@ local function rig(theirsAt)
 			s.step = fn
 		end,
 		paint = KitePaint.new(F.Seq, F.Key),
+		inRun = function()
+			return s.inRun or false
+		end,
 	})
 	ws.ChildAdded:Fire(F.add(ws, s.theirs)) -- a kite built after the mount
 	ws.ChildAdded:Fire(F.add(ws, F.node("Model"))) -- no Flyer: never touched
@@ -110,6 +113,21 @@ return function(t)
 		s.fade.apply({ critters = "faded", reducedMotion = true })
 		s.step(0.016)
 		t.expect(alpha(s.myPets) == fade and alpha(s.theirPets) == fade)
+	end)
+
+	t.test("a session hides your kite and critters until it ends (#1902 R8)", function()
+		local s = rig(v(80, 40, -80))
+		s.gui.ReducedMotionEnabled = true
+		s.inRun = true
+		s.step(0.016)
+		t.expect(
+			alpha(s.mine) == 1 and alpha(s.myPets) == 1,
+			"your kite and critters hide for the run"
+		)
+		t.expect(alpha(s.theirs) == 0, "theirs is untouched")
+		s.inRun = false
+		s.step(0.016)
+		t.expect(alpha(s.mine) == 0 and alpha(s.myPets) == 0, "drawn again after")
 	end)
 
 	t.test("a modelled critter (no Position on a Model) still fades and hides", function()

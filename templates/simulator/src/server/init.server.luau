@@ -2088,7 +2088,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			local key = `{id}_W{week}`
 			weekly[key] = weekly[key]
 				or Leaderboards.new(
-					DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`),
+					store(function()
+						return DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`)
+					end),
 					{
 						pageSize = 5,
 						maxPages = 1,
@@ -2353,11 +2355,14 @@ end);
 			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
 				tutorials.finish(player, "race") -- finishing a race flags its guided run
-				local gap = RaceGhost.write(saves.get(player), track.id, run.time)
+				-- A capped-out run never writes the track's best (#1902 R5: the cap's DNF).
+				local gap = if run.dnf
+					then nil
+					else RaceGhost.write(saves.get(player), track.id, run.time)
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
-					outcome = if run.place == 1 then "win" else "loss",
+					outcome = if run.dnf then "dnf" elseif run.place == 1 then "win" else "loss",
 					rewards = if prizes.prizes[run.place]
 						then {
 							{ currency = prizes.currency, amount = prizes.prizes[run.place] },
@@ -2368,7 +2373,10 @@ end);
 					place = run.place,
 					time = run.time,
 					gap = gap,
-					tip = if missed > 0 then missed .. " rings missed" else "",
+					tip = if run.dnf
+						then "ran out of time"
+						elseif missed > 0 then missed .. " rings missed"
+						else "",
 				}
 			end,
 		})
@@ -2402,7 +2410,12 @@ end);
 			local last = os.clock()
 			while true do
 				local now = os.clock()
-				round.tick(now, now - last)
+				-- A throw inside tick would kill the loop and strand the phase at
+				-- "racing" forever (#1902 R6): warn and keep ticking, like Starfall.
+				local ok, err = pcall(round.tick, now, now - last)
+				if not ok then
+					warn("Race tick:", err)
+				end
 				last = now
 				task.wait(0.1)
 			end
