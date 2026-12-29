@@ -182,7 +182,7 @@ function TapWind.mount(env: any, o: Opts)
 		local label = current :: TextLabel
 		label.Text = WindTap.text(gains, o.currency, Feedback.short)
 		label.TextSize = math.round(Theme.size("heading", phone))
-		motion.scale(label, "punch") -- every gain slams the number in, so each tap lands
+		motion.scale(label, "slam") -- every gain slams the number in, so each tap lands
 		local at = UDim2.fromOffset(base.X, base.Y - WindTap.LIFT - WindTap.rise(gains)) -- device-check: ignore (a pop's point, not HUD layout)
 		if new then
 			label.Position = at
