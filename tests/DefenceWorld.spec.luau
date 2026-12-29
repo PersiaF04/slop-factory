@@ -46,7 +46,9 @@ return function(t)
 				t.expect(g <= h * math.sqrt(2) or n == 1, `a hole in the ground at {x},{z}`)
 			end
 		end
-		t.expect(#plan.ground + #plan.kerbs <= 100, "part budget: " .. #plan.ground + #plan.kerbs)
+		-- Structural, not decor: ground strips and kerbs follow the path's grid lines. The Meadow
+		-- board (#1893) has 11 main legs plus the branch against the old 7, measured at 131.
+		t.expect(#plan.ground + #plan.kerbs <= 140, "part budget: " .. #plan.ground + #plan.kerbs)
 	end)
 	t.test("kerbs line the channel's edge on the ground side", function()
 		local plan, h = DefenceWorld.floor(), L.PATH_WIDTH / 2

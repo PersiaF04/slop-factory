@@ -15,8 +15,10 @@ local DefenceDressing = {}
 local L = DefenceLayout
 
 DefenceDressing.BUDGET = 420 -- parts at most; checked by the spec
-DefenceDressing.CHEVRON_STEP = 14 -- studs between route chevrons
-DefenceDressing.TREE_STEP = 15 -- grid spacing of tree candidates
+-- The Meadow board (#1893) is 3.3x the old plateau's area with 2.7x its route length, so
+-- the chevron and tree spacings grew to keep about the old part count under the budget.
+DefenceDressing.CHEVRON_STEP = 24 -- studs between route chevrons (was 14 on 180 x 140)
+DefenceDressing.TREE_STEP = 30 -- grid spacing of tree candidates (was 15 on 180 x 140)
 DefenceDressing.TREE_CLEAR = 11 -- a tree stands this far from any route centreline
 DefenceDressing.COLOURS = {
 	rock = { 98, 94, 88 },
