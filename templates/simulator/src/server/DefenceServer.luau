@@ -157,7 +157,9 @@ function DefenceServer.start(ctx: any)
 			end
 		end
 	end
-	ctx.remote("DefenceJoin", {}, function(player, _)
+	-- The pad prompt's join, also GoMinigame's `entered` for "defence" (a Go is already a
+	-- join intent; making the player press the prompt after the move takes two presses).
+	local function joinRun(player: Player)
 		if not solo[player] and ctx.tutorials and ctx.tutorials.enter(player, "defence") then
 			local body = bodies() -- the pad's prompt, first time: a solo guided run
 			local tApi, tRun = DefenceRun.new(DefenceServer.deps(ctx, body, true))
@@ -182,6 +184,9 @@ function DefenceServer.start(ctx: any)
 				MinigameSession.enter(player, "defence")
 			end
 		end
+	end
+	ctx.remote("DefenceJoin", {}, function(player, _)
+		joinRun(player)
 	end)
 	-- The spot arguments: {uid, pad} (the old client) or {uid, x, z} — a board point
 	-- the run snaps and validates. Bounds only; DefenceMaps.canPlace is the real check.
@@ -295,6 +300,8 @@ function DefenceServer.start(ctx: any)
 			task.wait(0.25)
 		end
 	end)
+	local go: any = api -- the run's sealed table can't take a field under strict
+	go.joinRun = joinRun -- GoMinigame's `entered` for "defence" joins the run itself
 	return api
 end
 
