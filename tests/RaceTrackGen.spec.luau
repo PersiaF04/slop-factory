@@ -47,4 +47,35 @@ return function(t)
 			t.expect(Gen.unlock(n) > Gen.unlock(n - 1), `track {n} unlocks later`)
 		end
 	end)
+
+	t.test("race xp opens a new circuit forever; the day picks a Track of the Day", function()
+		t.expect(Gen.count(1) == 1 and Gen.count(15) == 6 and Gen.count(17) == 7, "levels open")
+		t.expect(Gen.level(25 * 99 ^ 2) == 100, "the race level runs past MinigameStats' 50")
+		t.expect(Gen.count(Gen.level(1e9)) > 1000, "a long career keeps opening circuits")
+		local seen = {}
+		for day = 20000, 20059 do
+			local n = Gen.daily(day)
+			t.expect(n >= 1 and n <= 60 and n == Gen.daily(day), `day {day} picks one track`)
+			seen[n] = true
+		end
+		local kinds = 0
+		for _ in seen do
+			kinds += 1
+		end
+		t.expect(kinds > 30, `sixty days pick {kinds} different tracks`)
+		local data = { minigames = { race = { xp = 25 * 16 ^ 2 } }, raceDaily = -1 } -- level 17
+		t.expect(Gen.pick({}, 20000) == 1, "a first race flies the Grand Sky Tour")
+		t.expect(Gen.pick(data, 20000) == Gen.daily(20000), "then today's Track of the Day")
+		data.raceDaily = 20000
+		t.expect(Gen.pick(data, 20000) == 7, "once it's done, the newest circuit opened")
+		t.expect(Gen.find("grand") == 1 and Gen.find("gen42") == 42, "synced ids map back")
+		t.expect(Gen.find("gen3") == nil and Gen.find("nope") == nil, "unknown ids don't")
+	end)
+
+	t.test("save v8 adds the Sky Race's best laps and leaves raceBest alone", function()
+		local Rules = require("../templates/simulator/src/shared/Rules")
+		local data = Rules.migrations[7]({ raceBest = { meadow = 128 } })
+		t.expect(next(data.raceLaps) == nil and data.raceDaily == -1, "nothing raced yet")
+		t.expect(data.raceBest.meadow == 128, "the old courses' times are kept")
+	end)
 end

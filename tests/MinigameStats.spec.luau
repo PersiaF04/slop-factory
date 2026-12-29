@@ -60,7 +60,7 @@ return function(t)
 		)
 	end)
 
-	t.test("fresh saves have no minigames; v6 saves migrate to v7 with progress kept", function()
+	t.test("fresh saves have no minigames; v6 saves migrate on with progress kept", function()
 		local schema = SaveSchema.new({
 			version = Config.saveVersion,
 			defaults = Rules.defaults(Config),
@@ -68,7 +68,10 @@ return function(t)
 		})
 		t.expect(next(schema:fresh().minigames) == nil, "fresh")
 		local data = schema:load({ _version = 6, rebirths = 2, tutorials = { race = true } }) :: any
-		t.expect(data._version == 7 and data.rebirths == 2 and data.tutorials.race, "kept")
+		t.expect(
+			data._version == Config.saveVersion and data.rebirths == 2 and data.tutorials.race,
+			"kept"
+		)
 		t.expect(type(data.minigames) == "table" and next(data.minigames) == nil, "empty table")
 	end)
 end
