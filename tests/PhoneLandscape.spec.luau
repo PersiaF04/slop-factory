@@ -16,21 +16,6 @@ local KNOWN: { [string]: { string } } = {
 		"pass[2]: touch target 165x21",
 		"skip: touch target 225x27",
 	},
-	grow = {
-		"expand: touch target 127x21",
-		"home: touch target 127x21",
-		"indexButton: touch target 127x21",
-		"seeds[1]: touch target 127x21",
-		"seeds[2]: touch target 127x21",
-		"seeds[3]: touch target 127x21",
-		"seeds[4]: touch target 127x21",
-		"seeds[5]: touch target 127x21",
-		"store[1]: touch target 127x21",
-		"store[2]: touch target 127x21",
-		"store[3]: touch target 127x21",
-		"trade: touch target 127x21",
-		"visit: touch target 127x21",
-	},
 }
 
 local function findings(slots: any): { string }
