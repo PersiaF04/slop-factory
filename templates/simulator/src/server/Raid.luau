@@ -14,6 +14,7 @@ export type Deps = {
 	ended: ((won: boolean, joined: { Player }, dealt: { [Player]: number }) -> ())?, -- damage each
 	publish: ((player: Player, state: any) -> ())?, -- RaidSync push for the HUD
 	joinedRaid: ((player: Player) -> ())?, -- a player's first tap this raid (analytics)
+	session: any?, -- shared/MinigameSession: marks the joined "in a game" while the raid runs
 }
 
 Raid.PARTY = 4 -- the HUD's party list: the top four by taps (client RaidHud.PARTY)
@@ -82,6 +83,9 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 	-- A player who left drops off the party list (the win already skips them: no save).
 	function self.forget(player: Player)
 		taps[player], dirty = nil, true
+		if deps.session then
+			deps.session.leave(player, "raid")
+		end
 	end
 
 	-- A RaidSync for one player now (a late joiner sees the raid that is running).
@@ -94,6 +98,9 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		local list = {}
 		for p in joined do
 			table.insert(list, p)
+			if deps.session then
+				deps.session.leave(p, "raid")
+			end
 			if won then
 				deps.pay(p, currency, raid.win)
 				deps.pay(p, config.train.currency, deps.income(p) * 60 * raid.winMinutes)
@@ -131,6 +138,9 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 	function self.rejoin(player: Player): boolean
 		if live then
 			joined[player] = true
+			if deps.session then
+				deps.session.enter(player, "raid")
+			end
 		end
 		return live
 	end
@@ -145,6 +155,9 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		end
 		if not joined[player] then
 			joined[player] = true
+			if deps.session then
+				deps.session.enter(player, "raid")
+			end
 			deps.pay(player, currency, raid.join)
 			if deps.joinedRaid then
 				deps.joinedRaid(player)

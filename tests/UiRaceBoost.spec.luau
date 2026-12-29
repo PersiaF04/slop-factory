@@ -87,8 +87,11 @@ return function(t)
 	end)
 
 	t.test("the button places and scales off the live jump button (#1902 R7)", function()
-		local jump =
-			{ AbsolutePosition = { X = 1000, Y = 600 }, AbsoluteSize = { X = 120, Y = 120 } }
+		local jump = {
+			AbsolutePosition = { X = 1000, Y = 600 },
+			AbsoluteSize = { X = 120, Y = 120 },
+			Visible = true,
+		}
 		local r = rig(false, jump)
 		r.hud.render({ meter = 0.5, drafted = 0 })
 		local box, scale = r.get("RaceBoost"), r.get("Scale")
@@ -98,13 +101,22 @@ return function(t)
 			`face is 0.75x the jump ({RaceBoost.SIZE * scale.Scale} >= 81)`
 		)
 		t.expect(
-			math.abs(box.Position.X.Offset - (jump.AbsolutePosition.X - px / 2 - 8)) < 0.01
+			box.Parent ~= jump
+				and math.abs(box.Position.X.Offset - (jump.AbsolutePosition.X - px / 2 - 8)) < 0.01
 				and box.Position.Y.Offset < jump.AbsolutePosition.Y,
-			"left of and above the jump"
+			"stays in our own ScreenGui, left of and above the jump (#1902 R16)"
+		)
+		local none = rig(false) -- no jump: the scale-anchored arc spot, never stale px
+		none.hud.render({ meter = 0.5, drafted = 0 })
+		local nb = none.get("RaceBoost")
+		t.expect(
+			nb.Position.X.Scale == 1 and nb.Position.X.Offset == -150,
+			"no jump keeps the scale-anchored arc spot"
 		)
 		local small = rig(false, { -- the A06's 70 px jump: inside the vh band
 			AbsolutePosition = { X = 600, Y = 240 },
 			AbsoluteSize = { X = 70, Y = 70 },
+			Visible = true,
 		})
 		small.hud.render({ meter = 0.5, drafted = 0 })
 		local face = RaceBoost.SIZE * small.get("Scale").Scale

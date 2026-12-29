@@ -85,6 +85,12 @@ return function(t)
 		w.flight.flare()
 		w.fall(240)
 		t.expect(math.abs(w.root.AssemblyLinearVelocity.Y + SPEC.fall.glide) < 0.5, "a glide")
+		w.flight.start({ seed = 7, drop = AT.drop, land = AT.land, tutorial = true })
+		w.fall(240)
+		t.expect(math.abs(w.root.AssemblyLinearVelocity.Y + SPEC.fall.tuck * 0.5) < 1, "half")
+		w.flight.flare()
+		w.fall(240)
+		t.expect(math.abs(w.root.AssemblyLinearVelocity.Y + SPEC.fall.glide) < 0.5, "glide")
 		w.humanoid.FloorMaterial = roblox.Enum.Material.Grass
 		w.root.AssemblyLinearVelocity = V.zero
 		w.step(1 / 60)
