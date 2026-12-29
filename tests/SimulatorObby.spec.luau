@@ -4,11 +4,13 @@
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
 local ObbySession = require("../templates/simulator/src/server/ObbySession")
+local Tutorials = require("../templates/simulator/src/shared/Tutorials")
 
 local function rig()
 	local s = {
 		attr = {} :: { [any]: string? },
 		sent = {} :: { { any } },
+		save = { tutorials = { obby = true } }, -- normal rigs are past the guided run
 		now = 100.0,
 		at = roblox.Vector3.new(0, 50, 0) :: any,
 	}
@@ -42,6 +44,15 @@ local function rig()
 		end,
 		steps = function()
 			return 7
+		end,
+		tutorial = Tutorials.new({
+			save = function()
+				return s.save
+			end,
+			push = function() end,
+		}),
+		record = function(_, result)
+			return { id = "obby", stars = result.stars }
 		end,
 	})
 	s.obby = obby
@@ -83,6 +94,23 @@ return function(t)
 			"the result ride the last push"
 		)
 		t.expect(last.result.time == 130 - 100, "the run clock")
+	end)
+
+	t.test("the guided climb relaxes par, refuses skips, saves and plays a card", function()
+		local s = rig()
+		s.save.tutorials.obby = nil -- a first climb
+		s.obby.step("ana" :: any, "meadow", 1)
+		t.expect(s.sent[#s.sent].hud.par == 7 * Obby.PAR_STEP * Obby.TUTORIAL_PAR, "easier par")
+		s.obby.chest("ana" :: any, "meadow")
+		t.expect(not s.save.tutorials.obby, "the chest cannot skip the flag")
+		s.obby.step("ana" :: any, "meadow", 1)
+		s.obby.step("ana" :: any, "meadow", 2)
+		s.obby.chest("ana" :: any, "meadow")
+		local last = s.sent[#s.sent]
+		t.expect(
+			s.save.tutorials.obby == true and last.card.stars == last.result.stars,
+			"saved card"
+		)
 	end)
 
 	t.test("fall-out, walking off and dropping each end the session", function()

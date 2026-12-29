@@ -4546,6 +4546,7 @@ if Rules.minigames(Config).obby then
 	obbySync.OnClientEvent:Connect(function(state: any)
 		obbyHud.render(if state then state.hud else nil)
 	end)
+	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
 end
 
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the

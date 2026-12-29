@@ -13,6 +13,7 @@ local Obby = {}
 
 Obby.ID = "obby" -- the MinigameSession attribute's value (MinigameList's row)
 Obby.PAR_STEP = 7 -- a clean step is ~7 s: par for the live course
+Obby.TUTORIAL_PAR = 1.5 -- the guided first climb's easier clock: half as much again
 
 export type Run = {
 	zone: string,
@@ -22,6 +23,7 @@ export type Run = {
 	deaths: number,
 	t0: number,
 	par: number,
+	guided: boolean?,
 }
 export type Deps = {
 	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
@@ -31,6 +33,8 @@ export type Deps = {
 	course: (zone: string) -> any?, -- the zone's SkyObby model (its bounds are the course)
 	stage: (zone: string) -> number, -- the zone's 1-based stage number
 	steps: (zone: string) -> number, -- the course's checkpoint count
+	tutorial: any?, -- shared Tutorials server API: enter/advance
+	record: ((player: Player, result: any) -> any?)?, -- MinigameStats.record for the card
 }
 
 function Obby.new(deps: Deps)
@@ -48,12 +52,12 @@ function Obby.new(deps: Deps)
 		}
 	end
 
-	local function finish(player: Player, _run: Run, why: string, result: any?)
+	local function finish(player: Player, _run: Run, why: string, result: any?, card: any?)
 		runs[player] = nil
 		if deps.session then
 			deps.session.leave(player, "obby")
 		end
-		deps.send(player, { hud = nil, ended = why, result = result })
+		deps.send(player, { hud = nil, ended = why, result = result, card = card })
 	end
 
 	-- A step or chest touch starts the run if none is live (the first step or the chest).
@@ -63,6 +67,7 @@ function Obby.new(deps: Deps)
 			return run
 		end
 		local of = deps.steps(zone)
+		local guided = deps.tutorial ~= nil and deps.tutorial.enter(player, Obby.ID)
 		run = {
 			zone = zone,
 			stage = deps.stage(zone),
@@ -70,7 +75,8 @@ function Obby.new(deps: Deps)
 			of = of,
 			deaths = 0,
 			t0 = deps.now(),
-			par = of * Obby.PAR_STEP,
+			par = of * Obby.PAR_STEP * (if guided then Obby.TUTORIAL_PAR else 1),
+			guided = guided,
 		}
 		runs[player] = run
 		if deps.session then
@@ -87,6 +93,10 @@ function Obby.new(deps: Deps)
 		end
 		if ObbyStage.reach(run.cp, k) then
 			run.cp = k
+			local event = if k == 1 then "step" elseif k == 2 then "checkpoint" else nil
+			if run.guided and event then
+				deps.tutorial.advance(player, Obby.ID, event)
+			end
 			deps.send(player, { hud = hudOf(run, deps.now()) })
 		end
 	end
@@ -96,14 +106,19 @@ function Obby.new(deps: Deps)
 		local run = begin(player, zone)
 		local time, stars = deps.now() - run.t0, 0
 		stars = ObbyStage.stars({ par = run.par } :: any, time, run.deaths)
-		finish(player, run, "chest", {
+		if run.guided and deps.tutorial then
+			deps.tutorial.advance(player, Obby.ID, "finish")
+		end
+		local result = {
 			stage = run.stage,
 			time = time,
 			deaths = run.deaths,
 			checkpoint = run.cp,
 			of = run.of,
 			stars = stars,
-		})
+		}
+		local card = if run.guided and deps.record then deps.record(player, result) else nil
+		finish(player, run, "chest", result, card)
 	end
 
 	function self.leave(player: Player) -- the player dropped (PlayerRemoving)

@@ -7,9 +7,16 @@
 local TutorialScript = {}
 
 export type Step = { id: string, text: string, aim: string?, ["until"]: string }
+export type InputStep = Step & { touch: string?, gamepad: string? }
 
-local S = function(id: string, text: string, aim: string?, event: string): Step
+local S = function(id: string, text: string, aim: string?, event: string): InputStep
 	return { id = id, text = text, aim = aim, ["until"] = event }
+end
+
+-- A step whose core verb changes with the input in hand; keyboard stays the base text.
+local I = function(step: InputStep, touch: string, gamepad: string): InputStep
+	step.touch, step.gamepad = touch, gamepad
+	return step
 end
 
 TutorialScript.STEPS = table.freeze({
@@ -47,8 +54,12 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Beat the clock for stars", nil, "finish"),
 	},
 	obby = {
-		S("start", "Jump onto the first step", "Step1", "step"),
-		S("check", "Touch a flag to save your spot", nil, "checkpoint"),
+		I(
+			S("start", "Press Space to hit the first step", "Step1", "step"),
+			"Tap jump to hit the first step",
+			"Press A to hit the first step"
+		),
+		S("check", "Touch the next step to save your spot", "Step2", "checkpoint"),
 		S("chest", "Reach the chest at the top", "ObbyChest", "finish"),
 	},
 	raid = {
@@ -60,11 +71,21 @@ TutorialScript.STEPS = table.freeze({
 		S("earn", "Train to earn Breeze fast", "trainButton", "earn"),
 		S("crown", "Top the board to wear the crown", nil, "finish"),
 	},
-} :: { [string]: { Step } })
+} :: { [string]: { InputStep } })
 
 -- The step list for a minigame, or nil when it has no scripted run.
-function TutorialScript.steps(id: string): { Step }?
+function TutorialScript.steps(id: string): { InputStep }?
 	return TutorialScript.STEPS[id]
+end
+
+-- The step's line for the input in hand: keyboard text is the default, touch and gamepad
+-- carry their own short copy when a step needs the verb named.
+function TutorialScript.text(step: InputStep, preferred: string?): string
+	local input = if preferred == "touch"
+		then step.touch
+		elseif preferred == "gamepad" then step.gamepad
+		else nil
+	return input or step.text
 end
 
 -- The step `index` would be at after `event`: the same index when the event is not the
