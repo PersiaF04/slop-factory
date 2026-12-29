@@ -1248,8 +1248,8 @@ Rules.AFK = {
 	gift = 120, -- trains a gift drops into the pot
 	x = 0,
 	y = 8, -- the pad's top surface; a ramp from the plaza climbs to it
-	z = -52,
-	size = 24,
+	z = -86, -- (#1756) off the 108-stud plaza's back edge, a 12-stud ramp run out
+	size = 40, -- 24 -> 40: 2.8x the pad to rest on, sized to the bigger plaza
 }
 Rules.AFK_TEXT = {
 	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
@@ -1630,11 +1630,12 @@ function Rules.pinataHits(config: any): number
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
-	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+	return math.max(1, math.floor((pinata.pot or 90) / (pinata.orbs or 30))) -- spec defaults
 end
 -- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
+-- 120: the climb is 3x longer (21 checkpoints, was 7; #1756 O3), so the pay is 3x the old 40.
 function Rules.obbyReward(config: any): number
-	return (Rules.minigames(config).obby or {}).reward or 40
+	return (Rules.minigames(config).obby or {}).reward or 120
 end
 function Rules.obbyLeft(data: any, config: any, zone: string, now: number): number
 	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600
@@ -1888,10 +1889,10 @@ function Rules.gustCatch(config: any, now: number): (boolean, number)
 	return into < gust.window, gust.every - into
 end
 function Rules.starPay(config: any): number
-	return (Rules.minigames(config).gust or {}).pay or 15
+	return (Rules.minigames(config).gust or {}).pay or 8
 end
 function Rules.starCount(config: any): number
-	return (Rules.minigames(config).gust or {}).stars or 30
+	return (Rules.minigames(config).gust or {}).stars or 120
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
@@ -1980,7 +1981,7 @@ end
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
--- v7 the per-minigame stats (shared/MinigameStats, #1756).
+-- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2005,6 +2006,10 @@ Rules.migrations = {
 	end,
 	[6] = function(data: any): any -- v7: no minigame played yet
 		data.minigames = data.minigames or {}
+		return data
+	end,
+	[7] = function(data: any): any -- v8: on the Sky Atlas's first level, no stars yet
+		data.atlas = data.atlas or { at = 1, stars = {} }
 		return data
 	end,
 }
@@ -2056,6 +2061,7 @@ function Rules.defaults(config: any): { [string]: any }
 		kites = {},
 		tutorials = {}, -- shared/Tutorials: minigame ids whose guided first run is done (#1611)
 		minigames = {}, -- shared/MinigameStats: best, stars, xp and level per minigame (#1756)
+		atlas = { at = 1, stars = {} }, -- server/AtlasServer: the next unplayed level, best stars
 	}
 end
 

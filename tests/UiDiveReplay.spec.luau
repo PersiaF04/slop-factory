@@ -52,7 +52,8 @@ return function(t)
 		r.replay.result({ dist = 40, radius = 12, score = 100, best = 2100 })
 		local miss = r.get("Grade").Text == "Missed the island"
 		t.expect(miss and r.get("Watch").Visible, "miss → Watch")
-		r.replay.result({ dist = 5, radius = 12, score = 900, best = 2100, fast = true })
+		-- 8 studs: on the pad, past the 5-stud bullseye of the upscaled 21-stud pad (#1756)
+		r.replay.result({ dist = 8, radius = 21, score = 900, best = 2100, fast = true })
 		t.expect(r.get("Grade").Text == "On the pad" and r.get("Watch").Visible, "fast → Watch")
 	end)
 

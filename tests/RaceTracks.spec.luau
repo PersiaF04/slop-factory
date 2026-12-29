@@ -4,7 +4,6 @@
 local R = require("../templates/simulator/src/shared/RaceTrack")
 local TRACKS = require("../templates/simulator/src/shared/RaceTracks")
 
-local CRUISE = 130 -- studs/s, #1958's free-flight cruise the laps are sized for
 -- The eight island centres (x, z) and the map's spread (x -2,400..2,200, z -1,200..2,800).
 local ISLES = { { -224, 207 }, { 833, -232 }, { 2168, 73 }, { 1974, 1412 } }
 for _, c in { { 699, 2752 }, { -1117, 2340 }, { -2340, 901 }, { -1589, -1120 } } do
@@ -25,7 +24,7 @@ return function(t)
 		local grand = TRACKS[1]
 		local len = R.length(grand)
 		t.expect(len >= 12000 and len <= 16000, `a whole-map lap ({math.floor(len)})`)
-		local race = R.LAPS * len / CRUISE
+		local race = R.LAPS * len / R.speedOf(grand)
 		t.expect(race >= 95 and race <= 125, `~2 min at cruise ({math.floor(race)} s)`)
 		for _, c in ISLES do
 			local near = math.huge
