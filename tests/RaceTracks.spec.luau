@@ -1,6 +1,7 @@
 -- The six Kite Race circuits (#1756 R1): real laps, unlock order, tubes tighten. The Meadow
 -- Loop is a world-stud course across the Kite Rush map (#1756): it measured ~900 studs off
--- the pad before, so its lap is held to the cross-map range and a 90-150 s race instead.
+-- the pad before, so its lap is held to the cross-map range and a 90-150 s race instead;
+-- the later five follow the same pattern round their own islands.
 local R = require("../templates/simulator/src/shared/RaceTrack")
 local TRACKS = require("../templates/simulator/src/shared/RaceTracks")
 
@@ -29,11 +30,10 @@ return function(t)
 		t.expect(#TRACKS == 6, "six tracks")
 		for _, track in TRACKS do
 			local len = R.length(track)
-			-- The later five are still pad-sized loops until #1756 redraws them.
-			t.expect(
-				track.id == "meadow" or (len > 700 and len < 1300),
-				`{track.id} lap {math.floor(len)}`
-			)
+			-- World-stud courses across the map now (#1756): each race at cruising lasts
+			-- 90-150 s, not the old ~900-stud laps.
+			local race = R.LAPS * len / R.speedOf(track)
+			t.expect(race >= 90 and race <= 150, `{track.id} races {math.floor(race)} s`)
 			for i = 0, 99 do
 				t.expect(R.at(track, i / 100).y > track.radius, `{track.id} dips into the ground`)
 			end
