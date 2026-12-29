@@ -102,23 +102,13 @@ function RaceView.mount(env: any, remotes: any)
 	-- The sync pushes at most once a second; the lobby and the 3-2-1 tick locally.
 	local phase, ready, countTo = nil, 0, 0
 	local lap, nextCp = 1, 1
-	-- While the run is on, the main HUD's ScreenGui hides — the race UI lives on Panels,
-	-- so the counters, menu rail and Journey column stop fighting it (#1881 capture).
-	local hudGui = (env.layers.get("HUD") :: any).Parent -- the stage box's ScreenGui
-	-- The TopbarPlus menu icons (Shop/Index/Spin/Play/Codes/Settings) share the strip
-	-- with the race row — they hide for the run too (#1902 round 3). RaceView's own
-	-- Topbar-layer row is a different ScreenGui and survives.
-	local menus = env.menus
+	-- The plaza HUD and menu icons hide for the whole session through PlazaHide
+	-- (init.client), the rule every minigame shares; the race UI lives on Panels.
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
 		if type(state) ~= "table" or state.id ~= "race" then
 			return
 		end
 		phase = state.phase
-		local hub = phase == "lobby" or phase == "closed" or phase == nil
-		hudGui.Enabled = hub
-		if menus then
-			menus(hub)
-		end
 		bind(phase == "racing")
 		if state.countdown then
 			ready, countTo = state.ready or 0, os.clock() + state.countdown

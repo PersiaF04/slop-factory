@@ -167,7 +167,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		touch = Device.read().touch,
 		Fit = Fit,
 		slot = Slots.defenceTray,
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
 		text = Defence.TEXT.tray,
 		tap = function(button: any, fn: () -> ())
 			button.Activated:Connect(fn)

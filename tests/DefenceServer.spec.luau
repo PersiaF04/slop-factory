@@ -57,4 +57,26 @@ return function(t)
 		t.expect(save.tutorials.defence and not tutorials.active("ana", "defence"), "finished")
 		t.expect(#paid == 1 and paid[1].amount == Defence.reward(3).breeze, "the normal reward")
 	end)
+
+	-- #1893: the session attribute that hides the plaza HUD follows the client's HUD gate.
+	t.test("the session holds while in a live run on the island, and lets go otherwise", function()
+		t.expect(DefenceServer.keepsSession(true, false, true), "playing on the island")
+		t.expect(not DefenceServer.keepsSession(true, false, false), "walked off the island")
+		t.expect(not DefenceServer.keepsSession(true, true, true), "the run is over")
+		t.expect(not DefenceServer.keepsSession(false, false, true), "dropped from the run")
+	end)
+
+	t.test("on the island: the footprint plus a 14 stud lip, 24 studs up or down", function()
+		local v = function(x, y, z)
+			return { X = x, Y = y, Z = z }
+		end
+		local centre, size = v(100, 50, -200), v(200, 10, 160) -- r = 100 + 14
+		t.expect(Defence.onIsland(centre :: any, size :: any, v(100, 54, -200) :: any), "centre")
+		t.expect(Defence.onIsland(centre :: any, size :: any, v(213, 54, -200) :: any), "lip")
+		t.expect(
+			not Defence.onIsland(centre :: any, size :: any, v(215, 54, -200) :: any),
+			"past it"
+		)
+		t.expect(not Defence.onIsland(centre :: any, size :: any, v(100, 75, -200) :: any), "above")
+	end)
 end

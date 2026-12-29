@@ -38,10 +38,37 @@ return function(t)
 		end
 	end)
 
-	t.test("the main HUD's ScreenGui hides for the run (#1881 capture)", function()
+	-- PlazaHide (#1893): one rule hides the plaza HUD and menu icons in every minigame; the
+	-- Defence capture of 12-29 showed the plaza HUD over a game that never got the race's copy.
+	t.test("the plaza HUD hides for every minigame session, and games draw on Game", function()
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local at = init:find("-- PlazaHide (#1893)", 1, true)
+		t.expect(at ~= nil, "the PlazaHide rule")
+		local body = init:sub(at, at + 700)
+		t.expect(
+			body:find("watch(player, MinigameSession.ATTR", 1, true) ~= nil,
+			"on the attribute"
+		)
+		t.expect(body:find("hudGui.Enabled = not active", 1, true) ~= nil, "the HUD hides")
+		t.expect(body:find("env.menus(not active)", 1, true) ~= nil, "the menu icons hide")
 		local view = fs.readFile("templates/simulator/src/client/RaceView.luau")
-		t.expect(view:find("hudGui.Enabled", 1, true) ~= nil, "the HUD layer toggles")
+		t.expect(view:find("hudGui.Enabled", 1, true) == nil, "no per-game copy of the rule")
 		local hud = fs.readFile("templates/simulator/src/client/ui/RaceHud.luau")
 		t.expect(hud:find('d.layer("Panels")', 1, true) ~= nil, "race UI rides Panels")
+		for _, file in
+			{
+				"DefenceView",
+				"DefencePlacement",
+				"RaidView",
+				"StarfallMount",
+				"ui/ObbyHud",
+			}
+		do
+			local src = fs.readFile(`templates/simulator/src/client/{file}.luau`)
+			t.expect(
+				src:find('layers.get("HUD")', 1, true) == nil,
+				`{file} stays off the plaza HUD`
+			)
+		end
 	end)
 end
