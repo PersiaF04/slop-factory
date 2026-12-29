@@ -21,6 +21,10 @@ RaceFly.BANK, RaceFly.DEADZONE = 0.35, 0.15 -- roll into a turn; stick dead zone
 -- The only assist (#1902 R10): an idle NUDGE rad/s turn toward the next ring, and
 -- only after NUDGE_IDLE s of no input — any input wins at once.
 RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.3, 0.4
+-- The GO/respawn seat (#1902 R11): GRACE s of no wrong-way/missed flags while the
+-- nudge runs hot at NUDGE_HOT rad/s, so the racer lands pointed at the gate.
+RaceFly.GRACE, RaceFly.NUDGE_HOT = 2, 0.6
+RaceFly.LEAN = math.rad(-68) -- the prone glide pose: head toward the flight
 -- The flyover (#1902 R10): INTRO_N shots INTRO_S s over the course, INTRO_LIFT up.
 RaceFly.INTRO_N, RaceFly.INTRO_S, RaceFly.INTRO_LIFT = 6, 7, 26
 
@@ -45,7 +49,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local pos: Vector3?, base: CFrame? = nil, nil -- the racer's spot and heading
 	local held = { left = 0, right = 0, up = 0, down = 0 }
 	local stickX, stickY = 0, 0 -- the gamepad's left stick, analog
-	local far, lastInput = 0, 0 -- the stray timer; the last input's clock
+	local far, lastInput, grace = 0, 0, 0 -- stray clock; input clock; post-respawn grace
 	local trackP = table.clone(RaceTracks[1])
 	trackP.points = {}
 	for i, w in track do
@@ -83,8 +87,10 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	-- Park at the mouth — set at arm and re-asserted on the first racing sync, so a
 	-- late arm or mid-count respawn can't strand the run off the line (#1902 R5).
 	local function park()
-		pos, base = track[1], CFrame.lookAt(track[1], track[2])
-		far, stickX, stickY = 0, 0, 0
+		-- Face the first ring's offset centre — GO and every re-park seat the
+		-- racer on it, not on the bare spline (#1902 R11).
+		pos, base = track[1], CFrame.lookAt(track[1], cps[nextI])
+		far, stickX, stickY, grace = 0, 0, 0, RaceFly.GRACE
 	end
 	local function rootPart(): BasePart?
 		local character = player.Character
@@ -266,20 +272,22 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					* CFrame.Angles(0, turn * RaceFly.YAW * dt, 0)
 					* CFrame.Angles(tilt * RaceFly.PITCH * dt, 0, 0)
 				base = face
-			elseif live and os.clock() - lastInput > RaceFly.NUDGE_IDLE then
-				-- The only assist: an idle nudge toward the NEXT ring. Any input wins.
+			elseif live and (grace > 0 or os.clock() - lastInput > RaceFly.NUDGE_IDLE) then
+				-- The only assist: an idle nudge toward the NEXT ring — input still
+				-- wins (it's the other branch). It runs hot through the grace window.
 				local ring = cps[nextI]
 				local d0 = face.LookVector
 				local d1 = S.steer(
 					{ x = d0.X, y = d0.Y, z = d0.Z },
 					{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z },
-					RaceFly.NUDGE * dt
+					(if grace > 0 then RaceFly.NUDGE_HOT else RaceFly.NUDGE) * dt
 				)
 				face = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
 				base = face
 			end
 			local d = face.LookVector
 			if live then -- frozen at the line until the flag drops
+				grace = math.max(0, grace - dt)
 				at += d * speed * dt
 				pos = at
 				-- The return rule: past 6 radii or 250 studs from the next ring for
@@ -293,28 +301,43 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				local snap
 				snap, far = S.returnIn(far2, far, dt)
 				if snap then
-					local lastCp = ((nextI - 2) % S.CHECKPOINTS) + 1
-					local cp = cps[lastCp]
+					-- returnTo keeps ring 1's respawn at the line — ring N was a lap
+					-- ahead, and the chord to ring 1 crossed the loop (#1902 R11).
+					local rp = S.returnTo(trackP, nextI)
+					local cp = Vector3.new(rp.x, rp.y, rp.z)
 					pos, far = cp, 0
 					at = cp
-					base = CFrame.lookAt(cp, ring)
+					base = CFrame.lookAt(cp, ring) -- face the gate to pass
 					face = base :: CFrame
-					d = face.LookVector -- face down-course to the ring to pass
+					d = face.LookVector
+					grace = RaceFly.GRACE
 				end
-				-- Attributes the race HUD reads (names agreed with the R-HUD lane).
+				-- Attributes the race HUD reads (names agreed with the R-HUD lane):
+				-- grace keeps wrong-way/missed quiet right after a seat (#1902 R11).
 				local pp = { x = at.X, y = at.Y, z = at.Z }
-				player:SetAttribute("RaceMissed", S.missed(trackP, nextI, pp) or nil)
+				player:SetAttribute(
+					"RaceMissed",
+					if grace <= 0 then (S.missed(trackP, nextI, pp) or nil) else nil
+				)
 				player:SetAttribute("RaceReturn", if far2 then math.max(0, 3 - far) else nil)
 				player:SetAttribute(
 					"RaceWrongWay",
-					S.wrongWay(
-						{ x = d.X, y = d.Y, z = d.Z },
-						{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z }
-					) or nil
+					if grace <= 0
+						then (S.wrongWay(
+							{ x = d.X, y = d.Y, z = d.Z },
+							{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z }
+						) or nil)
+						else nil
 				)
 			end
-			-- A slight visual bank into the turn; the heading itself never rolls.
-			rig:PivotTo(CFrame.lookAt(at, at + d) * CFrame.Angles(0, 0, turn * RaceFly.BANK))
+			-- A slight bank into the turn over a prone lean — the rig reads as a
+			-- gliding kite, not an upright avatar floating (#1902 R11). The heading
+			-- itself never rolls or pitches: both are pose only.
+			rig:PivotTo(
+				CFrame.lookAt(at, at + d)
+					* CFrame.Angles(0, 0, turn * RaceFly.BANK)
+					* CFrame.Angles(RaceFly.LEAN, 0, 0)
+			)
 			anchor.AssemblyAngularVelocity = Vector3.zero
 			anchor.AssemblyLinearVelocity = if live then d * speed else Vector3.zero
 			-- The camera: the flyover while the lobby and count run (skippable once

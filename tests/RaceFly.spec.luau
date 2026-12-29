@@ -37,11 +37,11 @@ return function(t)
 		)
 	end)
 
-	t.test("parks at the mouth, waits for a ready rig, rides the rail (#1902 R5+R9)", function()
+	t.test("parks facing the first ring; respawns seat on course (#1902 R5+R11)", function()
 		local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
 		t.expect(
-			fly:find("u, ox, oy, stickX, stickY = 0, 0, 0, 0, 0", 1, true) ~= nil,
-			"the park resets the rail's u and the offset"
+			fly:find("CFrame.lookAt(track[1], cps[nextI])", 1, true) ~= nil,
+			"the park faces the first ring's offset centre, not the bare spline"
 		)
 		t.expect(
 			fly:find('state.phase == "racing" and not live', 1, true) ~= nil,
@@ -53,25 +53,19 @@ return function(t)
 		)
 		t.expect(fly:find("if wantArm then", 1, true) ~= nil, "the frame loop retries a late rig")
 		t.expect(
-			fly:find("S.advance(u, speed, dt, lapLen)", 1, true) ~= nil
-				and fly:find("S.clampOff(", 1, true) ~= nil
-				and fly:find("S.frame(trackP", 1, true) ~= nil,
-			"u advances the spline; the offset stays walled"
+			fly:find("S.returnTo(trackP, nextI)", 1, true) ~= nil,
+			"a stray respawns at the last gate - the line for ring 1, never ring N"
 		)
 		t.expect(
-			fly:find("right * ox + up * oy", 1, true) ~= nil
-				and fly:find("OFF_MAX", 1, true) ~= nil
-				and fly:find("SLIDE", 1, true) ~= nil,
-			"position is spline + right*x + up*y, clamped"
+			fly:find("grace = RaceFly.GRACE", 1, true) and fly:find("NUDGE_HOT", 1, true) ~= nil,
+			"a seat gets the grace window with a hot nudge"
 		)
+		t.expect(fly:find("RaceFly.LEAN", 1, true) ~= nil, "the prone glide pose")
 		t.expect(
-			fly:find("Thumbstick1", 1, true) ~= nil and fly:find("Angles(0, 0, -ix", 1, true) ~= nil,
-			"the stick steers; the rig banks into the slide"
+			fly:find("Thumbstick1", 1, true) ~= nil and fly:find("RaceFly.BANK", 1, true) ~= nil,
+			"the stick steers; the rig banks into the turn"
 		)
-		t.expect(
-			fly:find("S.leash(", 1, true) == nil and fly:find("S.offSpline(", 1, true) == nil,
-			"no leash: the rail can't be left"
-		)
+		t.expect(fly:find("S.leash(", 1, true) == nil, "no leash: the countdown is the only snap")
 		t.expect(
 			fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
 				and fly:find("cps[nextI]", 1, true) ~= nil

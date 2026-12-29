@@ -222,6 +222,17 @@ function RaceTrack.missed(track: Track, k: number, p: P): boolean
 	return past > track.radius
 end
 
+-- Where a stray respawns: at the last gate's ring — for ring 1 that's the start
+-- line, NOT ring N (ring k - 1 wraps to the course's end: a full lap ahead and a
+-- chord back across the loop, the ~6 s respawn -> wrong-way -> return cycle
+-- captured on #1902 R11).
+function RaceTrack.returnTo(track: Track, k: number): P
+	if k <= 1 then
+		return RaceTrack.at(track, 0)
+	end
+	return RaceTrack.ring(track, k - 1)
+end
+
 -- The intro flyover (#1902 R9): `n` shots `lift` studs above the spline, each
 -- looking down-course — the camera's sweep of the course before GO.
 function RaceTrack.flyover(track: Track, n: number, lift: number): { { eye: P, look: P } }

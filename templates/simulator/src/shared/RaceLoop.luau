@@ -100,7 +100,8 @@ function RaceLoop.new(S: any, track: any)
 	end
 
 	-- Place for `id`: finishers take the next place in order, the rest rank by
-	-- RaceTrack.ahead (0 when `id` isn't racing).
+	-- RaceTrack.ahead — tied on (lap, next), the bounded pos nearer the shared
+	-- gate wins, so place tracks where a racer actually is (#1902 R11).
 	function api.place(id: any): number
 		local r = racers[id]
 		if not r then
@@ -115,7 +116,12 @@ function RaceLoop.new(S: any, track: any)
 		end
 		local ahead = 0
 		for _, q in order do
-			if q.place or (q ~= r and S.ahead(q.run, r.run)) then
+			local qFirst = q.place ~= nil or (q ~= r and S.ahead(q.run, r.run))
+			if not qFirst and q ~= r and not S.ahead(r.run, q.run) and r.pos and q.pos then
+				local g = S.ring(track, r.run.next)
+				qFirst = dsq(q.pos, g) < dsq(r.pos, g)
+			end
+			if qFirst then
 				ahead += 1
 			end
 		end

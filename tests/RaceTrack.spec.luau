@@ -180,6 +180,13 @@ return function(t)
 		t.expect(R.stray(SQUARE, p(300, 40, 5), ring), "far from the ring")
 	end)
 
+	t.test("returnTo respawns at the last gate — the line for ring 1 (#1902 R11)", function()
+		local r1, start = R.returnTo(SQUARE, 1), R.at(SQUARE, 0)
+		t.expect(r1.x == start.x and r1.z == start.z, "ring 1's respawn is the line, not ring N")
+		local r3, g2 = R.returnTo(SQUARE, 3), R.ring(SQUARE, 2)
+		t.expect(r3.x == g2.x and r3.y == g2.y and r3.z == g2.z, "else the last gate's ring")
+	end)
+
 	t.test("returnIn holds three seconds of stray, then snaps", function()
 		local snap, for_ = R.returnIn(true, 0, 1.0)
 		t.expect(not snap and for_ == 1.0, "one second stray warns")

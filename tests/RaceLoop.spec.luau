@@ -62,4 +62,16 @@ return function(t)
 		l.drop("a")
 		t.expect(l.racer("a") == nil and l.place("b") == 1, "drop reorders")
 	end)
+
+	t.test("tied on the gate, place follows the bounded pos (#1902 R11)", function()
+		local l = RaceLoop.new(S, track)
+		l.join("a")
+		l.join("b")
+		l.pass("a", cp(1), 0)
+		l.pass("b", cp(1), 0) -- both on gate 2
+		l.racer("a").pos, l.racer("b").pos = S.ring(track, 2), cp(1)
+		t.expect(l.place("a") == 1 and l.place("b") == 2, "nearer the gate ranks ahead")
+		l.racer("b").pos = S.ring(track, 2) -- same spot, same gate: a real tie
+		t.expect(l.place("a") == 1 and l.place("b") == 1, "a dead heat ties")
+	end)
 end
