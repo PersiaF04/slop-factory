@@ -609,6 +609,7 @@ local SPECS = {
 	ZoneGen = require("./ZoneGen.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
+	ZoneWorld = require("./ZoneWorld.spec"),
 }
 
 local passed, failed = 0, 0

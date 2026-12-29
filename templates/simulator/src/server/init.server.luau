@@ -756,6 +756,7 @@ local welcome = WelcomeHold.start({
 })
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
+local skyZones: any = nil -- the generated zones' islands (server/ZoneWorld, #1756), likewise
 
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
@@ -865,6 +866,14 @@ task.spawn(function()
 				end
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
+				end
+				if skyZones then -- generated zones (#1756): built and flagged near the farthest
+					local far = Rules.farthest(Config, saved)
+					skyZones.ensure(far)
+					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
+						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
+					end
+					player:SetAttribute("ZoneReach", far)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
@@ -1427,9 +1436,17 @@ local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
 end
+-- The endless sky (#1756): generated zones past the spec (shared/ZoneGen) build lazily near the
+-- farthest zone anyone owns (server/ZoneWorld); zone remotes take their ids up to ZoneGen.MAX.
+skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace)
+skyZones.gen = require(ReplicatedStorage.Simulator.ZoneGen)
+function skyZones.arg(value: any): boolean
+	return type(value) == "string" and #value <= 16 and skyZones.gen.number(Config, value) ~= nil
+end
 
-remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("UnlockZone", { skyZones.arg }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
+		skyZones.ensure(Rules.farthest(Config, data))
 		questProgress(player, data, "unlockZone", 1)
 		local first = Tour.firstZone(Config)
 		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
@@ -1727,6 +1744,11 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
 	local character = player.Character
 	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
+	local far = Rules.isUnlocked(Config, data, zoneId) and skyZones.landing(zoneId)
+	if far then -- a generated island (#1756): stream it in before the character arrives
+		landing = far
+		pcall(player.RequestStreamAroundAsync, player, far.Position, 10)
+	end
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
@@ -1749,7 +1771,7 @@ require(script.Cutscenes).start({
 	spawn = task.spawn,
 	wait = task.wait,
 })
-remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("EnterZone", { skyZones.arg }, function(player, data, zoneId)
 	enterZone(player, data, zoneId)
 end)
 -- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is only
@@ -1780,13 +1802,13 @@ remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
 		analytics.custom(player, "InvitePrompted", 1)
 	end
 end)
-remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("MapFly", { skyZones.arg }, function(player, data, zoneId)
 	if enterZone(player, data, zoneId) then
-		analytics.custom(player, "ZoneMapFlew", table.find(zoneIds, zoneId) :: number)
+		analytics.custom(player, "ZoneMapFlew", skyZones.gen.number(Config, zoneId) :: number)
 	end
 end)
 -- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
-remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("Warp", { skyZones.arg }, function(player, data, zoneId)
 	if perkOf(player, "warp") > 0 then
 		enterZone(player, data, zoneId)
 	end
