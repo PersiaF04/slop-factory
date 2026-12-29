@@ -311,6 +311,7 @@ local SPECS = {
 	UiQuestBoard = require("./UiQuestBoard.spec"),
 	Race = require("./Race.spec"),
 	RaceView = require("./RaceView.spec"),
+	RaceFly = require("./RaceFly.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
