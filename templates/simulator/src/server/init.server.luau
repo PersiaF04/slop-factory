@@ -2373,6 +2373,12 @@ end);
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					-- The paid podium prize, so the card can draw what it granted
+					-- (#1862). Only when a currency is configured — the hub skips a
+					-- reward it can't pay, and the card must not lie about one.
+					reward = if prizes.currency and prizes.prizes[run.place]
+						then { amount = prizes.prizes[run.place], currency = prizes.currency }
+						else nil,
 					tip = if run.dnf
 						then "ran out of time"
 						elseif missed > 0 then missed .. " rings missed"
