@@ -20,7 +20,6 @@ local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
-local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -33,7 +32,6 @@ local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
-local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
@@ -275,6 +273,7 @@ local env = {
 }
 -- The #1756 split: client views read init's shared locals from env (docs/client-modules.md).
 env.remotes, env.player, env.gui = remotes, player, gui -- gui: the HUD layer's Stage box
+env.palette = palette -- the spec's hex palette
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
@@ -1183,147 +1182,14 @@ require(script.ui.JumpSkin).mount({
 	spawn = task.spawn,
 	wait = task.wait,
 })
--- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
--- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
--- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
--- button; E and ButtonL2 hold the pull on keyboard and pad.
-if Config.train.gust then
-	local start, release = remotes:WaitForChild("PullStart"), remotes:WaitForChild("PullRelease")
-	local pulling = false
-	local function pull(down: boolean)
-		if down ~= pulling then
-			pulling = down
-			if down then
-				(start :: RemoteEvent):FireServer()
-			else
-				(release :: RemoteEvent):FireServer()
-				if env.comboMeter then -- a pull is a hands-on Train tap too (#1203)
-					env.comboMeter.tapped()
-				end
-			end
-		end
-	end
-	trainButton.MouseButton1Down:Connect(function()
-		pull(true)
-	end)
-	trainButton.MouseButton1Up:Connect(function()
-		pull(false)
-	end)
-	trainButton.MouseLeave:Connect(function() -- a thumb sliding off lets go
-		pull(false)
-	end)
-	Actions.bind(ContextActionService, "GustPull", {
-		title = Rules.PULL_TEXT.hold,
-		keyboard = { Enum.KeyCode.E },
-		gamepad = { Enum.KeyCode.ButtonL2 },
-		menu = true, -- the Train button is the touch target
-	}, function(state)
-		pull(state == Enum.UserInputState.Begin)
-	end)
-	task.spawn(function()
-		while true do
-			local seed = workspace:GetAttribute("GustSeed")
-			if seed then
-				local cue = Gust.cue(workspace:GetServerTimeNow(), seed)
-				trainButton.Text = if cue.perfect
-					then Rules.PULL_TEXT.release
-					else Rules.PULL_TEXT.hold
-			end
-			task.wait(0.05)
-		end
-	end)
-	-- Gust ribbons (#852 lane B): each gust is a streak of wind sweeping across the sky above the
-	-- player, right overhead as it passes (Gust.ribbon), so the Perfect moment shows on the sky.
-	-- Drawn locally each frame, never sent; it drops out while the frame rate is low-end.
-	local ribbon = Instance.new("Part")
-	ribbon.Name, ribbon.Anchored, ribbon.CanCollide, ribbon.CanQuery =
-		"GustRibbon", true, false, false
-	ribbon.Color, ribbon.CastShadow, ribbon.Material, ribbon.Size =
-		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
-	local fps = 60
-	game:GetService("RunService").RenderStepped:Connect(function(dt)
-		fps = Device.smoothFps(fps, dt)
-		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local phase = if seed and not Device.read(fps).lowEnd
-			then Gust.ribbon(workspace:GetServerTimeNow(), seed)
-			else nil
-		if phase and root and camera then
-			local right = camera.CFrame.RightVector
-			local at = (root :: BasePart).Position + Vector3.new(0, 16, 0) + right * phase * 60
-			ribbon.CFrame = CFrame.lookAt(at, at + right)
-			ribbon.Transparency = 0.15 + 0.85 * phase * phase -- fades in, brightest overhead, out
-			ribbon.Parent = workspace
-		else
-			ribbon.Parent = nil
-		end
-	end)
+-- Gust Riding (#852, spec train.gust): client/GustView holds Train to pull and draws ribbons.
+env.trainButton, env.hue = trainButton, HUE -- HUE: the menu colour families
+env.settings = function() -- the live Accessibility settings (a sync replaces the table)
+	return settings
 end
--- Sky Rings (#852 lane D, spec rings): the open trail's rings, drawn locally above the train pad
--- from the shared clock, seed and anchor (SkyRings.spot, where the server judges them). Flying the
--- kite (a game's `KiteAt` attribute, else the character) through the next ring sends PassRing
--- once; the server checks it and pays the shower. The next ring glows in the accent colour.
-if Config.rings then
-	local spec, beads = Config.rings, 12
-	local passRing = remotes:WaitForChild("PassRing") :: RemoteEvent
-	local hoops, run, shown = {}, { trail = -1, next = 1 }, nil :: number?
-	for i = 1, spec.count do
-		local hoop = Instance.new("Model")
-		hoop.Name = `SkyRing{i}`
-		for _ = 1, beads do
-			local bead = Instance.new("Part")
-			bead.Shape, bead.Anchored, bead.CanCollide, bead.CanQuery =
-				Enum.PartType.Ball, true, false, false
-			bead.CastShadow, bead.Material, bead.Size = false, Enum.Material.Neon, Vector3.one * 1.2
-			bead.Parent = hoop
-		end
-		hoops[i] = hoop
-	end
-	local function paintHoops(n: number)
-		for i, hoop in hoops do
-			hoop.Parent = if run.trail == n and i < run.next then nil else workspace
-			local colour = if i == run.next
-				then Color3.fromHex(palette.accent)
-				else Color3.new(1, 1, 1)
-			for _, bead in hoop:GetChildren() do
-				local part = bead :: BasePart
-				part.Color = colour
-			end
-		end
-	end
-	game:GetService("RunService").RenderStepped:Connect(function()
-		local seed, at = workspace:GetAttribute("RingSeed"), workspace:GetAttribute("RingAnchor")
-		local n = SkyRings.trail(spec, workspace:GetServerTimeNow())
-		if not (seed and at and n) then
-			for _, hoop in hoops do
-				hoop.Parent = nil
-			end
-			shown = nil
-			return
-		end
-		local anchor = { x = at.X, y = at.Y, z = at.Z }
-		if shown ~= n then -- a new trail: place its rings once, each facing along the trail
-			shown, run.trail, run.next = n, n, 1
-			for i, hoop in hoops do
-				local spot = SkyRings.spot(spec, anchor, n, i, seed)
-				for b, bead in hoop:GetChildren() do
-					local a = b / beads * 2 * math.pi
-					local part, ring = bead :: BasePart, Vector3.new(0, math.cos(a), math.sin(a))
-					part.Position = Vector3.new(spot.x, spot.y, spot.z) + ring * spec.radius
-				end
-			end
-			paintHoops(n)
-		end
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local kite = player:GetAttribute("KiteAt") or (root and (root :: BasePart).Position)
-		local through = kite
-			and SkyRings.flyBy(spec, run, n, { x = kite.X, y = kite.Y, z = kite.Z }, anchor, seed)
-		if through then
-			passRing:FireServer(through)
-			paintHoops(n)
-		end
-	end)
-end
+require(script.GustView).mount(env)
+-- Sky Rings (#852 lane D, spec rings): client/RingsView draws the trail and sends PassRing.
+require(script.RingsView).mount(env)
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local trainSize = trainButton:FindFirstChildOfClass("UITextSizeConstraint")
@@ -3867,40 +3733,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- GustCombo (a miss drops it to 0), so every rise is a burst on Train and a short notice.
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local perfects = player:GetAttribute("GustCombo") or 0
-		player:GetAttributeChangedSignal("GustCombo"):Connect(function()
-			local combo = player:GetAttribute("GustCombo") or 0
-			if combo > perfects then
-				local burst = Gust.burst(combo)
-				note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
-				local opts =
-					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
-				Feedback.play(gui, "Perfect", burst.kind, opts)
-				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, not motion.enabled())
-				local camera = workspace.CurrentCamera
-				if edge and camera then
-					local view = camera.ViewportSize
-					local rim = make("Frame", {
-						Name = "WindBurst",
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						ZIndex = 20,
-					}, gui.Parent) -- the screen's edge, not the Stage box's
-					local stroke = make("UIStroke", {
-						Color = Color3.new(1, 1, 1),
-						Thickness = edge.width * math.min(view.X, view.Y),
-						Transparency = 0.2,
-					}, rim)
-					local fade = TweenInfo.new(edge.seconds)
-					game:GetService("TweenService")
-						:Create(stroke, fade, { Transparency = 1 })
-						:Play()
-					task.delay(edge.seconds, rim.Destroy, rim)
-				end
-			end
-			perfects = combo
-		end)
+		require(script.GustView).burst(env) -- the Perfect burst on Train (#1756 split)
 		-- Gust Catch (#888): CatchSync carries your star count; the notice pill shows the window
 		-- countdown and your haul while stars rain.
 	end
@@ -4475,7 +4308,7 @@ require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, function(ac
 	hudGui.Enabled = not active
 	env.menus(not active)
 end)
--- Shop and Index by key and pad too (the press only).
+require(script.ui.MinigameResult).mount(env, remotes)
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
 	Actions.bind(ContextActionService, `Menu_{menu}`, {

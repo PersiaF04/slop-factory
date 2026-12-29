@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: every rebirth multiplies every gust again }
-saveVersion: 8 # v8: the farthest generated zone bought (data.reach, #1756); v6 and v7 only add defaults
+saveVersion: 9 # v9: the farthest generated zone bought (data.reach, #1756); v6-v8 only add defaults
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
 # Streaming (#1569): the ~2,000-stud quilt keeps a 512-stud window per player so a low-end
@@ -247,23 +247,28 @@ atlas:
     - zone: aurora
       types: [tangle, dive, obby, rings, gust, race, dive, obby, rings, gust, tangle, rings, race, obby, defence]
       difficulty: [4.2, 4.3, 4.4, 4.6, 4.7, 4.8, 5.0, 5.1, 5.2, 6.2, 4.6, 4.2, 5.2, 5.7, 6.4]
-# Kite Dive (#1167): Storm Peak's jump pad drops you 700 studs over the target pad on the hub's
-# plaza, east of the raid deck that floats over its centre (240 back toward the peak). Dive through 6 rings, open the kite between 45 and 75 studs
-# up for a Perfect flare (25-120 is Good) and glide onto the pad. Pays (10 + 5 a ring) Trains,
-# x3 Perfect / x2 Good, a quarter off the pad; the best 5 dives of the last 10 minutes show.
+# Kite Dive (#1167): Storm Peak's jump pad drops you 1600 studs over the target pad on the hub's
+# plaza, east of the raid deck that floats over its centre (640 back toward the peak). Dive through
+# 18 rings, open the kite between 45 and 75 studs up for a Perfect flare (25-120 is Good) and glide
+# onto the pad. Pays (15 + 3 a ring) Trains, x3 Perfect / x2 Good, a quarter off the pad; the best 5
+# dives of the last 10 minutes show. Upscaled (#1756, from 700 high, 240 drift, 6 rings, a 12-stud
+# pad, 40 s, 10 + 5 a ring): every island after the hub up to the Reef and beyond (DiveCourse.sites)
+# has a jump pad, `height` from Windy Cliffs and 200 higher each site further out; the drift keeps
+# the Cliffs' drop 500 studs off their island. A peak dive takes ~25 s (was ~14), so a full dive pays
+# 69 Trains (was 40): the same Trains a second. `limit` grows with the 2200-stud top site.
 dive:
   name: Kite Dive
   from: peak
   land: { x: 120, y: 100.4, z: 310 }
-  height: 700
-  drift: 240
-  pad: 12
-  rings: { count: 6, radius: 12 }
+  height: 1400
+  drift: 640
+  pad: 21
+  rings: { count: 18, radius: 12 }
   fall: { dive: 80, tuck: 140, glide: 14, steer: 55 }
   flare: { perfect: [45, 75], good: [25, 120] }
-  pay: { base: 10, ring: 5, miss: 0.25, mult: { perfect: 3, good: 2, late: 1 } }
+  pay: { base: 15, ring: 3, miss: 0.25, mult: { perfect: 3, good: 2, late: 1 } }
   cooldown: 15
-  limit: 40
+  limit: 100
   board: { size: 5, seconds: 600 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
 # Kite Workshop (#852): a Perfect Pull or a Sky Rings run may drop a part (rarity-weighted); one per

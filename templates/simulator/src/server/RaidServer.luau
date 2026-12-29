@@ -4,7 +4,6 @@
 -- init.server.luau, which every lane touches; init only calls `start` when the spec has a raid.
 local Raid = require("./Raid")
 local RaidWorld = require("./RaidWorld")
-
 local RaidServer = {}
 RaidServer.PAD = 8 -- studs from a pad's centre that count as standing on it
 
@@ -186,10 +185,58 @@ function RaidServer.start(ctx: any)
 		end,
 		session = ctx.session, -- MinigameSession: the plaza HUD hides for joined raiders
 	})
+	local practicePad = nil
+	local total = math.max(1, math.floor(Config.event.raid.taps * ctx.phases.PRACTICE.hp))
+	local tut = ctx.tutorials
+	local joined: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local function joinPractice(player: Player)
+		local free = ctx.hub.game(player) == nil
+		if free and (tut.active(player, "raid") or tut.enter(player, "raid")) then
+			ctx.hub.begin(player, "raid", "tutorial")
+		end
+	end
+	local function hitPractice(player: Player)
+		joinPractice(player)
+		if ctx.hub.game(player) ~= "raid" and not ctx.hub.begin(player, "raid", "play") then
+			return
+		end
+		if ctx.hub.current(player) == "result" then -- only Again re-arms practice
+			return
+		end
+		joined[player] = joined[player] or 0
+		joined[player] += 1 -- every practice hit weighs one; Hammer weighting stays in the live raid
+		tut.advance(player, "raid", "shield") -- a veteran's advance is a no-op
+		if joined[player] < total then
+			return
+		end
+		tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
+		local breeze = math.floor(total * ctx.gainOf(player, ctx.saves.get(player) or {}))
+		local reward = { currency = Config.train.currency, amount = breeze }
+		local result = { score = joined[player], outcome = "win", rewards = { reward } }
+		ctx.hub.finish(player, "raid", result)
+		joined[player] = nil
+		local dome = practicePad.Dome -- a broken dome fades, then reforms for the next round
+		dome.Transparency = 1
+		task.delay(2, function()
+			dome.Transparency = 0.3
+		end)
+	end
+	ctx.hub.register("raid", {
+		stars = { 1, math.ceil(total / 2), total },
+		again = function() end, -- the shield is already up for another practice round
+	})
+	practicePad = RaidWorld.shields(rbx, site, centre, 1)[1]
+	practicePad.Parent.Name = "PracticeShield"
+	local cf = centre * CFrame.new(-46, 0, -32) -- the west wall pocket, clear of the rings
+	practicePad.CFrame, practicePad.Dome.CFrame = cf, cf
 	ctx.remote("RaidTap", { "boolean?" }, function(player, _, dive)
 		local part = RaidServer.root(player)
+		if part and RaidServer.padAt({ practicePad }, part.Position) then
+			hitPractice(player)
+			return
+		end
 		local index = part and RaidServer.padAt(pads, part.Position)
-		if index then
+		if index and tut.done(player, "raid") then -- the first raid is practice only
 			raid.tap(player, index, dive == true, os.time())
 		end
 	end)
@@ -213,6 +260,27 @@ function RaidServer.start(ctx: any)
 			local now = os.time()
 			raid.tick(now)
 			hazard(raid.state(now).phase, now)
+			for _, player in Players:GetPlayers() do -- walking away pauses practice until re-entry
+				local part = RaidServer.root(player)
+				local d = part and part.Position - centre.Position
+				local away = not d
+					or math.max(math.abs(d.X), math.abs(d.Z)) > RaidWorld.SITE.size / 2
+					or math.abs(d.Y) > 20
+				if not away and not tut.active(player, "raid") and not tut.done(player, "raid") then
+					joinPractice(player) -- fortress entry starts the locked first run
+				end
+				if part and RaidServer.padAt({ practicePad }, part.Position) then
+					tut.advance(player, "raid", "join") -- the plate itself moves step 1
+				end
+				if away and tut.active(player, "raid") then
+					tut.leave(player)
+					tut.publish(player)
+				end
+				if ctx.hub.game(player) == "raid" and away then
+					ctx.hub.leave(player)
+					joined[player] = nil
+				end
+			end
 			task.wait(1)
 		end
 	end)

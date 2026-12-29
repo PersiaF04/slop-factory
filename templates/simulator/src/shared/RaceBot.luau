@@ -1,6 +1,7 @@
 --!strict
 -- RaceBot (#1756 R2, #1862): the "Patchwork Pilots" — lobby-filler racers that fly the
--- spline at 0.9–1.0 of SPEED, seeded, and spend a boost on the straights. Pure: the
+-- spline at 1.0–1.08 of the track's speed (#1902 R15), seeded, and spend a boost on the
+-- straights (0.9–1.0 strung a two-minute cross-map field 13 s apart, #1756). Pure: the
 -- server calls step(bot, now, dt) every tick for the bot's position on the tube.
 local RaceBot = {}
 

@@ -3,14 +3,15 @@ local D = require("../templates/simulator/src/shared/DiveCourse")
 
 return function(t)
 	t.test("five sites from the early zones, one more every 3 dive levels", function()
-		local sites = D.sites({ "meadow", "dunes", "canyon", "glacier", "storm", "space" })
+		local sites = D.sites({ "meadow", "dunes", "canyon", "glacier", "storm", "space" }, 1400)
 		t.expect(#sites == 5 and sites[1].unlock == 1 and sites[5].unlock == 13, "unlock levels")
-		t.expect(sites[5].height > sites[1].height, "further out drops higher")
+		-- from the spec's base, RISE higher each site out (#1756: the base was a fixed 500)
+		t.expect(sites[1].height == 1400 and sites[5].height == 1400 + 4 * D.RISE, "higher out")
 		t.expect(
 			#D.open(sites, 1) == 1 and #D.open(sites, 7) == 3 and #D.open(sites, 99) == 5,
 			"opens"
 		)
-		t.expect(#D.sites({ "a", "b" }) == 2, "fewer zones, fewer sites")
+		t.expect(#D.sites({ "a", "b" }, 1400) == 2, "fewer zones, fewer sites")
 	end)
 
 	t.test("the daily seed holds all day and turns at midnight UTC", function()

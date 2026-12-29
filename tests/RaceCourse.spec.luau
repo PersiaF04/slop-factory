@@ -23,5 +23,21 @@ return function(t)
 			course:find("COLORS.next", 1, true) and course:find("COLORS.far", 1, true),
 			"the next lit, the rest faint"
 		)
+		t.expect(course:find("`Leg{k}`", 1, true) ~= nil, "one Leg model per checkpoint (#1756)")
+	end)
+
+	t.test("while racing only the legs around the next ring show (#1756)", function()
+		local RaceCourse = require("../templates/simulator/src/client/RaceCourse")
+		local n, shown = 16, {}
+		for k = 1, n do
+			t.expect(RaceCourse.shown(k, 0, n), "between rounds every leg shows")
+			shown[k] = RaceCourse.shown(k, 1, n)
+		end
+		t.expect(shown[16] and shown[1] and shown[4], "one behind, the next and three ahead")
+		t.expect(not shown[5] and not shown[15] and not shown[9], "the far legs are parked")
+		t.expect(RaceCourse.shown(2, 15, n) and not RaceCourse.shown(3, 15, n), "wraps the line")
+		-- Guide chords every GUIDE_STEP studs bend with the spline: a cross-map lap needs
+		-- far more than the old two per checkpoint.
+		t.expect(RaceCourse.GUIDE_STEP <= 80, "chords short enough to follow the curve")
 	end)
 end

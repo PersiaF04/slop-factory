@@ -749,25 +749,25 @@ return {
 	dive = {
 		board = { seconds = 600, size = 5 },
 		cooldown = 15,
-		drift = 240,
+		drift = 640,
 		fall = { dive = 80, glide = 14, steer = 55, tuck = 140 },
 		flare = {
 			good = { 25, 120 },
 			perfect = { 45, 75 },
 		},
 		from = "peak",
-		height = 700,
+		height = 1400,
 		land = { x = 120, y = 100.4, z = 310 },
-		limit = 40,
+		limit = 100,
 		name = "Kite Dive",
-		pad = 12,
+		pad = 21,
 		pay = {
-			base = 10,
+			base = 15,
 			miss = 0.25,
 			mult = { good = 2, late = 1, perfect = 3 },
-			ring = 5,
+			ring = 3,
 		},
-		rings = { count = 6, radius = 12 },
+		rings = { count = 18, radius = 12 },
 	},
 	egg = { cost = 500, currency = "Breeze", first = 40, name = "Breeze Egg" },
 	enchant = {
@@ -1052,7 +1052,7 @@ return {
 	minigames = {
 		defence = { title = "Anchor Warden" },
 		gust = { every = 600, pay = 8, stars = 120, window = 60 },
-		obby = { cooldown = 600, reward = 40 },
+		obby = { cooldown = 600, reward = 120 },
 		pinata = { every = 600, hits = 150, orbs = 30, pot = 90, window = 60 },
 		race = {
 			course = 1500,
@@ -1494,7 +1494,7 @@ return {
 		reset = { "Breeze" },
 	},
 	rings = { count = 15, every = 60, full = 2, open = 40, pay = 13, radius = 8, rare = 0.05 },
-	saveVersion = 8,
+	saveVersion = 9,
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },
