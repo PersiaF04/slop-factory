@@ -1,0 +1,16 @@
+{
+	"title": "Hub, idle after spawn",
+	"setup": [
+		{"name": "character spawned", "datamodel": "Client", "luau": [
+			"if not waitFor(root, 30) then return false, \"no character in 30 s\" end"
+		]}
+	],
+	"assert": [
+		{"name": "HUD mounted", "datamodel": "Client", "luau": [
+			"local gui = player():WaitForChild(\"PlayerGui\", 10)",
+			"local n = 0",
+			"for _, g in gui:GetChildren() do if g:IsA(\"ScreenGui\") and g.Enabled then n += 1 end end",
+			"return n > 0, `{n} ScreenGuis`"
+		]}
+	]
+}
