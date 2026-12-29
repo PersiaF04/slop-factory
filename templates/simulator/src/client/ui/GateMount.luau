@@ -62,7 +62,8 @@ function GateMount.mount(env: any, d: any)
 		end
 	end
 	local function attach(gate: any)
-		local zone, keystone = zones[gate:GetAttribute("Zone")], gate:FindFirstChild("Keystone")
+		local id, keystone = gate:GetAttribute("Zone"), gate:FindFirstChild("Keystone")
+		local zone = zones[id] or (d.zone and d.zone(id)) -- a generated island's gate (#1756)
 		if not zone or live[zone.id] or not keystone then
 			return
 		end

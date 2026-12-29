@@ -7,6 +7,8 @@ local JourneyMap = {}
 
 export type Deps = {
 	config: any,
+	zones: { any }?, -- the zones to draw (ZoneMap.zones, #1756); the spec's by default
+	from: number?, -- the first one's zone number, for its island's label
 	rules: any, -- Rules: abbreviate, times, HUD_TEXT
 	map: any, -- shared/ZoneMap
 	theme: any, -- shared/Theme
@@ -34,7 +36,7 @@ end
 
 function JourneyMap.mount(deps: Deps)
 	local Theme, ZoneMap, Rules = deps.theme, deps.map, deps.rules
-	local base, zones = Theme.base, deps.config.zones
+	local base, zones = Theme.base, deps.zones or deps.config.zones -- ZoneMap.zones (#1756)
 	local function hex(name: string): Color3
 		return Color3.fromHex(base[name])
 	end
@@ -111,7 +113,7 @@ function JourneyMap.mount(deps: Deps)
 		local top = disc(island, hex("buy"), centre, 0.9)
 		stroke(top, hex("ink"), Theme.stroke.regular)
 		local number = Instance.new("TextLabel")
-		number.Size, number.Text = UDim2.fromScale(1, 1), tostring(i)
+		number.Size, number.Text = UDim2.fromScale(1, 1), tostring((deps.from or 1) + i - 1)
 		text(number, "heading", "chalk")
 		stroke(number, hex("ink"), Theme.stroke.regular)
 		number.Parent = top

@@ -1408,6 +1408,7 @@ local journeyEdge = journeyText:FindFirstChildOfClass("UIStroke") :: UIStroke
 journeyEdge.Thickness = 1.5 -- Ui.ink's 2 px read as bold
 if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
 	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
+	local ZoneMapRules = require(ReplicatedStorage.Simulator.ZoneMap) -- n zones (#1756)
 	local view = require(script.ui.ZoneRoute).new(env, {
 		config = Config,
 		rules = Route,
@@ -1433,7 +1434,8 @@ if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, 
 	view.root.Parent = journey
 	table.insert(windSways.cards, view.step) -- the shared wind loop: the kite hover and ready glow
 	env.zoneRoute = function(balance: number)
-		local state = Route.state(Config.zones, function(id)
+		local listed = ZoneMapRules.zones(Config, player:GetAttribute("ZoneReach"))
+		local state = Route.state(listed, function(id)
 			return player:GetAttribute(`Zone_{id}`) == true
 		end, balance, player:GetAttribute("Rebirths") or 0)
 		view.set(state, Route.label(state, Rules.HUD_TEXT.allZones))
@@ -1863,8 +1865,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		abbreviate = Rules.abbreviate,
 		have = have,
 		now = os.clock,
+		zone = function(id: string)
+			return Rules.zone(Config, id)
+		end,
 	})
 	player:GetAttributeChangedSignal("Rebirths"):Connect(gates.refresh)
+	player:GetAttributeChangedSignal("ZoneReach"):Connect(gates.refresh)
 	for _, zone in Config.zones do
 		player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(gates.refresh)
 	end
@@ -1877,6 +1883,8 @@ end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
 player:GetAttributeChangedSignal("Zone"):Connect(function()
 	local here = player:GetAttribute("Zone") or Config.zones[1].id
+	local generated = Rules.zone(Config, here) -- a generated zone sells its biome's egg (#1756)
+	here = if generated and generated.n then generated.biome else here
 	for i, zone in Config.zones do
 		zoneIndex = if zone.id == here then i else zoneIndex
 	end
@@ -3307,8 +3315,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
 		env.openJourney = function() -- the stack's tile and the zone bar's tap (#1205)
+			local reach = player:GetAttribute("ZoneReach") -- a new farthest zone redraws it (#1756)
+			if map and map.reach ~= reach then
+				map.card:Destroy()
+				map = nil
+			end
+			local zones, from = require(ReplicatedStorage.Simulator.ZoneMap).zones(Config, reach)
 			map = map
 				or require(script.ui.JourneyMap).mount({
+					zones = zones,
+					from = from,
 					config = Config,
 					rules = Rules,
 					map = require(ReplicatedStorage.Simulator.ZoneMap),
@@ -3330,6 +3346,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						renderJourney()
 					end,
 				})
+			map.reach = reach
 			Panels.toggle(roots, "map")
 		end
 		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, env.openJourney)
