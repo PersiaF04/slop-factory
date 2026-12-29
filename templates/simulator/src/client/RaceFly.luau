@@ -1,9 +1,9 @@
 --!strict
--- RaceFly (#1756 R2, #1862): the free-flight mover — while a race counts down and runs,
--- the anchored character flies the tube at RaceTrack.SPEED times the server's RaceSpeed
--- attribute, steered by held steer binds (yaw left/right, pitch up/down) or a phone
--- swipe's nudge. Arming parks the character at the tube's mouth aimed past checkpoint 1;
--- the end un-anchors it back on the pad. The server still owns every checkpoint pass.
+-- RaceFly (#1756 R2, #1862, #1902 R8): the free-flight mover — while a race runs, the
+-- UNANCHORED character (its physics client-owned, so the flight replicates) flies the
+-- tube at RaceTrack.SPEED x the RaceSpeed attribute, steered by binds or a phone swipe
+-- over a spline assist. The end puts the racer back on the pad; the server owns every
+-- pass and bounds the reported path.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,9 @@ local RaceFly = {}
 
 RaceFly.YAW, RaceFly.PITCH, RaceFly.PITCH_MAX = 1.5, 1.0, 0.9 -- rad/s turn rates, pitch clamp
 RaceFly.SWIPE_YAW, RaceFly.SWIPE_PITCH = 0.45, 0.3 -- a swipe nudges the heading
+-- The assist blends the heading basis toward the tube ahead at ASSIST rad/s,
+-- LOOKAHEAD studs out — a hands-off racer rides the spline; keys add on top (#1902 R8).
+RaceFly.ASSIST, RaceFly.LOOKAHEAD = 2.5, 70
 
 function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local S = require(ReplicatedStorage.Simulator.RaceTrack)
@@ -50,6 +53,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	end
 	local offFor, lastCp = 0, 1
 	local nextI = 1 -- the ring the camera faces (#1902 R7)
+	local lapLen = S.length(trackP)
 	-- Park at the mouth aimed past ring 1 — set at arm and re-asserted on the first
 	-- racing sync, so nothing that moved pos during the count strands the run (#1902 R5).
 	local function park()
@@ -113,8 +117,12 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			return
 		end
 		local root = rootPart()
-		if root and workspace.CurrentCamera then
-			root.Anchored = true -- lock before the calls below; the kite carries you
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if root and humanoid and workspace.CurrentCamera then
+			-- Unanchored on purpose (#1902 R8): an anchored part's client moves never
+			-- replicate — every real racer read parked at the plaza.
+			humanoid.PlatformStand = true -- the kite carries you; the humanoid doesn't walk
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 			armed = true
 			park()
 			steer(true)
@@ -131,7 +139,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		steer(false)
 		local root, character = rootPart(), player.Character
 		if root and character then
-			root.Anchored = false
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.PlatformStand = false
+			end
 			character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
 		end
 		local cam = workspace.CurrentCamera -- hand the camera back to the follow rig
@@ -187,28 +199,43 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				-RaceFly.PITCH_MAX,
 				RaceFly.PITCH_MAX
 			)
+			local speed = S.SPEED * (player:GetAttribute("RaceSpeed") or 1)
+			if live then
+				-- The assist (#1902 R8): `base`, the persistent basis, turns toward the
+				-- spline at ASSIST rad/s — written back so the blend accumulates.
+				local u = S.along(trackP, { x = at.X, y = at.Y, z = at.Z })
+					+ RaceFly.LOOKAHEAD / lapLen
+				local ahead = S.at(trackP, u)
+				local d0 = face.LookVector
+				local d1 = S.steer(
+					{ x = d0.X, y = d0.Y, z = d0.Z },
+					{ x = ahead.x - at.X, y = ahead.y - at.Y, z = ahead.z - at.Z },
+					RaceFly.ASSIST * dt
+				)
+				base = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
+				face = base :: CFrame
+			end
 			local d = (face * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)).LookVector
 			if live then
-				at += d * S.SPEED * (player:GetAttribute("RaceSpeed") or 1) * dt
+				at += d * speed * dt
 				pos = at
-				-- The leash: more than 2 tube radii off the centreline for 1.5 s snaps
-				-- back to the last checkpoint — no drifting to the world's edge (#1902 R5).
+				-- The leash snaps back to the last checkpoint after 1.5 s past two
+				-- radii off the centreline — no drifting to the world's edge (#1902 R5).
 				local off = S.offSpline(trackP, { x = at.X, y = at.Y, z = at.Z }, 48)
-				if off > RaceTracks[1].radius * 2 then
-					offFor += dt
-					if offFor > 1.5 then
-						local cp = cps[lastCp]
-						base = CFrame.lookAt(cp, cps[lastCp % S.CHECKPOINTS + 1])
-						pos, offFor = cp, 0
-						at, face = cp, base :: CFrame
-						d = (face :: CFrame).LookVector -- face down-tube from the checkpoint
-					end
-				else
-					offFor = 0
+				local snap
+				snap, offFor = S.leash(trackP, off, offFor, dt)
+				if snap then
+					local cp = cps[lastCp]
+					base = CFrame.lookAt(cp, cps[lastCp % S.CHECKPOINTS + 1])
+					pos, offFor = cp, 0
+					at, face = cp, base :: CFrame
+					d = (face :: CFrame).LookVector -- face down-tube from the checkpoint
 				end
 			end
-			anchor.Anchored = true -- a respawn's new root would otherwise drop
 			rig:PivotTo(CFrame.lookAt(at, at + d))
+			-- Velocity matches the path so the client-owned sim replicates it.
+			anchor.AssemblyAngularVelocity = Vector3.zero
+			anchor.AssemblyLinearVelocity = if live then d * speed else Vector3.zero
 			-- The camera frames the NEXT ring (#1902 R7): Scriptable while armed,
 			-- behind the racer looking at the checkpoint ahead; the follow rig
 			-- takes it back on disarm.
