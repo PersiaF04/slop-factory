@@ -148,8 +148,10 @@ local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611, #1893): a small line just above the tray, only while
--- a guided step has words for it — the "Put a critter here" bar is this pill.
-local defenceTutor = slot(0.4, 0.06, 0.5, 0.75, 0.5, 0, 28)
+-- a guided step has words for it — the "Put a critter here" bar is this pill. Bottom-
+-- anchored: TutorOverlay fixes the pill's height in px and the pill must grow UP, never
+-- down into the tray's band (HD capture, 12-29).
+local defenceTutor = slot(0.4, 0.06, 0.5, 0.805, 0.5, 1, 28)
 -- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
 for _, s in
@@ -173,6 +175,10 @@ defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- picks the board — three tiles with live counts, clear of the centre box.
 local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
 defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
+-- The tower sheet (#1812): bottom-anchored over the tray spot, hugging its rows; a tap
+-- on a placed stand opens it, a sell or despawn slides it back down.
+local defenceUpgrade = slot(0.56, 0.34, 0.5, 0.985, 0.5, 1, 30) -- "DPS 23.1 → 25.2 · Range 20 → 20"
+defenceUpgrade.overlay, defenceUpgrade.group, defenceUpgrade.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
@@ -323,6 +329,7 @@ return {
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	defencePlace = defencePlace,
+	defenceUpgrade = defenceUpgrade,
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgCatch = mgCatch,
