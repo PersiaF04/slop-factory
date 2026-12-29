@@ -97,7 +97,9 @@ return function(t)
 	-- KiteWorld.juice() gates PlayerKites' flutter and rebirth sparkles; until a place's
 	-- client hands it a Motion gate it reads only the OS setting, so Lite never reaches them.
 	t.test("each place's client hands KiteWorld its Motion gate", function()
-		for _, path in { `{CLIENT}/init.client.luau`, `{CLIENT}/AfkUi.luau` } do
+		for _, path in
+			{ `{CLIENT}/init.client.luau`, `{CLIENT}/AfkUi.luau`, `{CLIENT}/DuneClient.luau` }
+		do
 			local source = fs.readFile(path)
 			t.expect(string.find(source, "KiteWorld%)?%.use%(%s*[%w_%.]*motion") ~= nil, path)
 		end
