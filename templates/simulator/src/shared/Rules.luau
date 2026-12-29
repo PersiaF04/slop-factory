@@ -1248,8 +1248,8 @@ Rules.AFK = {
 	gift = 120, -- trains a gift drops into the pot
 	x = 0,
 	y = 8, -- the pad's top surface; a ramp from the plaza climbs to it
-	z = -52,
-	size = 24,
+	z = -86, -- (#1756) off the 108-stud plaza's back edge, a 12-stud ramp run out
+	size = 40, -- 24 -> 40: 2.8x the pad to rest on, sized to the bigger plaza
 }
 Rules.AFK_TEXT = {
 	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
