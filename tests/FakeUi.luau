@@ -60,6 +60,16 @@ function FakeUi.world()
 			end
 			return nil
 		end
+		function node:SetAttribute(name, value)
+			(node._attrs or (function()
+				node._attrs = {}
+				return node._attrs
+			end)())[name] =
+				value
+		end
+		function node:GetAttribute(name)
+			return node._attrs and node._attrs[name]
+		end
 		function node:Destroy()
 			self.Parent, self.destroyed = nil, true
 		end
