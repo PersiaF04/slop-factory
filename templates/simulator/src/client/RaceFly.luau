@@ -382,13 +382,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		skipTap()
 	end)
 	UserInputService.InputBegan:Connect(function(io: InputObject, sunk: boolean)
-		if
-			not sunk
-			and (
-				io.UserInputType == Enum.UserInputType.MouseButton1
-				or io.KeyCode == Enum.KeyCode.ButtonA -- a pad skips the sweep too
-			)
-		then
+		local press = io.UserInputType == Enum.UserInputType.MouseButton1
+			or io.KeyCode == Enum.KeyCode.ButtonA
+		if not sunk and press then
 			skipTap()
 		end
 	end)

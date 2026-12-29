@@ -124,7 +124,9 @@ end
 local raceCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- the big centred 3-2-1
 local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
 raceCard.text[2] = 4
-for _, s in { raceCount, raceCard } do
+-- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
+local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
+for _, s in { raceCount, raceCard, raceAlerts } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -323,6 +325,7 @@ return {
 	diveReplay = diveReplay,
 	raceCount = raceCount,
 	raceCard = raceCard,
+	raceAlerts = raceAlerts,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,

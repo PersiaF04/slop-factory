@@ -179,6 +179,7 @@ return function(t)
 	t.test("stray is 6 radii off the tube or 250 studs from the ring", function()
 		local ring = R.ring(SQUARE, 1)
 		t.expect(not R.stray(SQUARE, R.at(SQUARE, 0.5), ring), "on-course is fine")
+		t.expect(not R.stray(SQUARE, p(50, 40, 20), ring), "near the tube is fine") -- the centre is 62.5 off
 		t.expect(R.stray(SQUARE, p(50, 40, 50), ring), "the loop's hollow centre strays")
 		t.expect(R.stray(SQUARE, p(50, 40, 200), ring), "far off the tube")
 		t.expect(R.stray(SQUARE, p(300, 40, 5), ring), "far from the ring")

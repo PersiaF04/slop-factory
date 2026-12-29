@@ -8,8 +8,11 @@ return function(t)
 		local mount = fs.readFile("templates/simulator/src/client/RaceMount.luau")
 		local course = fs.readFile("templates/simulator/src/client/RaceCourse.luau")
 		t.expect(
-			mount:find("RaceCourse).mount(env, remotes, pad, require(script.RingBodies))", 1, true)
-				~= nil,
+			mount:find(
+				"RaceCourse).mount(env, remotes, pad, require(script.Parent.RingBodies))",
+				1,
+				true
+			) ~= nil,
 			"mounted with the ring bodies"
 		)
 		t.expect(course:find("RingBodies", 1, true) ~= nil, "the G3 ring bodies")
