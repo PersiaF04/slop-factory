@@ -1880,7 +1880,7 @@ end
 
 -- Tangle duels (#852 lane G, spec tangle): players whose kites fly close tangle into a short
 -- timing game; TangleSync tells both clients when it starts and who won, judged here.
-local tutorials, _minigameHub, tangleApi -- wire later; the closures below read them
+local _minigameHub, tangleApi -- wire later; the closures below read them (tutorials: above)
 if Config.tangle then
 	local tangleSync = Instance.new("RemoteEvent")
 	tangleSync.Name, tangleSync.Parent = "TangleSync", remotes
