@@ -274,6 +274,8 @@ local env = {
 		end,
 	}),
 }
+-- The #1756 split: client views read init's shared locals from env (docs/client-modules.md).
+env.remotes, env.player, env.gui = remotes, player, gui -- gui: the HUD layer's Stage box
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
@@ -483,6 +485,7 @@ local function make(
 	return instance
 end
 
+env.make = make -- the slot-placing builder for the views (#1756)
 -- A coloured Ui button at a slot, or a 44 pt row in a panel's list.
 require(script.ui.CloseStyle).watch(Players.LocalPlayer:WaitForChild("PlayerGui")) -- one X style everywhere
 
@@ -2568,6 +2571,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 	end
 end
+env.note, env.shade = note, shade -- the toast queue and the dark panel shade (#1756 split)
 -- The AFK Cloud banner (#888): while the server flags OnAfk, a pill under the goal line
 -- counts down to the next gift and shows the banked pot, refreshing each heartbeat tick.
 do -- scoped: frees top-level local registers (Luau allows 200)
@@ -4536,12 +4540,12 @@ end
 -- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
 -- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
 if Rules.minigames(Config).obby then
-	local ObbyHud = require(script.ui.ObbyHud)
-	local obbyHud = ObbyHud.mount(ObbyHud.roblox(env))
+	local obbyHud = require(script.ui.ObbyHud).mount(require(script.ui.ObbyHud).roblox(env))
 	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
 	obbySync.OnClientEvent:Connect(function(state: any)
 		obbyHud.render(if state then state.hud else nil)
 	end)
+	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
 end
 
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
@@ -4551,20 +4555,7 @@ if Config.tangle then
 	local tangleSync = remotes:WaitForChild("TangleSync") :: RemoteEvent
 	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
 	local text = Rules.TANGLE_TEXT
-	local duelBar = make(
-		"TextButton",
-		{ Text = "", AutoButtonColor = false, Visible = false },
-		gui,
-		Slots.tangleBar
-	)
-	duelBar.BackgroundColor3 = shade
-	make("UICorner", { CornerRadius = UDim.new(0, 16) }, duelBar)
-	make("UIStroke", { Thickness = 4 }, duelBar)
-	local centre = make("Frame", { BackgroundColor3 = Color3.fromHex(env.theme.accent) }, duelBar)
-	centre.AnchorPoint, centre.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- device-check: ignore (inside the bar)
-	centre.Size = UDim2.fromScale(0.16, 0.8) -- device-check: ignore (inside a slot-placed bar)
-	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
-	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
+	local duelBar, marker = require(script.TangleView).bar(env) -- the bar at its slot (#1756)
 	local started: number?, tapped = nil, false
 	local function tap()
 		if started and not tapped then

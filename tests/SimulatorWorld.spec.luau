@@ -280,21 +280,49 @@ return function(t)
 		t.expect(#orbs == 10 and orbs[1].Parent == world.root.Minigames, "a burst scatters 10")
 		local again = World.orbs(config, MapKit, roblox, cloud, 10, 2)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
+		-- #1756 upscale: a dozen lumps ~50 studs across (was 5 over ~28); a 30-orb burst fills
+		-- the 3x field, its seeded cloud offset keeping it off the Meadow Hub (bbox x <= 433).
+		local lumps, lo, hi = 0, math.huge, -math.huge
+		for _, part in cloud:GetChildren() do
+			if part.Name:match("^Lump") then
+				lumps += 1
+				lo, hi = math.min(lo, part.CFrame.Position.X), math.max(hi, part.CFrame.Position.X)
+			end
+		end
+		t.expect(lumps == World.CLOUD.lumps and lumps >= 12, "a dozen lumps")
+		t.expect(hi - lo > 16 and hi - lo <= World.CLOUD.spread, "spread over twice the old 16")
+		local wide, near = World.orbs(config, MapKit, roblox, cloud, 30, 3), math.huge
+		local x0, x1 = math.huge, -math.huge
+		for _, orb in wide do
+			x0, x1 = math.min(x0, orb.CFrame.Position.X), math.max(x1, orb.CFrame.Position.X)
+			near = math.min(near, 500 + orb.CFrame.Position.X) -- once shifted to the arcade's x 500
+		end
+		t.expect(#wide == 30 and x1 - x0 > 60, "the burst spans past the old 60-stud field")
+		t.expect(near > 433, "the burst stays east of the Meadow Hub")
 	end)
 
-	t.test("a gust window rains falling stars over the plaza (#888)", function()
-		local config = games[1].config
+	t.test("a gust window hangs a vast star field by the plaza (#888, #1756)", function()
+		local config
+		for _, g in games do
+			config = if g.slug == "kite-rush" then g.config else config
+		end
 		local field = roblox.Instance.new("Folder")
-		local stars = World.stars(config, MapKit, roblox, field, 12, 3)
-		t.expect(#stars == 12 and stars[1].Parent == field, "the window spawns its stars")
-		t.expect(
-			not stars[1].Anchored and stars[1].AssemblyLinearVelocity.Y < 0,
-			"stars sink through the catchable band"
-		)
-		t.expect(
-			stars[1].CFrame.Position.Y >= 60 and stars[1].CFrame.Position.Y <= 180,
-			"stars spawn in the flying band"
-		)
+		local count = Rules.starCount(config)
+		local stars = World.stars(config, MapKit, roblox, field, count, 3)
+		t.expect(count == 120 and #stars == count and stars[1].Parent == field, "120 stars")
+		-- Corrected (#1756): stars were unanchored with a -5 velocity, which gravity overrode
+		-- (they free-fell out of the band in ~3 s); now anchored, so they hold the band.
+		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, star in stars do
+			local p = star.CFrame.Position
+			t.expect(star.Anchored and not star.CanCollide, "anchored, non-colliding")
+			t.expect(p.Y >= 160 and p.Y <= 313, "the 60..213 band over the arcade's y 100")
+			x0, x1, z0, z1 =
+				math.min(x0, p.X), math.max(x1, p.X), math.min(z0, p.Z), math.max(z1, p.Z)
+		end
+		-- Was a 110-stud square: the field now spans >= 190 each way (>= 3x the area), clear of
+		-- the Meadow Hub's east edge (x 433).
+		t.expect(x1 - x0 >= 190 and z1 - z0 >= 190 and x0 > 433, "vast, clear of the hub")
 	end)
 
 	t.test("each zone builds its own seeded sky course ending at a chest (#888)", function()

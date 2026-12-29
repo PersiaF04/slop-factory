@@ -218,12 +218,14 @@ local SPECS = {
 	RaceRound = require("./RaceRound.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
 	ObbySession = require("./ObbySession.spec"),
+	ObbyMeshes = require("./ObbyMeshes.spec"),
 	Juice = require("./Juice.spec"),
 	MinigameHub = require("./MinigameHub.spec"),
 	CritterClips = require("./CritterClips.spec"),
 	Atlas = require("./Atlas.spec"),
 	AtlasEpisodes = require("./AtlasEpisodes.spec"),
 	UiAtlasMap = require("./UiAtlasMap.spec"),
+	AtlasPolish = require("./AtlasPolish.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
 	MinigameYield = require("./MinigameYield.spec"),
@@ -614,6 +616,7 @@ local SPECS = {
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ClientSplit = require("./ClientSplit.spec"),
+	ZoneGen = require("./ZoneGen.spec"),
 }
 
 local passed, failed = 0, 0

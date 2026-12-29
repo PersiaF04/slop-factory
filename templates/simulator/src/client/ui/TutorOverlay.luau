@@ -159,7 +159,7 @@ function TutorOverlay.mount(d: any)
 		name: string
 	): ({ x: number, y: number, w: number, h: number }?, boolean?)
 		local lp = d.layer.AbsolutePosition
-		local gui = d.aim and d.aim(name)
+		local gui = if d.aim then d.aim(name) else d.layer:FindFirstChild(name, true)
 		if gui and gui.Visible and shown(gui) then
 			local at, size = gui.AbsolutePosition - lp, gui.AbsoluteSize
 			if size.X > 0 and size.Y > 0 then
@@ -173,13 +173,14 @@ function TutorOverlay.mount(d: any)
 				return { x = x - lp.X - HALF, y = y - lp.Y - HALF, w = HALF * 2, h = HALF * 2 },
 					true
 			end
+			return nil, true -- still a world target: the frame watch waits for it to turn visible
 		end
 		return nil
 	end
 	function api.render(step: any)
 		token += 1
 		if following then
-			following:Disconnect()
+			(if type(following) == "function" then following else following.Disconnect)(following)
 			following = nil
 		end
 		root.Visible, arrow.Visible, ring.Visible = step ~= nil, false, false

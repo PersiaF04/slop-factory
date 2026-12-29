@@ -1814,6 +1814,7 @@ remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, 
 end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and (root :: BasePart).Position
@@ -1923,7 +1924,7 @@ if (Config :: any).dive then
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
 	end
-	local dive = require(script.KiteDive).new(
+	dive = require(script.KiteDive).new(
 		diveSpec,
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
@@ -2138,6 +2139,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
+if dive then
+	dive.wire(tutorials)
+end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
 -- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
@@ -2304,6 +2308,7 @@ if Rules.minigames(Config).obby then
 	local obbySync = Instance.new("RemoteEvent")
 	obbySync.Name, obbySync.Parent = "ObbySync", remotes
 	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local MinigameStats = require(ReplicatedStorage.Simulator.MinigameStats)
 	local function courseOf(zone: string): any?
 		local chest = world.chests[zone]
 		return chest and chest.Parent
@@ -2330,6 +2335,11 @@ if Rules.minigames(Config).obby then
 				end
 			end
 			return n
+		end,
+		tutorial = tutorials,
+		record = function(player, result)
+			local data = saves.get(player)
+			return data and MinigameStats.record(data, result, os.time())
 		end,
 	})
 	for zone, chest in world.chests do
@@ -2556,7 +2566,7 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
 -- topGustStars leaderboard — the server owns counts, payout and the board.
 local gustBoard
