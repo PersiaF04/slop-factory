@@ -16,6 +16,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	local Sim = ReplicatedStorage.Simulator
 	local S = require(Sim.RaceTrack)
 	local RaceTracks = require(Sim.RaceTracks)
+	local RaceMeshes = require(Sim.RaceMeshes)
 	-- B = client/RingBodies (injected: specs can't evaluate script.Parent)
 	local v = rbx.Vector3.new
 	-- The world's tube: the server's transform of the track's {x,y,z} spline points.
@@ -36,6 +37,10 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		table.insert(parts, part)
 		table.insert(cframes, cf)
 	end
+	-- The Blender torus (#1756): RingBodies takes a `mesh` prototype once the stub's
+	-- MeshId is uploaded; until then (or absent the store) the rings stay cylinders.
+	local store = ReplicatedStorage:FindFirstChild("RaceMeshes")
+	local ringMesh = store and RaceMeshes.ready(store:FindFirstChild("CheckpointRing"))
 	-- The rings: one pooled-style body per checkpoint, set off the centreline by
 	-- S.ring's spread (#1902 R9) and faced down the spline to the next checkpoint.
 	-- Lite drops to the small ring.
@@ -44,7 +49,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		local a = S.ring(track, k)
 		local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
 		local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
-		local body = B.build(rbx, { seg = ringSeg })
+		local body = B.build(rbx, { seg = ringSeg, mesh = ringMesh })
 		B.lay(body, rbx, track.radius * S.RING_SCALE) -- drawn gate == capture radius (#1902 R12)
 		B.tint(body, rbx, B.COLORS.far)
 		body.model.Parent = field

@@ -11,7 +11,6 @@ local FULL = "landscapeTaps"
 
 -- Template -> its 390 pt landscape findings on 2026-12-27, for that template's lane to fix.
 local KNOWN: { [string]: { string } } = {
-	collector = { "bar: touch target 675x31", "visitBar: touch target 300x21" },
 	obby = {
 		"pass[1]: touch target 165x21",
 		"pass[2]: touch target 165x21",
@@ -31,13 +30,6 @@ local KNOWN: { [string]: { string } } = {
 		"store[3]: touch target 127x21",
 		"trade: touch target 127x21",
 		"visit: touch target 127x21",
-	},
-	rng = {
-		"auto: touch target 105x21",
-		"roll: touch target 225x37",
-		"store[1]: touch target 105x21",
-		"store[2]: touch target 105x21",
-		"store[3]: touch target 105x21",
 	},
 }
 

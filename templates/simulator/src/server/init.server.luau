@@ -1793,6 +1793,7 @@ remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, 
 end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and (root :: BasePart).Position
@@ -1902,7 +1903,7 @@ if (Config :: any).dive then
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
 	end
-	local dive = require(script.KiteDive).new(
+	dive = require(script.KiteDive).new(
 		diveSpec,
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
@@ -2010,6 +2011,8 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the plaza HUD hides for the round's hitters
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -2115,6 +2118,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
+if dive then
+	dive.wire(tutorials)
+end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
 -- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
@@ -2201,18 +2207,7 @@ if Rules.minigames(Config).defence then
 		parent = workspace,
 		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
 		-- part fallback (a place without the map).
-		tree = (function()
-			for _, d in workspace:GetDescendants() do
-				if
-					d:IsA("MeshPart")
-					and d.Parent
-					and d.Parent.Name:match("^WindsweptAutumnTree")
-				then
-					return d
-				end
-			end
-			return nil
-		end)(),
+		tree = World.treeMesh(workspace),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
@@ -2236,6 +2231,7 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
 
@@ -2291,6 +2287,7 @@ if Rules.minigames(Config).obby then
 	local obbySync = Instance.new("RemoteEvent")
 	obbySync.Name, obbySync.Parent = "ObbySync", remotes
 	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local MinigameStats = require(ReplicatedStorage.Simulator.MinigameStats)
 	local function courseOf(zone: string): any?
 		local chest = world.chests[zone]
 		return chest and chest.Parent
@@ -2317,6 +2314,11 @@ if Rules.minigames(Config).obby then
 				end
 			end
 			return n
+		end,
+		tutorial = tutorials,
+		record = function(player, result)
+			local data = saves.get(player)
+			return data and MinigameStats.record(data, result, os.time())
 		end,
 	})
 	for zone, chest in world.chests do
@@ -2365,7 +2367,8 @@ end
 			games = Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 		end
-		local course = World.race(Config, MapKit, rbx, games)
+		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
+		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])
@@ -2543,7 +2546,7 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
 -- topGustStars leaderboard — the server owns counts, payout and the board.
 local gustBoard
