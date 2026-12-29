@@ -1,5 +1,6 @@
--- RaceHud (#1756 R-HUD): Sky Race overlay on Game (never HUD) — minimap strip,
--- Missed ring + arrow, Wrong way, and Return to course countdown.
+-- RaceHud (#1756 R-HUD): Sky Race overlay on Game (never HUD) — off-course
+-- alerts (Missed ring + arrow, Wrong way, Return to course countdown). The
+-- racer progress strip lives in ui/RaceMinimap, not here.
 local fs = require("@lune/fs")
 
 return function(t)
@@ -16,11 +17,14 @@ return function(t)
 				"Wrong way",
 				"Return to course %d",
 				'state.phase == "count"',
-				"RaceMinimap",
 				"RingArrow",
 			}
 		do
 			t.expect(hud:find(tok, 1, true) ~= nil, `has {tok}`)
+		end
+		-- The old in-strip dot bar is retired: ui/RaceMinimap owns racer progress.
+		for _, tok in { 'Name = "RaceMinimap"', "RacerDot", "updateDots" } do
+			t.expect(hud:find(tok, 1, true) == nil, `no {tok} — ui/RaceMinimap owns the strip`)
 		end
 		local view = fs.readFile("templates/simulator/src/client/RaceView.luau")
 		t.expect(view:find('state.id ~= "race"', 1, true) ~= nil, "gates on race id")
