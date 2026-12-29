@@ -19,7 +19,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	rbx.NumberSequence, rbx.NumberSequenceKeypoint = NumberSequence, NumberSequenceKeypoint
 	local d: any = { rbx = rbx, Theme = Theme, tokens = Theme.base, Hud = require(Sim.RaidHud) }
 	d.motion, d.fx, d.Fit = env.motion, env.fx, require(Framework.device.Fit)
-	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("HUD"), Slots.raidBoss
+	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("Game"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
 	d.phases = require(Sim.RaidPhases)
 	d.stacked = Device.read().preset == "phonePortrait"

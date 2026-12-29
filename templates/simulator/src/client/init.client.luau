@@ -4456,6 +4456,14 @@ env.menus = function(shown: boolean)
 		tbp.setTopbarEnabled(shown)
 	end
 end
+-- PlazaHide (#1893): in any minigame session the plaza HUD (counters, menu rail, Train,
+-- Journey) and the menu icons hide; each game draws its own HUD on the Game layer. One
+-- rule for every game, so a new one can't forget it (the Defence capture of 12-29 did).
+require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, function(active)
+	local hudGui = (layers.get("HUD") :: any).Parent -- the stage box's ScreenGui
+	hudGui.Enabled = not active
+	env.menus(not active)
+end)
 -- Shop and Index by key and pad too (the press only).
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])

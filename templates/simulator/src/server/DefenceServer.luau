@@ -18,11 +18,21 @@ local CritterPlates = if game
 local MinigameStats = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.MinigameStats)
 	else require("../shared/MinigameStats")
+local MinigameSession = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameSession)
+	else require("../shared/MinigameSession")
 local DefenceRun = require("./DefenceRun")
 local DefenceDressing = require("./DefenceDressing")
 local DefenceWorld = require("./DefenceWorld")
 
 local DefenceServer = {}
+
+-- The session attribute (#1893): set when the pad's prompt joins a player, kept while they
+-- are still in a run that isn't over and stand on the island (Defence.onIsland, the same
+-- test as the client's HUD gate). Clearing it brings the plaza HUD back (PlazaHide).
+function DefenceServer.keepsSession(member: boolean, done: boolean, island: boolean): boolean
+	return member and not done and island
+end
 
 -- The board the run and its stands play on: DefenceRun defaults to the same map.
 local BOARD = DefenceMaps.MAPS.meadow
@@ -156,6 +166,9 @@ function DefenceServer.start(ctx: any)
 		end
 		if solo[player] then
 			sync:FireClient(player, solo[player].api.state())
+			if not MinigameSession.active(player) then
+				MinigameSession.enter(player, "defence")
+			end
 			return
 		end
 		local joined = 0
@@ -165,6 +178,9 @@ function DefenceServer.start(ctx: any)
 		if joined < Defence.MAX_PLAYERS or run.breeze[player] then
 			api.join(player)
 			sync:FireClient(player, api.state())
+			if not MinigameSession.active(player) then
+				MinigameSession.enter(player, "defence")
+			end
 		end
 	end)
 	-- The spot arguments: {uid, pad} (the old client) or {uid, x, z} — a board point
@@ -262,6 +278,18 @@ function DefenceServer.start(ctx: any)
 				sync:FireClient(player, runOf(player).state())
 				if solo[player] and solo[player].run.phase == "done" then
 					endSolo(player) -- "done" went out once; the next DefenceJoin is the shared run
+				end
+				if MinigameSession.active(player) == "defence" then
+					local mine = if solo[player] then solo[player].run else run
+					local root = player.Character
+						and player.Character:FindFirstChild("HumanoidRootPart")
+					local cf, size = world.arena:GetBoundingBox()
+					local island = root ~= nil
+						and Defence.onIsland(cf.Position, size, root.Position)
+					local member = mine.breeze[player] ~= nil
+					if not DefenceServer.keepsSession(member, mine.phase == "done", island) then
+						MinigameSession.leave(player)
+					end
 				end
 			end
 			task.wait(0.25)
