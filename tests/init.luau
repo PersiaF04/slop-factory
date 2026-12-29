@@ -193,6 +193,7 @@ local SPECS = {
 	StormBreaker = require("./StormBreaker.spec"),
 	TangleMatch = require("./TangleMatch.spec"),
 	RingCourse = require("./RingCourse.spec"),
+	RingShape = require("./RingShape.spec"),
 	RingRushView = require("./RingRushView.spec"),
 	UiRacePips = require("./UiRacePips.spec"),
 	UiRaceHud = require("./UiRaceHud.spec"),
