@@ -15,7 +15,7 @@ local TRACKS = {
 	{ id = "spiral", name = "Storm Spiral", unlock = 5, radius = 15, speed = 50, -- the
 		-- tightest circuit: 65-stud ring gaps are under 1.2 s at the 60 default (#1902 R13)
 		points = { p(0, 40, 0), p(140, 70, 60), p(100, 110, 200), p(-40, 140, 180), p(-110, 100, 60), p(-60, 60, -20) } },
-	{ id = "jelly", name = "Jelly Canopy Weave", unlock = 8, radius = 14,
+	{ id = "jelly", name = "Crystal Canopy Weave", unlock = 8, radius = 14,
 		points = { p(0, 60, 0), p(90, 40, 90), p(170, 70, 30), p(220, 45, 170), p(60, 75, 250), p(-80, 50, 120) } },
 	{ id = "reef", name = "Reef Noodle Run", unlock = 11, radius = 13,
 		points = { p(0, 30, 0), p(110, 35, 110), p(40, 30, 200), p(160, 40, 290), p(-30, 35, 260), p(-110, 30, 90) } },

@@ -1,4 +1,4 @@
-# Jam Jar Owl (Legendary, Jelly Canopy): an owl that is a jar of berry jam, its gingham lid cloth tied into ear tufts.
+# Jam Jar Owl (Legendary, Crystal Canopy): an owl that is a jar of berry jam, its gingham lid cloth tied into ear tufts.
 import math
 
 

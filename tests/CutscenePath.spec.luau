@@ -26,7 +26,7 @@ local HOME = { eye = v(0, 10, 20), look = HUB }
 local ISLANDS = {
 	{ at = v(300, 40, 0), name = "Windy Cliffs" },
 	{ at = v(0, 80, 500), name = "Storm Peak" },
-	{ at = v(-600, 120, 0), name = "Jelly Canopy" },
+	{ at = v(-600, 120, 0), name = "Crystal Canopy" },
 	{ at = v(0, 160, -800), name = "Spaghetti Reef" },
 }
 
