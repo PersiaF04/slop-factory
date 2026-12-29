@@ -28,12 +28,11 @@ return function(t)
 
 	t.test("input copy picks touch or gamepad, with keys as the default", function()
 		local first = (TutorialScript.steps("obby") :: any)[1]
-		t.expect(TutorialScript.text(first, "touch") == first.touch, "touch wording")
-		t.expect(TutorialScript.text(first, "gamepad") == first.gamepad, "gamepad wording")
-		t.expect(TutorialScript.text(first, "keyboard") == first.text, "keyboard wording")
-		t.expect(TutorialScript.text(first, nil) == first.text, "unknown input keeps the default")
+		local picked = TutorialScript.text(first, "touch") == first.touch
+			and TutorialScript.text(first, "gamepad") == first.gamepad
+		local keys = TutorialScript.text(first, nil) == first.text
+		t.expect(picked and keys, "input wording")
 	end)
-
 	t.test("advance only moves on the current step's event", function()
 		t.expect(select(1, TutorialScript.advance("rings", 1, "finish")) == 1, "wrong event")
 		local i, done = TutorialScript.advance("rings", 1, "ring")

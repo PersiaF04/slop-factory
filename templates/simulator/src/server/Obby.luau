@@ -38,6 +38,7 @@ export type Deps = {
 }
 
 function Obby.new(deps: Deps)
+	local tut = deps.tutorial
 	local runs: { [Player]: Run } = {}
 	local self = {}
 
@@ -52,8 +53,12 @@ function Obby.new(deps: Deps)
 		}
 	end
 
-	local function finish(player: Player, _run: Run, why: string, result: any?, card: any?)
+	local function finish(player: Player, run: Run, why: string, result: any?, card: any, done: any)
 		runs[player] = nil
+		if run.guided and not done and tut then -- an unfinished guided run hides until re-entry
+			tut.leave(player)
+			tut.publish(player)
+		end
 		if deps.session then
 			deps.session.leave(player, "obby")
 		end
@@ -67,7 +72,7 @@ function Obby.new(deps: Deps)
 			return run
 		end
 		local of = deps.steps(zone)
-		local guided = deps.tutorial ~= nil and deps.tutorial.enter(player, Obby.ID)
+		local guided = tut ~= nil and tut.enter(player, Obby.ID)
 		run = {
 			zone = zone,
 			stage = deps.stage(zone),
@@ -95,7 +100,7 @@ function Obby.new(deps: Deps)
 			run.cp = k
 			local event = if k == 1 then "step" elseif k == 2 then "checkpoint" else nil
 			if run.guided and event then
-				deps.tutorial.advance(player, Obby.ID, event)
+				tut.advance(player, Obby.ID, event)
 			end
 			deps.send(player, { hud = hudOf(run, deps.now()) })
 		end
@@ -104,11 +109,12 @@ function Obby.new(deps: Deps)
 	-- The chest touch: the run is over — the result rides the sync, the session clears.
 	function self.chest(player: Player, zone: string)
 		local run = begin(player, zone)
+		if run.zone ~= zone then
+			return -- another course's chest cannot finish this run
+		end
 		local time, stars = deps.now() - run.t0, 0
 		stars = ObbyStage.stars({ par = run.par } :: any, time, run.deaths)
-		if run.guided and deps.tutorial then
-			deps.tutorial.advance(player, Obby.ID, "finish")
-		end
+		local finished = run.guided and tut ~= nil and tut.advance(player, Obby.ID, "finish")
 		local result = {
 			stage = run.stage,
 			time = time,
@@ -117,8 +123,10 @@ function Obby.new(deps: Deps)
 			of = run.of,
 			stars = stars,
 		}
-		local card = if run.guided and deps.record then deps.record(player, result) else nil
-		finish(player, run, "chest", result, card)
+		result.id, result.outcome, result.score = Obby.ID, "done", stars
+		result.spec = { stars = { 1, 2, 3 } }
+		local card = if finished and deps.record then deps.record(player, result) else nil
+		finish(player, run, "chest", result, card, finished)
 	end
 
 	function self.leave(player: Player) -- the player dropped (PlayerRemoving)

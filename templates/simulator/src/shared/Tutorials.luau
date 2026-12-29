@@ -44,7 +44,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		if not steps then
 			return nil
 		end
-		local list = steps :: { TutorialScript.InputStep }
+		local list = steps :: { TutorialScript.Step }
 		local index = at[player] or 1
 		local s = list[index]
 		return s and { id = s.id, text = s.text, aim = s.aim, index = index, of = #list }

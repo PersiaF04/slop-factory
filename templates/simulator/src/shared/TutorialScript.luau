@@ -13,11 +13,9 @@ local S = function(id: string, text: string, aim: string?, event: string): Input
 	return { id = id, text = text, aim = aim, ["until"] = event }
 end
 
--- A step whose core verb changes with the input in hand; keyboard stays the base text.
-local I = function(step: InputStep, touch: string, gamepad: string): InputStep
-	step.touch, step.gamepad = touch, gamepad
-	return step
-end
+local obbyStart = S("start", "Press Space to hit the first step", "Step1", "step")
+obbyStart.touch = "Tap jump to hit the first step"
+obbyStart.gamepad = "Press A to hit the first step"
 
 TutorialScript.STEPS = table.freeze({
 	dive = {
@@ -54,11 +52,7 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Beat the clock for stars", nil, "finish"),
 	},
 	obby = {
-		I(
-			S("start", "Press Space to hit the first step", "Step1", "step"),
-			"Tap jump to hit the first step",
-			"Press A to hit the first step"
-		),
+		obbyStart,
 		S("check", "Touch the next step to save your spot", "Step2", "checkpoint"),
 		S("chest", "Reach the chest at the top", "ObbyChest", "finish"),
 	},
@@ -71,21 +65,16 @@ TutorialScript.STEPS = table.freeze({
 		S("earn", "Train to earn Breeze fast", "trainButton", "earn"),
 		S("crown", "Top the board to wear the crown", nil, "finish"),
 	},
-} :: { [string]: { InputStep } })
+} :: { [string]: { Step } })
 
 -- The step list for a minigame, or nil when it has no scripted run.
-function TutorialScript.steps(id: string): { InputStep }?
+function TutorialScript.steps(id: string): { Step }?
 	return TutorialScript.STEPS[id]
 end
 
--- The step's line for the input in hand: keyboard text is the default, touch and gamepad
--- carry their own short copy when a step needs the verb named.
+-- The step's line for the input in hand; keyboard text is the default.
 function TutorialScript.text(step: InputStep, preferred: string?): string
-	local input = if preferred == "touch"
-		then step.touch
-		elseif preferred == "gamepad" then step.gamepad
-		else nil
-	return input or step.text
+	return (step :: any)[preferred or ""] or step.text
 end
 
 -- The step `index` would be at after `event`: the same index when the event is not the

@@ -2320,15 +2320,9 @@ if Rules.minigames(Config).obby then
 			return n
 		end,
 		tutorial = tutorials,
-		record = function(player, result) -- the guided climb's card fields (score is its stars)
+		record = function(player, result)
 			local data = saves.get(player)
-			return data
-				and MinigameStats.record(data, {
-					id = "obby",
-					score = result.stars,
-					outcome = "done",
-					spec = { stars = { 1, 2, 3 } },
-				}, os.time())
+			return data and MinigameStats.record(data, result, os.time())
 		end,
 	})
 	for zone, chest in world.chests do
