@@ -20,7 +20,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Upgrade = require(script.Parent.ui.DefenceUpgrade)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local DeviceLayout = require(Framework.device.Layout)
-	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
+	local Tour = require(Sim.Tour)
+	local Maps = require(Sim.DefenceMaps)
 	local me = game:GetService("Players").LocalPlayer
 	local session = DefenceSession.new(me)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
@@ -101,23 +102,26 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
 		return arena :: Model?
 	end
-	local function padPos(): Vector3? -- the lit pad the guided run waits on (TUTORIAL.pad)
+	-- The tutorial's "put a critter here" aim: a REAL placeable cell — one canPlace
+	-- clears — near the main route's first bend, where a first tower earns the wave.
+	-- The ring landed on bare grass between pads before (#1893): the old pad parts
+	-- don't sit on the map's grid. Board studs ride the arena's own frame; ground
+	-- height is the deck top plus the ledge lift where the cell stands.
+	local aimCell = Maps.nearCell(Maps.MAPS.meadow, 120, -110, 48) -- the first bend
+	local function padPos(): Vector3?
 		local model = arenaModel()
-		if not model then
+		if not model or not aimCell then
 			return nil
 		end
-		local id = Defence.TUTORIAL.pad
-		-- The world lane's built pad wins (BuildPad<id> per DefenceWorld; the placement
-		-- lane's DefencePad<id> parts are the same spot).
-		local m = model :: Model -- the guard above rules nil out; luau-lsp keeps Model? otherwise
-		local part = m:FindFirstChild(`BuildPad{id}`) or m:FindFirstChild(`DefencePad{id}`)
-		if part and part:IsA("BasePart") then
-			return part.Position
-		end
-		-- Else the layout contract's pad, plateau-local off the board's bounding box.
+		-- The guard above rules nil out; luau-lsp keeps {number}?/Model? otherwise.
+		local cell = aimCell :: { number }
 		local cf, size = (model :: Model):GetBoundingBox()
-		local pad = Layout.PADS[id]
-		return cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z)
+		return cf.Position
+			+ Vector3.new(
+				cell[1],
+				size.Y / 2 + Maps.heightAt(Maps.MAPS.meadow, cell[1], cell[2]),
+				cell[2]
+			)
 	end
 	local tutor = require(script.Parent.ui.DefenceTutor).mount({
 		rbx = env.rbx,
