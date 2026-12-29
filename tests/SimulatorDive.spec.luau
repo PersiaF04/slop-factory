@@ -21,7 +21,7 @@ local SPEC = {
 local JUMP, LAND = { x = 2000, y = 235, z = 300 }, { x = 0, y = 100, z = 300 }
 
 local function world()
-	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0 }
+	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0, attr = {} }
 	w.dive = KiteDive.new(SPEC, Skydive, DiveScore, {
 		jump = function()
 			return JUMP
@@ -56,6 +56,14 @@ local function world()
 		broadcast = function()
 			w.boards += 1
 		end,
+		session = { -- shared/MinigameSession's shape, recorded on the world
+			enter = function(player, id)
+				w.attr[player] = id
+			end,
+			leave = function(player)
+				w.attr[player] = nil
+			end,
+		},
 	})
 	-- Moves `player` to `to` over `seconds`, sampled at 20 Hz on a 60 Hz server frame.
 	function w.fly(player, to, seconds)
@@ -94,6 +102,26 @@ return function(t)
 		t.expect(w.where.ana.y == 800 and w.where.ana.x == 240, "placed at the drop")
 		t.expect(select(2, w.dive.start("ana")) == "already diving")
 		t.expect(select(2, w.dive.start("bo")) == "no character")
+	end)
+
+	t.test("the session attribute marks the diver until the run ends, cancels or drops", function()
+		local w = world()
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		t.expect(w.dive.start("ana") and w.attr.ana == "dive", "the start marks the session")
+		w.fly("ana", LAND, 8) -- descend, then rest on the pad
+		w.fly("ana", LAND, 1)
+		t.expect(not w.attr.ana, "landing clears it")
+		-- A cancelled dive clears too.
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		w.clock += SPEC.cooldown + 1
+		t.expect(w.dive.start("ana") and w.attr.ana == "dive", "a second dive marks again")
+		w.dive.cancel("ana", "test")
+		t.expect(not w.attr.ana, "a cancel clears it")
+		-- And so does the player leaving mid-dive.
+		w.where.bo = { x = 2004, y = 238, z = 300 }
+		t.expect(w.dive.start("bo") and w.attr.bo == "dive")
+		w.dive.leave("bo")
+		t.expect(not w.attr.bo, "a drop clears it")
 	end)
 
 	t.test("a full dive: every ring, a Perfect flare, on the pad, paid once", function()
