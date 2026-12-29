@@ -20,9 +20,12 @@ export type Spec = {
 	limit: number, -- seconds before a dive that has not settled ends
 }
 
-Skydive.WANDER = 40 -- studs a ring may stray sideways from the straight line, less near the pad
+-- studs a ring may stray sideways from the straight line, less near the pad; 70 (was 40, #1756)
+-- spreads the longer course over more sky, scaled with the drift's growth
+Skydive.WANDER = 70
 Skydive.GRACE = 0.5 -- seconds after the drop before samples count (the move replicates)
 Skydive.SLACK = 8 -- studs of replication jitter the speed check allows each sample
+Skydive.PRACTICE_SEED = 605 -- the guided drop's near-straight ring line
 
 local function flat(a: V, b: V): (number, number)
 	local dx, dz = b.x - a.x, b.z - a.z
@@ -33,10 +36,12 @@ local function flat(a: V, b: V): (number, number)
 	return dx / d, dz / d
 end
 
--- The drop point: `height` over the target pad `land`, `drift` back toward the island `from`.
-function Skydive.drop(spec: Spec, land: V, from: V): V
+-- The drop point: `height` (a site's own, else the spec's) over the target pad `land`, `drift`
+-- back toward the island `from`.
+function Skydive.drop(spec: Spec, land: V, from: V, height: number?): V
 	local ux, uz = flat(land, from)
-	return { x = land.x + ux * spec.drift, y = land.y + spec.height, z = land.z + uz * spec.drift }
+	local y = land.y + (height or spec.height)
+	return { x = land.x + ux * spec.drift, y = y, z = land.z + uz * spec.drift }
 end
 
 -- Ring `i`'s centre: the rings step evenly down from the drop to the top of the good flare band,

@@ -1,5 +1,5 @@
 -- Generated zones in the rules (#1756): Rules.zone knows them, they open one by one after the
--- spec's last zone into data.reach (save v8), train at their own bonus, sell their biome's egg
+-- spec's last zone into data.reach (save v9), train at their own bonus, sell their biome's egg
 -- and show their huge prices in e-notation past the suffixes.
 local Economy = require("../packages/framework/src/Economy")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
@@ -65,15 +65,15 @@ return function(t)
 		t.expect(Rules.times(6.6e34 + 1) == "66.0Dc")
 	end)
 
-	t.test("zone rules: v7 saves migrate to v8 with no generated zone and nothing lost", function()
+	t.test("zone rules: v8 saves migrate to v9 with no generated zone and nothing lost", function()
 		local schema = SaveSchema.new({
 			version = Config.saveVersion,
 			defaults = Rules.defaults(Config),
 			migrations = Rules.migrations,
 		})
-		t.expect(Config.saveVersion == 8 and schema:fresh().reach == 0, "fresh")
-		local data = schema:load({ _version = 7, rebirths = 2, zones = { cliffs = true } }) :: any
-		t.expect(data._version == 8 and data.reach == 0 and data.rebirths == 2, "migrated")
+		t.expect(Config.saveVersion == 9 and schema:fresh().reach == 0, "fresh")
+		local data = schema:load({ _version = 8, rebirths = 2, zones = { cliffs = true } }) :: any
+		t.expect(data._version == 9 and data.reach == 0 and data.rebirths == 2, "migrated")
 		t.expect(data.zones.cliffs and Rules.farthest(Config, data) == 2, "zones kept")
 	end)
 end

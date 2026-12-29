@@ -36,15 +36,16 @@ end
 
 Cutscene.BEATS = table.freeze({
 	-- Patchwork Sky starts: from the hub side, the keep sinks out of the clouds onto its deck.
+	-- The keep grew 1.8x (#1756), so the shots stand 1.8x back: the last clears its taller walls.
 	keep = {
 		id = "keep",
 		length = 5.5,
 		keys = {
-			key(0, v(-150, 60, -240), v(0, 110, 0)),
-			key(2.6, v(-80, 30, -170), v(0, 45, 0)),
-			key(5.5, v(30, 18, -120), v(0, 12, 0)),
+			key(0, v(-270, 108, -432), v(0, 198, 0)),
+			key(2.6, v(-144, 54, -306), v(0, 81, 0)),
+			key(5.5, v(54, 32, -216), v(0, 22, 0)),
 		},
-		drop = { height = 110, time = 3.8 },
+		drop = { height = 198, time = 3.8 },
 		cues = { { at = 3.8, shake = 1.2, punch = 3 } },
 	},
 	-- The Mega-Wurm breaches its pit: low on the rim, then tilting up as it bursts out.
