@@ -55,12 +55,16 @@ function RaceCard.new(d: any)
 	end)
 	-- TB-3 (#1862): the text rides the device scale — a tablet's 1.7 lands the place
 	-- at ~51 px, the time ~28 px and every label ≥ ~19 px (the 17 px median bar).
-	local s = if d.scale then math.max(1, d.scale()) else 1
-	local size = {
-		place = math.floor(30 * s),
-		time = math.floor(17 * s),
-		label = math.max(14, math.floor(11 * s)),
-	}
+	-- Re-read per render: at mount the emulated device's viewport hasn't settled,
+	-- so a scale captured once here floors every device at the phone sizes (#1914).
+	local function resize()
+		local s = if d.scale then math.max(1, d.scale()) else 1
+		return {
+			place = math.floor(30 * s),
+			time = math.floor(17 * s),
+			label = math.max(14, math.floor(11 * s)),
+		}
+	end
 	-- The medal: a paper disc ringed in the podium colour; the ordinal is the hero.
 	local medal = new("Frame", {
 		Name = "Medal",
@@ -78,19 +82,16 @@ function RaceCard.new(d: any)
 		Name = "Place",
 		Size = UDim2.fromScale(1, 1),
 	}, "heading")
-	place.TextSize = size.place
 	local time = label("TextLabel", body, {
 		Name = "Time",
 		Size = UDim2.fromScale(0.5, 0.12),
 		Position = UDim2.fromScale(0.25, 0.36), -- device-check: ignore (rows inside the card)
 	}, "number")
-	time.TextSize = size.time
 	local gap = label("TextLabel", body, {
 		Name = "Gap",
 		Size = UDim2.fromScale(0.44, 0.11),
 		Position = UDim2.fromScale(0.04, 0.50), -- device-check: ignore (rows inside the card)
 	})
-	gap.TextSize = size.label
 	-- The paid podium prize fills the body's middle row beside the gap (#1862).
 	local reward = label("TextLabel", body, {
 		Name = "Reward",
@@ -99,13 +100,11 @@ function RaceCard.new(d: any)
 		Position = UDim2.fromScale(0.52, 0.50), -- device-check: ignore (rows inside the card)
 		TextColor3 = hex("premium"),
 	})
-	reward.TextSize = size.label
 	local tip = label("TextLabel", body, {
 		Name = "Tip",
 		Size = UDim2.fromScale(0.9, 0.11),
 		Position = UDim2.fromScale(0.05, 0.64), -- device-check: ignore (rows inside the card)
 	}, "body")
-	tip.TextSize = size.label
 	local again = label("TextButton", body, {
 		Name = "Again",
 		Size = UDim2.fromScale(0.44, 0.15),
@@ -139,6 +138,10 @@ function RaceCard.new(d: any)
 	local MEDAL = table.freeze({ [1] = "premium", [2] = "sky", [3] = "accent" })
 	-- result({ place, time, gap, reward, tip }): medal, time, gap and the paid prize.
 	function api.result(o: any)
+		local sz = resize()
+		place.TextSize, time.TextSize = sz.place, sz.time
+		gap.TextSize, reward.TextSize, tip.TextSize = sz.label, sz.label, sz.label
+		again.TextSize, leave.TextSize = sz.label, sz.label
 		place.Text = ordinal(o.place or 1)
 		medalEdge.Color = hex(MEDAL[o.place or 0] or "ink")
 		time.Text = string.format(text.time, math.floor((o.time or 0) / 60), (o.time or 0) % 60)
