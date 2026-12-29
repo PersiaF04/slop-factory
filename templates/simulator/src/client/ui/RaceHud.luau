@@ -12,7 +12,12 @@ RaceHud.TEXT = table.freeze({
 	go = "GO!",
 	up = "▲ Overtake!",
 	down = "▼ Overtaken!",
+	missed = "Missed ring ↺",
+	wrongWay = "Wrong way",
+	returnTo = "Return to course %d",
+	arrow = "▲",
 })
+RaceHud.RACERS = 8
 local SUFFIX = table.freeze({ "st", "nd", "rd" })
 
 local function ordinal(n: number): string
@@ -120,14 +125,124 @@ function RaceHud.new(d: any)
 	end
 	d.fit(go, d.slots.raceCount)
 
-	local lastPlace, toastGen, goGen = 0, 0, 0
+	-- Sky Race overlay on Game (never HUD): minimap strip + off-course alerts.
+	local V2, UDim, topC = rbx.Vector2, rbx.UDim, rbx.Vector2.new(0.5, 0)
+	local overlay = new("Frame", {
+		Name = "RaceOverlay",
+		Visible = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, d.layer("Game"))
+	local minimap = new("Frame", {
+		Name = "RaceMinimap",
+		AnchorPoint = topC,
+		Position = UDim2.fromScale(0.5, 0.02),
+		Size = UDim2.fromScale(0.42, 0.055),
+		BackgroundColor3 = hex("ink"),
+		BackgroundTransparency = 0.35,
+	}, overlay)
+	plate(minimap, Theme.stroke.hairline)
+	local dots = {}
+	for i = 1, RaceHud.RACERS do
+		local dot = new("Frame", {
+			Name = `RacerDot{i}`,
+			AnchorPoint = V2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.05, 0.5),
+			Size = UDim2.fromScale(0.032, 0.72),
+			BackgroundColor3 = hex("sky"),
+		}, minimap)
+		new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+		new("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
+		dots[i] = dot
+	end
+	local alerts = new("Frame", {
+		Name = "RaceAlerts",
+		AnchorPoint = topC,
+		Position = UDim2.fromScale(0.5, 0.095),
+		Size = UDim2.fromScale(0.42, 0.3),
+		BackgroundTransparency = 1,
+	}, overlay)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Vertical,
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0.04, 0),
+	}, alerts)
+	local function alert(name: string, w: number, bg: string, fg: string, txt: string): any
+		local b = label(alerts, {
+			Name = name,
+			Visible = false,
+			Size = UDim2.fromScale(w, 0.24),
+			BackgroundColor3 = hex(bg),
+			BackgroundTransparency = 0,
+			TextColor3 = hex(fg),
+			Text = txt,
+		})
+		local c = b:FindFirstChildOfClass("UITextSizeConstraint")
+		if c then
+			c.MinTextSize = 14
+		end
+		plate(b, Theme.stroke.hairline)
+		return b
+	end
+	local missedB = alert("MissedBanner", 0.84, "accent", "chalk", text.missed)
+	local wrongB = alert("WrongWayBanner", 0.7, "close", "chalk", text.wrongWay)
+	local retB = alert("ReturnCountdown", 0.94, "ink", "premium", "")
+	local arrow = label(alerts, {
+		Name = "RingArrow",
+		Visible = false,
+		Size = UDim2.fromScale(0.18, 0.24),
+		TextColor3 = hex("accent"),
+		Text = text.arrow,
+	}, "heading")
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, arrow)
+
+	local function updateDots(state: any)
+		local list = state.racers or state.order
+		local n = math.clamp(if list then #list else state.of or RaceHud.RACERS, 1, RaceHud.RACERS)
+		local myU, myP = ((state.next or 1) - 1) / S.CHECKPOINTS, math.clamp(state.place or 1, 1, n)
+		for i = 1, RaceHud.RACERS do
+			local dot = dots[i]
+			dot.Visible = i <= n
+			if i <= n then
+				local u, me = 0, i == myP
+				if list then
+					local e = list[i]
+					u = if type(e) == "table" then ((e.next or 1) - 1) / S.CHECKPOINTS else e % 1
+					me = type(e) == "table" and e.self == true
+				elseif state.phase == "racing" then
+					u = (myU + (myP - i) * 0.06) % 1
+				end
+				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5)
+				dot.BackgroundColor3, dot.ZIndex =
+					hex(if me then "accent" else "sky"), if me then 3 else 2
+			end
+		end
+	end
+
+	local lastPlace, toastGen, goGen, live, nextCp = 0, 0, 0, false, 1
 	local api = {}
 	function api.hide()
 		row.Visible, go.Visible, toast.Visible, lobby.Visible, lastPlace =
 			false, false, false, false, 0
+		live, overlay.Visible = false, false
+		missedB.Visible, wrongB.Visible, retB.Visible, arrow.Visible = false, false, false, false
 	end
 	function api.step(clock: number)
 		pips.step(clock) -- the next checkpoint's dot pulses
+		local read = if live then d.attr else nil
+		local missed = read ~= nil and read("RaceMissed") == true
+		local wrong = read ~= nil and read("RaceWrongWay") == true
+		local ret = if read then read("RaceReturn") else nil
+		local hasRet = type(ret) == "number"
+		missedB.Visible, wrongB.Visible, retB.Visible = missed, wrong, hasRet
+		if hasRet then
+			retB.Text = string.format(text.returnTo, math.max(1, math.ceil(ret)))
+		end
+		local guide = missed or wrong or hasRet
+		arrow.Visible = guide
+		if guide and d.ringAngle then
+			arrow.Rotation = d.ringAngle(nextCp)
+		end
 	end
 	function api.render(state: any)
 		if d.scale then -- the device scale can change on a rotate mid-race (#1902 R7)
@@ -138,6 +253,11 @@ function RaceHud.new(d: any)
 			return api.hide()
 		end
 		local racing = state.phase == "racing"
+		local active = state.phase == "count" or racing
+		live, overlay.Visible = racing, active
+		if active then
+			updateDots(state)
+		end
 		row.Visible = racing
 		lobby.Visible, badge.Visible, lap.Visible, pips.row.Visible =
 			state.phase == "lobby", racing, racing, racing
@@ -160,6 +280,7 @@ function RaceHud.new(d: any)
 		elseif not racing then
 			return
 		end
+		nextCp = math.clamp(state.next or 1, 1, S.CHECKPOINTS)
 		-- Racing can land between the last count tick and GO, stranding a digit (#1902):
 		-- flip it to GO and let the same pop-off clear it.
 		if go.Visible and go.Text ~= text.go then

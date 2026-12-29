@@ -12,8 +12,16 @@ local RunService = game:GetService("RunService")
 
 local RaceView = {}
 
-function RaceView.mount(env: any, remotes: any)
+function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
+	local S, player, cps: { Vector3 } = require(Sim.RaceTrack), Players.LocalPlayer, {}
+	if pad then
+		local track, origin = require(Sim.RaceTracks)[1], S.origin(pad, CFrame)
+		for k = 1, S.CHECKPOINTS do
+			local c = S.ring(track, k)
+			cps[k] = origin * Vector3.new(c.x, c.y, c.z)
+		end
+	end
 	local d: any = {
 		rbx = env.rbx,
 		theme = require(Sim.Theme),
@@ -25,7 +33,20 @@ function RaceView.mount(env: any, remotes: any)
 		layer = function(name: string)
 			return env.layers.get(name)
 		end,
-		S = require(Sim.RaceTrack),
+		S = S,
+		attr = function(name: string)
+			return player:GetAttribute(name)
+		end,
+		ringAngle = function(k: number): number
+			local target, cam = cps[k], workspace.CurrentCamera
+			if not target or not cam then
+				return 0
+			end
+			local r = cam.CFrame:PointToObjectSpace(target)
+			return if r.X * r.X + r.Y * r.Y < 1e-4 and r.Z > 0
+				then 180
+				else math.deg(math.atan2(r.X, r.Y))
+		end,
 	}
 	local Actions = require(Framework.device.Actions)
 	local ui = script.Parent.ui
