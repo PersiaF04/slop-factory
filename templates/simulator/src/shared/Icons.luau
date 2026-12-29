@@ -34,6 +34,11 @@ local function art(chit: string, pieces: { Piece }, merge: boolean?): Art
 end
 
 Icons.ART = {
+	heart = art("close", { -- a paper heart: the tilted body under its two lobes
+		p(0.5, 0.58, 0.5, 0.5, 45, "paper", true),
+		p(0.33, 0.4, 0.27, 0.27, 0, "paper", true),
+		p(0.67, 0.4, 0.27, 0.27, 0, "paper", true),
+	}),
 	breeze = art("sky", { -- three wind streaks and a leaf riding them
 		p(0.44, 0.33, 0.46, 0.1, 0, "paper", true),
 		p(0.54, 0.5, 0.6, 0.1, 0, "paper", true),

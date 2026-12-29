@@ -131,8 +131,6 @@ end
 -- and the player's run Breeze top-left under the balances, the wave and the GO early call
 -- top-right beside the notice line. Front overlays: during a run they may sit over the
 -- transient notice and the action stack's corner, and they draw only while joined.
-local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" + "9.9K Breeze"
-defenceLives.text[2] = 2
 local defenceWave = slot(0.26, 0.16, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + "+25 Breeze early"
 defenceWave.text[2] = 2
 -- The cluster's second row under the card: the pace chips left, the GO disc right.
@@ -155,7 +153,6 @@ local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
 for _, s in
 	{
-		defenceLives,
 		defenceWave,
 		defenceGo,
 		defenceNext,
@@ -315,7 +312,6 @@ return {
 	diveReplay = diveReplay,
 	raceCount = raceCount,
 	raceCard = raceCard,
-	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,
