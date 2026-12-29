@@ -85,7 +85,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	local function finish(player: Player, run: any, landed: boolean)
 		runs[player] = nil
 		if deps.session then
-			deps.session.leave(player)
+			deps.session.leave(player, "dive")
 		end
 		local now = deps.now()
 		ready[player] = now + spec.cooldown
@@ -111,7 +111,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		if runs[player] then
 			runs[player] = nil
 			if deps.session then
-				deps.session.leave(player)
+				deps.session.leave(player, "dive")
 			end
 			deps.send(player, "end", { cancelled = why })
 		end
@@ -167,7 +167,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	function self.leave(player: Player)
 		runs[player], ready[player] = nil, nil
 		if deps.session then
-			deps.session.leave(player)
+			deps.session.leave(player, "dive")
 		end
 	end
 	return self

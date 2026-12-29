@@ -21,7 +21,7 @@ local SPEC = {
 local JUMP, LAND = { x = 2000, y = 235, z = 300 }, { x = 0, y = 100, z = 300 }
 
 local function world()
-	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0, attr = {} }
+	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0, attr = {}, left = {} }
 	w.dive = KiteDive.new(SPEC, Skydive, DiveScore, {
 		jump = function()
 			return JUMP
@@ -60,8 +60,9 @@ local function world()
 			enter = function(player, id)
 				w.attr[player] = id
 			end,
-			leave = function(player)
+			leave = function(player, id)
 				w.attr[player] = nil
+				w.left[player] = id -- the guarded leave takes the game's id (#1939)
 			end,
 		},
 	})
