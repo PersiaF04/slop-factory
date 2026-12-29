@@ -1,7 +1,9 @@
 -- Critter Defence run (#1611): the march along the routes, leaks, lives and the wave cycle.
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
+local DefenceMaps = require("../templates/simulator/src/shared/DefenceMaps")
 local L = DefenceLayout
+local Maps = DefenceMaps
 local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 
 local ana = { Name = "ana" }
@@ -81,7 +83,9 @@ return function(t)
 		run.phase, run.wave = "wave", 12
 		local hurt = api.spawn("runner")
 		run.enemies[hurt].hp = 1
-		api.spawn("medic")
+		-- the meadow's branch leaves the start at once: the medic walks the runner's leg,
+		-- seeded ahead so the quicker runner passes through its 4-stud healing reach
+		api.spawn("medic", 12, nil, "main")
 		for _ = 1, 10 do
 			api.tick(0.2)
 		end
@@ -90,13 +94,13 @@ return function(t)
 		local before = run.enemies[hurt].d
 		api.tick(0.2)
 		local step = run.enemies[hurt].d - before
-		t.expect(step < Defence.ENEMIES.runner.speed * 0.2 * 0.75, "slowed below the full pace")
+		t.expect(step < run.enemies[hurt].speed * 0.2 * 0.75, "slowed below the full pace")
 	end)
 	t.test("a milestone wave pays its egg ticket on the clear", function()
 		local api, run, calls = make()
 		api.join(ana)
 		run.phase, run.wave = "wave", 10
-		run.enemies[api.spawn("runner")].d = DefenceLayout.length("main") -- leak it now
+		run.enemies[api.spawn("runner")].d = Maps.length(run.map, "main") -- leak it now
 		api.tick(0.2)
 		t.expect(run.phase == "build" and calls.ticket == 1, "ticket on the milestone clear")
 	end)
@@ -159,14 +163,14 @@ return function(t)
 			run.enemies = {}
 			return out
 		end
-		local early = routes(DefenceLayout.BRANCH_WAVE - 1)
+		local early = routes(run.map.branchFrom - 1)
 		t.expect(table.concat(early, ",") == "main,main,main,main", "all main before it")
-		local late = routes(DefenceLayout.BRANCH_WAVE)
+		local late = routes(run.map.branchFrom)
 		t.expect(table.concat(late, ",") == "main,branch,main,branch", table.concat(late, ","))
 	end)
 	t.test("a branch drone leaks at the branch's end; its splitlings keep its route", function()
 		local api, run, calls = make()
-		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
+		run.phase, run.wave = "wave", run.map.branchFrom
 		api.spawn("scout")
 		local id = api.spawn("mite")
 		local mite = run.enemies[id]
@@ -179,7 +183,7 @@ return function(t)
 			end
 		end
 		run.enemies = {}
-		local scout = run.enemies[api.spawn("scout", DefenceLayout.length("branch") - 0.1)]
+		local scout = run.enemies[api.spawn("scout", Maps.length(run.map, "branch") - 0.1)]
 		t.expect(scout.route == "main", "third spawn back on main")
 		scout.route = "branch"
 		api.tick(0.2)
@@ -190,9 +194,9 @@ return function(t)
 		api.join(ana)
 		run.breeze[ana] = 1e9
 		t.expect(api.place(ana, "leaf_glider", 8, 1, 0), "between the west leg and the branch")
-		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
-		api.spawn("plated", 200)
-		local id = api.spawn("plated", 55) -- branch: 17 studs west of pad 8
+		run.phase, run.wave = "wave", run.map.branchFrom
+		api.spawn("plated", 200) -- main: far up the first leg, out of reach
+		local id = api.spawn("plated", 187) -- branch: at (-63, -10), 10 studs south of pad 8
 		local hp = run.enemies[id].hp
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "struck across the board")
@@ -210,6 +214,107 @@ return function(t)
 		t.expect(st.enemies[1].route == "main", "route in the snapshot")
 		t.expect(st.towers[1].towerId == "leaf_glider" and st.towers[1].level == 2)
 		t.expect(st.towers[1].pad == 5, "pad in the snapshot")
+		t.expect(
+			st.towers[1].x == L.PADS[5].x and st.towers[1].z == L.PADS[5].z,
+			"board spot in the snapshot"
+		)
+		t.expect(st.towers[1].h == 0, "flat ground, no ledge height")
+	end)
+	t.test(
+		"placeAt seats a tower on open meadow and refuses path, blocked, towers, edge",
+		function()
+			local api, run = make()
+			api.join(ana)
+			run.breeze[ana] = 1e9
+			t.expect(api.placeAt(ana, "gale_moth", 88, -40, 1, 0), "open meadow")
+			t.expect(
+				run.towers[1].x == 88 and run.towers[1].z == -40 and run.towers[1].pad == nil,
+				"on its grid cell, no pad"
+			)
+			t.expect(
+				not api.placeAt(ana, "gale_moth", 88.7, -40.3, 1, 0),
+				"snapped onto the same cell"
+			)
+			t.expect(not api.placeAt(ana, "gale_moth", 0, -110, 1, 0), "on the main route")
+			t.expect(not api.placeAt(ana, "gale_moth", 60, 80, 1, 0), "in the ravine")
+			t.expect(not api.placeAt(ana, "gale_moth", 200, 0, 1, 0), "off the board")
+			t.expect(not api.placeAt(ana, "nope", 100, -40, 1, 0), "an unknown species")
+			t.expect(api.placeAt(ana, "gale_moth", 100, -40, 1, 0), "another open cell")
+		end
+	)
+	t.test("a ledge tower reaches past its flat range with the high-ground bonus", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		-- the hill's south-west edge stands over the covered leg, so the path rule lifts
+		t.expect(api.placeAt(ana, "leaf_glider", -30, -20, 1, 0), "the hill over the tunnel")
+		t.expect(run.towers[1].h == 12, "on the hill")
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("plated", 670) -- at (-60, -10): 32 studs off, past the flat 28
+		run.enemies[id].speed = 0 -- held: the bonus, not the march, is what's tested
+		local hp = run.enemies[id].hp
+		api.tick(0.2)
+		t.expect(run.enemies[id].hp < hp, "the ledge's +20% reached it")
+	end)
+	t.test("a crossing drone still sees the v1 strikes-per-window (#1893 tuning)", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		-- 16 studs off the second leg's dogleg: the window covers both legs (~59 studs).
+		t.expect(api.placeAt(ana, "leaf_glider", 104, -80, 1, 0), "off the dogleg")
+		run.phase, run.wave = "wave", 9
+		local id = api.spawn("mite", 240) -- ~35 studs/s at the retuned pace
+		local drone = run.enemies[id]
+		drone.hp, drone.maxHp = 1e9, 1e9 -- tanky: the window, not the kill, is what's tested
+		local strikes, hp = 0, drone.hp
+		for _ = 1, 200 do
+			api.tick(0.1)
+			if drone.hp < hp then
+				strikes += 1
+				hp = drone.hp
+			end
+			if drone.d > 336 then -- past the window's far edge
+				break
+			end
+		end
+		t.expect(strikes >= 3, `the window saw {strikes} volleys, a flat VOLLEY phase-misses`)
+	end)
+	t.test("a covered drone is untargetable until it leaves the tunnel", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		t.expect(api.placeAt(ana, "leaf_glider", 52, -4, 1, 0), "by the tunnel mouth")
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("plated", 758) -- under the hill's mouth, 25 studs off
+		local drone = run.enemies[id]
+		drone.speed = 0 -- held in place so the flag, not the march, is what's tested
+		local hp = drone.hp
+		api.tick(0.2)
+		t.expect(drone.hp == hp, "covered: the volley can't see it")
+		drone.d = 776 -- out the far side, 12 studs off
+		api.tick(1) -- past the volley cooldown
+		t.expect(drone.hp < hp, "struck once clear")
+	end)
+	t.test("a drone under the hill carries its tunnel flag", function()
+		local api, run = make()
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("scout", 730) -- the covered leg under the hill
+		t.expect(run.enemies[id].tunnel, "covered under the hill")
+		run.enemies[id].d = 770 -- past the hill, on the open leg
+		api.tick(0.01)
+		t.expect(not run.enemies[id].tunnel, "clear past it")
+	end)
+	t.test("spawn speeds retune to the map's length so time-to-Anchor holds", function()
+		local api, run = make()
+		t.expect(
+			math.abs(run.speedScale - Maps.length(run.map, "main") / L.length("main")) < 1e-6,
+			"pace scale from the routes' lengths"
+		)
+		local id = api.spawn("scout")
+		t.expect(
+			math.abs(run.enemies[id].speed - Defence.ENEMIES.scout.speed * run.speedScale) < 1e-6,
+			"scaled pace"
+		)
 	end)
 	t.test("zero lives ends the run and pays by the wave cleared", function()
 		local api, run, calls = make()
@@ -243,8 +348,8 @@ return function(t)
 		api.join(ana)
 		t.expect(api.place(ana, "leaf_glider", 1, 1, 0) and api.mode(ana, 1), "a Strongest glider")
 		local pad, near = L.PADS[1], {} -- two spots on the main route within the glider's reach
-		for d = 0, L.length("main"), 1 do
-			local x, z = L.at("main", d)
+		for d = 0, Maps.length(run.map, "main"), 1 do
+			local x, z = Maps.at(run.map, "main", d)
 			if math.sqrt((x - pad.x) ^ 2 + (z - pad.z) ^ 2) < 20 then
 				table.insert(near, d)
 			end
@@ -267,5 +372,37 @@ return function(t)
 		run.phase = "wave"
 		api.tick(0.01)
 		t.expect(front.hp == 5 and tough.hp < 90, "the tough one took the volley")
+	end)
+	t.test("a drone under the hill carries its tunnel flag", function()
+		local api, run = make()
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("scout", 730) -- the covered leg under the hill
+		t.expect(run.enemies[id].tunnel, "covered under the hill")
+		run.enemies[id].d = 770 -- past the hill, on the open leg
+		api.tick(0.01)
+		t.expect(not run.enemies[id].tunnel, "clear past it")
+	end)
+	t.test("spawn speeds retune to the map's length so time-to-Anchor holds", function()
+		local api, run = make()
+		t.expect(
+			math.abs(run.speedScale - Maps.length(run.map, "main") / L.length("main")) < 1e-6,
+			"pace scale from the routes' lengths"
+		)
+		local id = api.spawn("scout")
+		t.expect(
+			math.abs(run.enemies[id].speed - Defence.ENEMIES.scout.speed * run.speedScale) < 1e-6,
+			"scaled pace"
+		)
+	end)
+	t.test("an unstopped drone reaches the Anchor inside the v1 band", function()
+		local api, run, calls = make()
+		run.phase, run.wave, run.queue = "wave", 1, { "runner" }
+		runUntil(api, run, "build")
+		t.expect(calls.leaked == 1, "it walked the whole meadow route")
+		local v1 = L.length("main") / Defence.ENEMIES.runner.speed -- ~35 s at the old pace
+		t.expect(
+			run.t > v1 * 0.9 and run.t < v1 * 1.1,
+			`time-to-Anchor held the band: {math.floor(run.t * 10) / 10}s vs {v1}s`
+		)
 	end)
 end

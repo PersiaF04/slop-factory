@@ -3,7 +3,9 @@
 -- RaidParty in its strip on the HUD layer, and RaidCard (victory / defeat) on the Panels layer,
 -- all fed by the server's RaidSync. The clock ticks between syncs on the shared server clock;
 -- every number is the server's. init.client.luau only requires and mounts this.
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RaidView = {}
@@ -19,6 +21,30 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	d.motion, d.fx, d.Fit = env.motion, env.fx, require(Framework.device.Fit)
 	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("HUD"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
+	d.phases = require(Sim.RaidPhases)
+	d.stacked = Device.read().preset == "phonePortrait"
+	d.now = function()
+		return workspace:GetServerTimeNow()
+	end
+	d.angle = function(): number? -- the raider's bearing round the deck in degrees, nil off it
+		local keep = CollectionService:GetTagged("SovereignFortress")[1]
+		local char = Players.LocalPlayer and Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not (keep and root) then
+			return nil
+		end
+		local d3 = root.Position - keep:GetPivot().Position
+		return (math.deg(math.atan2(d3.Z, d3.X)) + 360) % 360
+	end
+	local IconArt, Icons = require(script.Parent.ui.IconArt), require(Sim.Icons)
+	d.icon = function(parent: any, phase: string) -- the MVP row's phase medallion, seated
+		local icon = IconArt.new(
+			{ rbx = rbx, motion = d.motion, theme = Theme, tokens = Theme.base },
+			Icons.raid(phase)
+		).frame
+		icon.Parent = parent
+		return icon
+	end
 	d.focus = function(button: GuiObject) -- a pad lands on OK
 		if Device.read().gamepad then
 			GuiService.SelectedObject = button
@@ -47,9 +73,9 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 				else full
 			for _, row in card:GetChildren() do
 				if row:IsA("GuiObject") then
-					if mini then -- only row 1 (the name and clock) stays, filling the strip
+					if mini then -- only the name row (the boss and clock) stays, filling the strip
 						saved[row] = { row.Visible, row.Size, row.Position }
-						if row.Position.Y.Scale > 0.01 then
+						if row.Position.Y.Scale < 0.1 or row.Position.Y.Scale > 0.2 then
 							row.Visible = false
 						else
 							row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 1, 0)
