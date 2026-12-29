@@ -17,12 +17,25 @@ AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM, AtlasMap.BOSS =
 AtlasMap.TINTS = table.freeze({ "sky", "buy", "premium", "kraft", "close", "skyDeep" })
 AtlasMap.WASH = 0.6
 
-AtlasMap.TEXT = table.freeze({ star = "★" })
+AtlasMap.TEXT = table.freeze({ star = "★", episode = "Episode %d" })
+AtlasMap.CHEST_STEP, AtlasMap.BANNER = 20, table.freeze({ fade = 0.14, hold = 1.6 })
 
 -- The string's sideways position for level n as a 0-1 fraction of the canvas width: two
 -- detuned sines, so the path meanders without ever repeating or forming a ring.
 local function curve(n: number): number
 	return math.clamp(0.5 + 0.24 * math.sin(n * 0.83) + 0.1 * math.sin(n * 2.31), 0.12, 0.88)
+end
+AtlasMap.curve = curve
+function AtlasMap.bannerAlpha(t: number): number
+	local f, h = AtlasMap.BANNER.fade, AtlasMap.BANNER.hold
+	return math.clamp(math.min(t, 2 * f + h - t) / f, 0, 1)
+end
+function AtlasMap.chestAt(n: number): number?
+	local k = if n >= 1 then (3 * n) // AtlasMap.CHEST_STEP else 0
+	return if k > (3 * (n - 1)) // AtlasMap.CHEST_STEP then k * AtlasMap.CHEST_STEP else nil
+end
+function AtlasMap.kiteAt(level: number, width: number): (number, number)
+	return curve(level) * width, AtlasMap.CANVAS - (level - 1) * AtlasMap.GAP - AtlasMap.NODE
 end
 
 function AtlasMap.mount(d: any)
@@ -183,9 +196,30 @@ function AtlasMap.mount(d: any)
 		BackgroundColor3 = hex(tokens.accent),
 	}, kite)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, diamond)
+	if d.idle then
+		d.idle.bob(diamond)
+	end
+
+	local function pill(p: any, name: string, r: number, maxT: number, sz: any)
+		local t =
+			new("TextLabel", { Name = name, Visible = false, TextScaled = true, Size = sz }, p)
+		t.AnchorPoint, t.FontFace, t.TextColor3 = Vector2.new(0.5, 0.5), font, hex(tokens.ink)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, r) }, t)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, t)
+		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = maxT }, t)
+		return t
+	end
+	local chests = {} :: { any }
+	for i = 1, 5 do
+		chests[i] = pill(scroll, `Chest{i}`, 6, 14, UDim2.fromOffset(38, 24)) -- device-check: ignore (chest badge)
+	end
+	local banner = pill(root, "EpisodeBanner", 10, 20, s(0.5, 0.09))
+	banner.AnchorPoint, banner.Position = Vector2.new(0.5, 0), s(0.5, 0.03)
 
 	local at, stars, pick = 1, {}, nil :: any
 	local centre = 1 -- the level the scroll sits on
+	local totalStars, kiteLevel, hasSet, shownEp, bannerSeq = 0, 1, false, 0, 0
+	local delay: ((number, () -> ()) -> any)? = d.delay or (if task then task.delay else nil)
 	-- The viewport's px size; ScrollingFrame.AbsoluteSize only exists in a real place.
 	local function view(): (number, number)
 		local ok, size = pcall(function(): any
@@ -200,6 +234,31 @@ function AtlasMap.mount(d: any)
 	local function spot(n: number): (number, number)
 		local w = view()
 		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * AtlasMap.GAP
+	end
+	local kiteSpring = d.motion
+		and d.motion.spring(1, function(lv: number)
+			kiteLevel = lv
+			kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(lv, (view()))) -- device-check: ignore (canvas px)
+		end, 0.75, 3)
+	local function showBanner(ep: number)
+		bannerSeq += 1
+		local seq, m, on = bannerSeq, d.motion, d.motion and d.motion.enabled()
+		local a = if on then 1 else 0
+		banner.Text, banner.Visible = string.format(AtlasMap.TEXT.episode, ep), true
+		banner.BackgroundColor3 = tint(AtlasMap.TINTS[(ep - 1) % #AtlasMap.TINTS + 1])
+		banner.BackgroundTransparency, banner.TextTransparency = a, a
+		if on then
+			m.tween(banner, "fade", { BackgroundTransparency = 0, TextTransparency = 0 })
+		end
+		if delay then
+			delay(AtlasMap.BANNER.hold, function()
+				if seq == bannerSeq and on then
+					m.tween(banner, "fade", { BackgroundTransparency = 1, TextTransparency = 1 })
+				elseif seq == bannerSeq then
+					banner.Visible = false
+				end
+			end)
+		end
 	end
 	-- Refit the pools around `centre`: bands take episodes, links connect node i to i+1, nodes levels.
 	local function paint()
@@ -262,10 +321,32 @@ function AtlasMap.mount(d: any)
 			l.Size = UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4) -- device-check: ignore (canvas px, a 4 px string link)
 			l.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
 		end
+		local ci = 0
+		for n = math.max(1, first), last do
+			local g = AtlasMap.chestAt(n)
+			if g and ci < #chests then
+				ci += 1
+				local ch, x, y = chests[ci], spot(n)
+				local lit, a = totalStars >= g, if totalStars >= g then 0 else 0.5
+				ch.Name, ch.Visible = `Chest{g}`, true
+				ch.Text, ch.BackgroundTransparency, ch.TextTransparency =
+					tostring(g) .. AtlasMap.TEXT.star, a, a
+				ch.Position = UDim2.fromOffset(x + (if curve(n) < 0.5 then 40 else -40), y) -- device-check: ignore (canvas px)
+				ch.BackgroundColor3 = col(if lit then AtlasMap.GOLD else "kraft")
+			end
+		end
+		for i = ci + 1, #chests do
+			chests[i].Visible = false
+		end
 		local kx, ky = spot(at)
-		kite.Position = UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- device-check: ignore (canvas px: rides just above the node)
+		kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(kiteLevel, (view()))) -- device-check: ignore (canvas px)
 		kite.Visible = at >= first and at <= last
 		ring.Position, ring.Visible = UDim2.fromOffset(kx, ky), kite.Visible -- device-check: ignore (canvas px, around the kite's node)
+		local ep = (math.max(1, math.floor(centre)) - 1) // 15 + 1
+		if ep ~= shownEp then
+			shownEp = ep
+			showBanner(ep)
+		end
 	end
 	local function scrollTo(n: number)
 		centre = math.max(1, n)
@@ -283,8 +364,16 @@ function AtlasMap.mount(d: any)
 		end)
 	end)
 	local api = { root = root, scroll = scroll }
-	function api.set(v: { at: number, stars: { [number]: number }? })
-		at, stars = v.at, v.stars or {}
+	function api.set(v: { at: number, stars: { [number]: number }?, totalStars: number? })
+		local moved, sum = hasSet and at ~= v.at, 0
+		at, stars, hasSet, kiteLevel = v.at, v.stars or {}, true, v.at
+		for _, k in stars do
+			sum += math.clamp(k :: number, 0, 3)
+		end
+		totalStars = v.totalStars or sum
+		if kiteSpring then
+			(if moved then kiteSpring.set else kiteSpring.snap)(at)
+		end
 		paint()
 	end
 	api.scrollTo = scrollTo

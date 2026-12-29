@@ -124,52 +124,77 @@ end
 local raceCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- the big centred 3-2-1
 local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
 raceCard.text[2] = 4
-for _, s in { raceCount, raceCard } do
+-- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
+local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
+-- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
+local raceLobby = slot(0.6, 0.36, 0.5, 0.035, 0.5, 0, 21) -- "Patchwork Pilot · BOT"
+raceLobby.text[2] = 5
+for _, s in { raceCount, raceCard, raceAlerts, raceLobby } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
 -- and the player's run Breeze top-left under the balances, the wave and the GO early call
 -- top-right beside the notice line. Front overlays: during a run they may sit over the
 -- transient notice and the action stack's corner, and they draw only while joined.
-local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" + "9.9K Breeze"
-defenceLives.text[2] = 2
-local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
-defenceWave.text[2], defenceWave.tap = 2, true
--- Under the wave card: the next wave's drone chips, then the pace row (2x, co-op vote).
-local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- icon "×N" chips + BOSS tab
-local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
+local defenceWave = slot(0.26, 0.16, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + "+25 Breeze early"
+defenceWave.text[2] = 2
+-- The cluster's second row under the card: the pace chips left, the GO disc right.
+-- GO's countdown is the ring around the disc, not digits in it — "GO! 15" overflowed
+-- the card's chip row on every capture, and the pace chip floated detached below.
+local defencePace = slot(0.19, 0.16, 0.86, 0.285, 1, 0, 12) -- "1×" + "Vote to skip"
 defencePace.tap = true
+local defenceGo = slot(0.1, 0.17, 0.98, 0.285, 1, 0, 3) -- the GO disc + countdown ring
+defenceGo.tap = true
+local defenceNext = slot(0.36, 0.06, 0.98, 0.475, 1, 0, 28) -- icon "×N" chips + BOSS tab
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
 -- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
 -- centre beside the level chip.
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
--- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
-local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
+-- The tutorial's hint pill (#1611, #1893): a small line just above the tray, only while
+-- a guided step has words for it — the "Put a critter here" bar is this pill. Bottom-
+-- anchored: TutorOverlay fixes the pill's height in px and the pill must grow UP, never
+-- down into the tray's band (HD capture, 12-29).
+local defenceTutor = slot(0.4, 0.06, 0.5, 0.805, 0.5, 1, 28)
 -- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
 for _, s in
-	{ defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor, defencePlace }
+	{
+		defenceWave,
+		defenceGo,
+		defenceNext,
+		defencePace,
+		defenceBoss,
+		defenceTutor,
+		defencePlace,
+	}
 do
 	s.overlay, s.group, s.defence = true, "front", true
 end
 -- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
-local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
+local defenceTray = slot(0.62, 0.17, 0.5, 0.985, 0.5, 1, 14) -- icon + cost cards; 0.62w clears the thumbstick and jump keep boxes
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- The run-start map vote (#1893 L5): a bottom sheet over the tray spot while the lobby
 -- picks the board — three tiles with live counts, clear of the centre box.
 local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
 defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
+-- The tower sheet (#1812): bottom-anchored over the tray spot, hugging its rows; a tap
+-- on a placed stand opens it, a sell or despawn slides it back down.
+local defenceUpgrade = slot(0.56, 0.34, 0.5, 0.985, 0.5, 1, 30) -- "DPS 23.1 → 25.2 · Range 20 → 20"
+defenceUpgrade.overlay, defenceUpgrade.group, defenceUpgrade.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
--- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
+-- The reply pill is wide (0.8), so the longest line fits one row: a 0.5-wide pill
 -- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
 local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
-local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+local mgTutor = slot(0.44, 0.075, 0.5, 0.68, 0.5, 0, 36) -- centred, clear of both thumb zones
+-- Sky Race's tutor pill (#1902 R15): a slim dark one-liner under the minimap,
+-- max 0.32 of the width — 13 chars is what a phone's 14 px floor fits there.
+local raceTutor = slot(0.32, 0.06, 0.02, 0.085, 0, 0, 13) -- "Steer to ring"
 -- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
 -- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
 local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
@@ -179,7 +204,7 @@ local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
-for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle, raceTutor } do
 	s.overlay, s.group = true, "front"
 end
 -- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name, Falls chip and live
@@ -220,9 +245,11 @@ local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
 local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
-local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
-local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.75, 9) -- "📜 Quests"
+-- Back is a small corner chip under the Spice counter (#1164); Shop and Quests are the hub's
+-- menu tiles, one column on the left edge below it (menu()'s size and pitch, shifted down).
+local duneBack = tap(0.18, 0.145, 0.11, 0.25, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.102, 0.18, 0.07, 0.45, 8) -- "🛒 Shop"
+local duneQuests = tap(0.102, 0.18, 0.07, 0.645, 8) -- "📜 Quests"
 local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 -- The dune's compass strip (#1200) top-right beside the Spice counter: its thermals and mesa
@@ -300,8 +327,10 @@ return {
 	diveReplay = diveReplay,
 	raceCount = raceCount,
 	raceCard = raceCard,
-	defenceLives = defenceLives,
+	raceAlerts = raceAlerts,
+	raceLobby = raceLobby,
 	defenceWave = defenceWave,
+	defenceGo = defenceGo,
 	defenceTray = defenceTray,
 	defenceVote = defenceVote,
 	defenceNext = defenceNext,
@@ -310,10 +339,12 @@ return {
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	defencePlace = defencePlace,
+	defenceUpgrade = defenceUpgrade,
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgCatch = mgCatch,
 	mgTutor = mgTutor,
+	raceTutor = raceTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
 	mgTangle = mgTangle,

@@ -26,6 +26,7 @@ export type Opts = {
 	sfx: any?, -- plays `cue` at the streak's rising pitch; nil stays silent
 	camera: any?, -- shakes on a streak; its own reduced-motion gate applies
 	cue: string?, -- the whoosh's cue name (default "slideWhistle")
+	numberOnly: boolean?, -- true: a tap shows only the gain's "+N" (no swoosh, no kite tug)
 }
 
 function TapWind.mount(env: any, o: Opts)
@@ -119,10 +120,12 @@ function TapWind.mount(env: any, o: Opts)
 			label.Name, label.BackgroundTransparency, label.ZIndex = "TapWindPop", 1, 10
 			label.AnchorPoint = Vector2.new(0.5, 1)
 			label.AutomaticSize, label.Size = Enum.AutomaticSize.XY, UDim2.fromScale(0, 0) -- fits its fixed TextSize
-			label.FontFace = Theme.font("number", Font, Enum)
+			-- The chunky display face, in chalk on a bold ink outline: it has to read as a reward
+			-- over the sky (Persia, 12-29: the small label pop "looks underwhelming").
+			label.FontFace = Theme.font("heading", Font, Enum)
 			label.TextColor3 = Color3.fromHex(Theme.base.chalk)
 			local made = Instance.new("UIStroke")
-			made.Color, made.Thickness = Color3.fromHex(Theme.base.ink), Theme.stroke.regular
+			made.Color, made.Thickness = Color3.fromHex(Theme.base.ink), Theme.stroke.bold
 			made.Parent, stroke = label, made
 		end
 		label.TextTransparency, (stroke :: UIStroke).Transparency = 0, 0
@@ -130,10 +133,14 @@ function TapWind.mount(env: any, o: Opts)
 		return label
 	end
 
+	local tapped = -math.huge -- os.clock() of the player's last tap
 	function api.tap()
+		tapped = os.clock()
 		WindTap.add(taps, 1, os.clock())
-		swoosh(point())
-		env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
+		if not o.numberOnly then
+			swoosh(point())
+			env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
+		end
 		-- Rapid-tap juice (#888): the streak's whoosh pitches up and the view wobbles; both
 		-- gates stay theirs (sound setting on Sfx, reduced motion inside CameraFx).
 		if o.sfx then
@@ -151,7 +158,12 @@ function TapWind.mount(env: any, o: Opts)
 		if o.counter then
 			motion.scale(o.counter, "pulse")
 		end
-		if not motion.enabled() then -- the counter just updates
+		-- Only a gain that answers the player's own tap pops a number: Auto Train pays every
+		-- second, and its "+24" sat on screen forever, the race included (Persia, 12-29).
+		if os.clock() - tapped > WindTap.WINDOW * 2 then
+			return
+		end
+		if not motion.ui() then -- reduced motion: the counter just updates
 			if current then
 				drift(current)
 				current = nil
@@ -169,7 +181,8 @@ function TapWind.mount(env: any, o: Opts)
 		end
 		local label = current :: TextLabel
 		label.Text = WindTap.text(gains, o.currency, Feedback.short)
-		label.TextSize = math.round(Theme.size("label", phone))
+		label.TextSize = math.round(Theme.size("heading", phone))
+		motion.scale(label, "slam") -- every gain slams the number in, so each tap lands
 		local at = UDim2.fromOffset(base.X, base.Y - WindTap.LIFT - WindTap.rise(gains)) -- device-check: ignore (a pop's point, not HUD layout)
 		if new then
 			label.Position = at

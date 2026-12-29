@@ -17,9 +17,10 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	local rbx = { Instance = Instance, UDim2 = UDim2, UDim = UDim, Vector2 = Vector2 }
 	rbx.Color3, rbx.Enum, rbx.Font = Color3, Enum, Font
 	rbx.NumberSequence, rbx.NumberSequenceKeypoint = NumberSequence, NumberSequenceKeypoint
+	rbx.Rect, rbx.ColorSequence = Rect, ColorSequence -- PaperPanel's slice rect and gradient
 	local d: any = { rbx = rbx, Theme = Theme, tokens = Theme.base, Hud = require(Sim.RaidHud) }
 	d.motion, d.fx, d.Fit = env.motion, env.fx, require(Framework.device.Fit)
-	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("HUD"), Slots.raidBoss
+	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("Game"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
 	d.phases = require(Sim.RaidPhases)
 	d.stacked = Device.read().preset == "phonePortrait"
@@ -88,6 +89,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 		end)
 	end
 	local party = require(script.Parent.ui.RaidParty).mount(d, bar.party)
+	require(script.Parent.RaidTutor).mount(env, d) -- the first-hit coach and practice card
 	d.layer, d.slot = env.layers.get("Panels"), Slots.raidCard
 	local card = require(script.Parent.ui.RaidCard).mount(d)
 	card.ok.Activated:Connect(card.hide)

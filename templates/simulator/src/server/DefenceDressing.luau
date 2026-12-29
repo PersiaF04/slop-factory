@@ -1,7 +1,7 @@
 --!strict
 -- The Critter Defence arena's set dressing (#1611 art pass): the island's rock underside,
 -- the Torn Seam as a stitched rip in the sky, the Kite Anchor as a wound spool flying a big
--- kite, glowing chevrons down each route, stone rings under the build pads, lanterns at the
+-- kite, stone rings under the build pads, lanterns at the
 -- bends, a flag on the hill and pastel trees on the free grass. All of it is decor: anchored,
 -- never collides, queries or touches, in its own non-persistent model so streaming can drop
 -- it. Everything is placed from DefenceLayout through DefenceWorld.world, so it follows a
@@ -15,8 +15,9 @@ local DefenceDressing = {}
 local L = DefenceLayout
 
 DefenceDressing.BUDGET = 420 -- parts at most; checked by the spec
-DefenceDressing.CHEVRON_STEP = 14 -- studs between route chevrons
-DefenceDressing.TREE_STEP = 15 -- grid spacing of tree candidates
+-- The Meadow board (#1893) is 3.3x the old plateau's area, so the tree spacing grew to
+-- keep about the old part count under the budget.
+DefenceDressing.TREE_STEP = 30 -- grid spacing of tree candidates (was 15 on 180 x 140)
 DefenceDressing.TREE_CLEAR = 11 -- a tree stands this far from any route centreline
 DefenceDressing.COLOURS = {
 	rock = { 98, 94, 88 },
@@ -43,8 +44,10 @@ local function clear(x: number, z: number): number
 end
 
 -- Builds the dressing under `parent`, beside the Persistent arena so it can stream out,
--- and hides the arena's placeholder Seam slab that the rip replaces.
-function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
+-- and hides the arena's placeholder Seam slab that the rip replaces. `tree` is a MeshPart
+-- to clone for every tree (the map's real tree); without one, the trees fall back to a
+-- trunk under two balls, which read as eggs on sticks in play (Persia, 12-29).
+function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): any
 	local v, cf, ang = rbx.Vector3.new, rbx.CFrame.new, rbx.CFrame.Angles
 	local model = rbx.Instance.new("Model")
 	model.Name, model.Parent = "DefenceDressing", parent
@@ -162,27 +165,6 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
 		put("KiteBow", kx, ky - 5 - i * 2.6, kz + i * 0.8, v(0.3, 0.9, 1.8), C.kite[i])
 	end
 
-	-- Chevrons down every route segment, pointing the way the drones walk.
-	for _, route in { { name = "main", colour = C.main }, { name = "branch", colour = C.branch } } do
-		local name, colour = route.name, route.colour
-		local length = L.length(name)
-		for d = 8, length - 6, DefenceDressing.CHEVRON_STEP do
-			local x, z, hx, hz = L.at(name, d)
-			if name == "main" or L.gap("main", x, z) > 1 then
-				local heading = math.atan2(-hz, hx)
-				for side = -1, 1, 2 do
-					local arm = glow(
-						put("Chevron", x, -DefenceWorld.SINK + 0.05, z, v(2.6, 0.1, 0.5), colour)
-					)
-					arm.CFrame = arm.CFrame
-						* ang(0, heading + side * math.rad(35), 0)
-						* cf(-1, 0, 0)
-					arm.Transparency = if name == "branch" then 0.4 else 0.1
-				end
-			end
-		end
-	end
-
 	-- A stone ring with a soft glow under every build pad.
 	for _, p in L.PADS do
 		put("PadRing", p.x, 0.1, p.z, v(L.PAD_SIZE + 2, 0.2, L.PAD_SIZE + 2), C.ring).Material =
@@ -233,6 +215,17 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
 				and not nearHill
 				and not nearJoin
 			then
+				if tree then
+					local high = roll(12, 17) -- studs tall: a board tree, not the map's 70 stud one
+					local t = tree:Clone()
+					t.Name, t.Anchored = "Tree", true
+					t.CanCollide, t.CanQuery, t.CanTouch = false, false, false
+					t.Size = tree.Size * (high / tree.Size.Y)
+					t.CFrame = cf(DefenceWorld.world(rbx, tx, tz, high / 2 - 0.3))
+						* ang(0, roll(0, 2 * math.pi), 0)
+					t.Parent = model
+					continue
+				end
 				local tall = roll(5, 8)
 				put("Trunk", tx, tall / 2, tz, v(1.2, tall, 1.2), C.wood)
 				local leaf = C.canopy[math.floor(roll(1, #C.canopy + 1 - 1e-9))]

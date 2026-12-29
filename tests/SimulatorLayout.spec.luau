@@ -61,6 +61,19 @@ return function(t)
 		end
 	end)
 
+	t.test("the Defence tutor pill never shares the tray's band (#1893)", function()
+		for name in Fit.SCREENS do
+			local a = area(name)
+			local tutor, tray = Fit.rect(Slots.defenceTutor, a), Fit.rect(Slots.defenceTray, a)
+			-- TutorOverlay fixes the pill's height in px off the slot's anchor edge; the
+			-- bottom-anchored slot keeps that edge above the tray's top on every screen.
+			t.expect(
+				tutor.y + tutor.height <= tray.y,
+				`{name}: the tutor's bottom edge sits above the tray`
+			)
+		end
+	end)
+
 	t.test("Train sits at the bottom centre, clear of the jump button", function()
 		for _, screen in TOUCH do
 			local a, j = area(screen), jump(Fit.SCREENS[screen].viewport)
@@ -129,6 +142,25 @@ return function(t)
 		t.expect(not Sheet.portrait(flat.X, flat.Y), "a landscape phone keeps the centred card")
 	end)
 
+	t.test(
+		"the dune place's Back is a corner chip; Shop/Quests are the hub's menu tiles (#1164)",
+		function()
+			local back = Slots.duneBack
+			t.expect(back.pos[1] - back.anchor[1] * back.size[1] <= 0.05, "Back on the left edge")
+			t.expect(back.size[1] <= 0.2 and back.size[2] <= 0.15, "Back is small, not a banner")
+			local bar = Slots.duneBar
+			t.expect(
+				back.pos[2] - back.size[2] >= bar.pos[2] + bar.size[2],
+				"Back sits under the Spice counter"
+			)
+			for _, name in { "duneShop", "duneQuests" } do
+				local s = Slots[name]
+				local left = s.pos[1] - s.anchor[1] * s.size[1]
+				t.expect(left <= 0.05 and s.size[1] <= 0.12, `{name} is a menu-column tile`)
+				t.expect(s.size[2] >= 0.17, `{name} keeps the tile's 44pt height`)
+			end
+		end
+	)
 	-- #1197's upright thumb-reach rule no longer applies: the game never shows upright (12-27).
 	t.test("the HUD is only ever shown in landscape", function()
 		t.expect(Orientation == "landscape", "shared/Orientation locks the game to landscape")

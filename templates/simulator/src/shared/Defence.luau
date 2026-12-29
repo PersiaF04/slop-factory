@@ -265,7 +265,21 @@ Defence.TEXT.tray = {
 	level = "Lv %d · %s",
 	place = "Place",
 	cancel = "Cancel",
+	empty = "No critters equipped",
+	equip = "Equip critters",
 	hint = "%s to place",
 }
+
+-- On the island (#1893): inside the arena model's bounding box (whatever arena is built,
+-- today's island or the redesign's plateau) plus a 14 stud lip for the pad and ramp, within
+-- 24 studs up or down. A box, not a circle: the 180 x 141 arena's join pad sits near a
+-- corner, 0.6 studs inside the old radius, so a landing wobble cleared the session (#1932).
+-- The client's HUD gate and the server's session attribute share it.
+function Defence.onIsland(centre: Vector3, size: Vector3, at: Vector3): boolean
+	local lip = 14
+	return math.abs(at.X - centre.X) <= size.X / 2 + lip
+		and math.abs(at.Z - centre.Z) <= size.Z / 2 + lip
+		and math.abs(at.Y - centre.Y) < 24
+end
 
 return Defence

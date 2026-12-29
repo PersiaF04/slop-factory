@@ -88,18 +88,21 @@ return function(t)
 	end)
 
 	t.test("Layers hands out the Stage as get('HUD'); each() keeps the ScreenGuis", function()
-		local box, new = {}, function(class: string): any
+		local boxes, new = {}, function(class: string): any
 			return { ClassName = class }
 		end
 		local layers = Layers.new({
 			Instance = { new = new },
 			Enum = { ZIndexBehavior = {}, ScreenInsets = {} },
 			stage = function(gui)
-				box.Parent = gui
+				local box = { Parent = gui }
+				table.insert(boxes, box)
 				return box
 			end,
 		})
-		t.expect(layers.get("HUD") == box and box.Parent == layers.each()[2], "the box")
+		t.expect(layers.get("HUD") == boxes[1] and boxes[1].Parent == layers.each()[2], "the box")
+		-- A minigame's HUD (#1893): its own ScreenGui, staged in the same box as the HUD.
+		t.expect(layers.get("Game") == boxes[2] and boxes[2].Parent == layers.each()[3], "game box")
 		t.expect(layers.get("Panels").ClassName == "ScreenGui", "Panels stay unscaled")
 	end)
 end

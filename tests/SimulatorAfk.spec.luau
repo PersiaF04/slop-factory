@@ -18,10 +18,12 @@ end
 return function(t)
 	t.test("a stander on the pad counts, a stander off it does not", function()
 		local p = pad()
-		t.expect(Rules.onAfk(at(0, 10, -52), p), "centred on the cloud")
-		t.expect(Rules.onAfk(at(13, 10, -52), p), "a ledge past the edge forgives")
+		-- (#1756) read off Rules.AFK: the cloud moved out and grew with the 108-stud plaza.
+		local z, ledge = Rules.AFK.z, Rules.AFK.size / 2 + 1
+		t.expect(Rules.onAfk(at(0, 10, z), p), "centred on the cloud")
+		t.expect(Rules.onAfk(at(ledge, 10, z), p), "a ledge past the edge forgives")
 		t.expect(not Rules.onAfk(at(0, 10, 0), p), "the plaza does not count")
-		t.expect(not Rules.onAfk(at(0, 40, -52), p), "too high above the pad")
+		t.expect(not Rules.onAfk(at(0, 40, z), p), "too high above the pad")
 	end)
 
 	t.test("a second banks a tenth of a train and ticks the gift clock", function()

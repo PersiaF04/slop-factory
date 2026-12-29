@@ -53,6 +53,7 @@ function StarfallMount.mount(env: any, remotes: any, bowl: Model)
 		end,
 		meshes = ReplicatedStorage:FindFirstChild("StarfallMeshes"),
 		tokens = require(Sim.Theme).base,
+		lite = env.motion and env.motion.lite,
 		bulkMove = function(parts, cframes)
 			workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 		end,
@@ -64,7 +65,7 @@ function StarfallMount.mount(env: any, remotes: any, bowl: Model)
 			theme = require(Sim.Theme),
 			Fit = require(Framework.device.Fit),
 			slot = (require(Sim.Slots) :: any).mgCatch,
-			layer = env.layers.get("HUD"),
+			layer = env.layers.get("Game"),
 			motion = env.motion,
 			delay = task.delay,
 			fmt = require(Sim.Rules).abbreviate,

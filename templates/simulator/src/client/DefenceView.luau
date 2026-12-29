@@ -14,10 +14,14 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
+	local Config = require(Sim.Config)
 	local Icons = require(Sim.Icons)
 	local IconArt = require(script.Parent.ui.IconArt)
+	local Upgrade = require(script.Parent.ui.DefenceUpgrade)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
-	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
+	local DeviceLayout = require(Framework.device.Layout)
+	local Tour = require(Sim.Tour)
+	local Maps = require(Sim.DefenceMaps)
 	local me = game:GetService("Players").LocalPlayer
 	local session = DefenceSession.new(me)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
@@ -34,18 +38,20 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		phone = Device.read().smallScreen,
 		Fit = Fit,
 		slots = {
-			lives = Slots.defenceLives,
 			wave = Slots.defenceWave,
+			go = Slots.defenceGo,
 			next = Slots.defenceNext,
 			pace = Slots.defencePace,
 			boss = Slots.defenceBoss,
 		},
+		tweens = env.tweens,
+		rules = require(Sim.ComboMeter), -- the countdown ring's two-half math
+		buildFor = Defence.BUILD_BREAK,
 		bonus = Defence.NEXT_WAVE_BONUS,
 		preview = Defence.spawnList,
 		tutorial = Defence.TUTORIAL.waves, -- a guided run's scripted waves (state.step set)
 		isBoss = Defence.isBoss,
 		enemies = Defence.ENEMIES,
-		stacked = Device.read().preset == "phonePortrait", -- a 89 px wave card stacks
 		-- A drone's mini icon: the paper-cut piece art for its typeId (Icons.DRONE).
 		icon = function(typeId: string): any
 			return IconArt.new(
@@ -60,7 +66,22 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		skip = skipRemote and function()
 			skipRemote:FireServer()
 		end,
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
+		topbar = env.layers.get("Topbar"),
+		-- The strip chips' device scale, read per render (a rotate mid-run bumps it):
+		-- tablet 1.7 over a 500 px short side, the layout standard's exception (#1902 R7).
+		scale = function()
+			local cam = workspace.CurrentCamera
+			local v = if cam then cam.ViewportSize else Vector2.new(720, 720)
+			if Device.read().touch and math.min(v.X, v.Y) > 500 then
+				return 1.7
+			end
+			return math.max(1, DeviceLayout.scale(v))
+		end,
+		art = Icons.ART,
+		statIcon = function(art: any): any
+			return IconArt.new({ rbx = env.rbx, motion = env.motion, theme = Theme }, art).frame
+		end,
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
 		me = me,
@@ -81,23 +102,26 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
 		return arena :: Model?
 	end
-	local function padPos(): Vector3? -- the lit pad the guided run waits on (TUTORIAL.pad)
+	-- The tutorial's "put a critter here" aim: a REAL placeable cell — one canPlace
+	-- clears — near the main route's first bend, where a first tower earns the wave.
+	-- The ring landed on bare grass between pads before (#1893): the old pad parts
+	-- don't sit on the map's grid. Board studs ride the arena's own frame; ground
+	-- height is the deck top plus the ledge lift where the cell stands.
+	local aimCell = Maps.nearCell(Maps.MAPS.meadow, 120, -110, 48) -- the first bend
+	local function padPos(): Vector3?
 		local model = arenaModel()
-		if not model then
+		if not model or not aimCell then
 			return nil
 		end
-		local id = Defence.TUTORIAL.pad
-		-- The world lane's built pad wins (BuildPad<id> per DefenceWorld; the placement
-		-- lane's DefencePad<id> parts are the same spot).
-		local m = model :: Model -- the guard above rules nil out; luau-lsp keeps Model? otherwise
-		local part = m:FindFirstChild(`BuildPad{id}`) or m:FindFirstChild(`DefencePad{id}`)
-		if part and part:IsA("BasePart") then
-			return part.Position
-		end
-		-- Else the layout contract's pad, plateau-local off the board's bounding box.
+		-- The guard above rules nil out; luau-lsp keeps {number}?/Model? otherwise.
+		local cell = aimCell :: { number }
 		local cf, size = (model :: Model):GetBoundingBox()
-		local pad = Layout.PADS[id]
-		return cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z)
+		return cf.Position
+			+ Vector3.new(
+				cell[1],
+				size.Y / 2 + Maps.heightAt(Maps.MAPS.meadow, cell[1], cell[2]),
+				cell[2]
+			)
 	end
 	local tutor = require(script.Parent.ui.DefenceTutor).mount({
 		rbx = env.rbx,
@@ -107,14 +131,14 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		phone = Device.read().smallScreen,
 		Fit = Fit,
 		slot = Slots.defenceTutor,
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
 		text = Defence.TEXT.tutorial,
 		place = Tour.place,
 		aim = {
 			go = hud.aim.go,
 			wave = hud.aim.wave,
 			tray = function() -- Part 4c's tower tray, once that lane lands it
-				return env.layers.get("HUD"):FindFirstChild("DefenceTray", true)
+				return env.layers.get("Game"):FindFirstChild("DefenceTray", true)
 			end,
 			pad = padPos,
 		},
@@ -171,6 +195,101 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		end,
 		adornee = drones.body,
 	})
+	-- The upgrade sheet (#1812): a `DefenceTower_<uid>` tap opens the bottom sheet for that
+	-- stand; every DefenceSync re-renders it while the tower row lives (a sell slides away).
+	local upRemote = remotes:WaitForChild("DefenceUpgrade") :: RemoteEvent
+	local forkRemote = remotes:WaitForChild("DefenceFork") :: RemoteEvent
+	local modeRemote = remotes:WaitForChild("DefenceMode") :: RemoteEvent
+	local sellRemote = remotes:WaitForChild("DefenceSell") :: RemoteEvent
+	local invRemote = remotes:WaitForChild("InventorySync") :: RemoteEvent
+	local openUid: string?, openSeq: number? = nil, nil
+	local inventory: any, lastState: any = {}, nil
+	local sheet = Upgrade.mount({
+		rbx = env.rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		motion = env.motion,
+		Fit = Fit,
+		layer = env.layers.get("Game"),
+		slot = Slots.defenceUpgrade,
+		defence = Defence,
+		forks = require(Sim.DefenceForks),
+		name = function(id: string): string
+			return Rules.petName(Config, id)
+		end,
+		icon = function(speciesId: string): any -- the medallion's paper-cut critter art
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = Theme },
+				Icons.tower(speciesId)
+			).frame
+		end,
+		tap = function(button: any, fn: () -> ())
+			button.Activated:Connect(fn)
+		end,
+		-- The deps get the species id; the open stand's seq is what the server keys by.
+		upgrade = function()
+			if openSeq then
+				upRemote:FireServer(openSeq)
+			end
+		end,
+		fork = function(_id: string, forkId: string)
+			if openSeq then
+				forkRemote:FireServer(openSeq, forkId)
+			end
+		end,
+		mode = function()
+			if openSeq then
+				modeRemote:FireServer(openSeq)
+			end
+		end,
+		sell = function()
+			if openSeq then
+				sellRemote:FireServer(openSeq)
+			end
+		end,
+	})
+	local function renderSheet(state: any)
+		local tower
+		for _, t in (state and state.towers) or {} do
+			if t.uid == openUid then
+				tower = t
+			end
+		end
+		if not tower then
+			openUid, openSeq = nil, nil
+			sheet.render(nil)
+			return
+		end
+		openSeq = tower.seq
+		local item = inventory[openUid]
+		local pet = item and Rules.pet(Config, item.id)
+		local bonus = (item and item.power) or (pet and pet.bonus) or 0
+		sheet.render(
+			Upgrade.stateOf(
+				tower,
+				(state.breeze or {})[me] or 0,
+				bonus,
+				me:GetAttribute("DefenceWarden") or 1
+			)
+		)
+	end
+	local function openTower(uid: string)
+		if not session.inRun() then
+			return
+		end
+		for _, t in (lastState and lastState.towers) or {} do
+			if t.uid == uid then
+				if t.owner == me then -- others' stands still show; only mine open for edits
+					openUid, openSeq = uid, t.seq
+					renderSheet(lastState)
+				end
+				return
+			end
+		end
+	end
+	invRemote.OnClientEvent:Connect(function(items: any)
+		inventory = items or {}
+	end)
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == "DefenceJoin" then
@@ -193,28 +312,29 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		if not model or not rootPart then
 			return true -- arena or character not streamed yet: don't flicker
 		end
-		-- The model's bounding box reads whatever arena is built, today's island or the
-		-- redesign's plateau: half its footprint plus a lip for the pad and ramp.
 		local cf, size = (model :: Model):GetBoundingBox()
-		local d = (rootPart :: BasePart).Position - cf.Position
-		local r = math.max(size.X, size.Z) / 2 + 14
-		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
+		return Defence.onIsland(cf.Position, size, (rootPart :: BasePart).Position)
 	end
 	sync.OnClientEvent:Connect(function(wire)
 		local state = require(Sim.DefenceKeys).decode(wire, me)
+		lastState = state
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		drones.render(state)
 		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
 		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
+		renderSheet(state)
 	end)
 	me.CharacterAdded:Connect(function()
 		session.reset()
+		openUid, openSeq, lastState = nil, nil, nil
 		hud.render(nil)
 		tutor.render(nil)
+		sheet.render(nil)
 	end)
-	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
+	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot, openTower) -- the pad/tray flow
+	require(script.Parent.DefenceCamera).mount(me, workspaceRoot) -- the run's board shot
 	return hud
 end
 

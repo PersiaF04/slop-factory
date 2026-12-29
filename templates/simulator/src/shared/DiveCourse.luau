@@ -15,21 +15,24 @@ DiveCourse.RING = 100 -- a main ring's base points; ×(1 + depth) down the cours
 DiveCourse.GOLD = 3 -- a gold thread ring's multiple of a main ring
 DiveCourse.FAST = 1.5 -- ×points for a ring taken at tuck speed
 DiveCourse.COMBO_STEP = 0.25 -- each unbroken ring adds this to the multiplier
-DiveCourse.DRIFT = { amp = 12, period = 9 } -- the island's sway, studs and seconds
-DiveCourse.BULLSEYE = 3 -- studs from the island's centre for a bullseye
+DiveCourse.RISE = 200 -- studs each site further out drops higher (#1756: was 120 over 500)
+-- the island's sway, studs and seconds, and the bullseye's studs from its centre: x1.75 with
+-- the pad's radius (#1756 upscale: 12 and 3 over a 12-stud pad)
+DiveCourse.DRIFT = { amp = 21, period = 9 }
+DiveCourse.BULLSEYE = 5
 DiveCourse.LANDING = { bullseye = 2, on = 1.25, miss = 0.5 } -- ×the dive's points
 DiveCourse.STARS = { 0.45, 0.7 } -- 2 and 3 stars: shares of the course's best possible score
 
 export type Site = { zone: string, height: number, unlock: number }
 
 -- The drop sites for the game's zones (in Config order): the first SITES zones, higher drops
--- further out, each unlocked at its dive level.
-function DiveCourse.sites(zones: { string }): { Site }
+-- further out (from `base` studs), each unlocked at its dive level.
+function DiveCourse.sites(zones: { string }, base: number): { Site }
 	local out = {}
 	for i = 1, math.min(DiveCourse.SITES, #zones) do
 		out[i] = {
 			zone = zones[i],
-			height = 500 + 120 * (i - 1),
+			height = base + DiveCourse.RISE * (i - 1),
 			unlock = 1 + DiveCourse.SITE_EVERY * (i - 1),
 		}
 	end

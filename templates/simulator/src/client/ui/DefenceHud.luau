@@ -5,6 +5,8 @@
 -- beside the notice line (a front overlay; during a run the transient notice sits under
 -- it). DefenceSync drives it through `hud.render(state)`; every number is the server's.
 -- Hidden until the session joins, dropped the frame after it lets go.
+local ComboRing = require("./ComboRing")
+
 local DefenceHud = {}
 
 function DefenceHud.mount(d: any)
@@ -22,10 +24,10 @@ function DefenceHud.mount(d: any)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, r) }, gui)
 		return edge and new("UIStroke", { Color = hex(tokens.ink), Thickness = edge }, gui)
 	end
-	local function label(props: { [string]: any }, parent: any): any
+	local function label(props: { [string]: any }, parent: any, role: string?): any
 		props.BackgroundTransparency = 1
 		props.FontFace, props.TextSize =
-			Theme.font("body", rbx.Font, rbx.Enum), Theme.size("body", d.phone)
+			Theme.font(role or "body", rbx.Font, rbx.Enum), Theme.size(role or "body", d.phone)
 		props.TextTruncate = rbx.Enum.TextTruncate.AtEnd
 		return new("TextLabel", props, parent)
 	end
@@ -46,33 +48,51 @@ function DefenceHud.mount(d: any)
 		return root, sheet
 	end
 
-	-- Top-left: the Anchor's shared lives and the player's own run Breeze, two quiet lines.
-	local lives, livesCard = card(d.layer, "DefenceLives", d.slots.lives)
-	local anchor = label({
-		Name = "Anchor",
-		Size = UDim2.fromScale(0.9, 0.45),
-		Position = UDim2.fromScale(0.05, 0.05), -- device-check: ignore (a row inside the card)
-		TextXAlignment = rbx.Enum.TextXAlignment.Left,
-		TextColor3 = hex(Theme.textOn(tokens, "paper")),
-	}, livesCard)
-	local breeze = label({
-		Name = "Breeze",
-		Size = UDim2.fromScale(0.9, 0.4),
-		Position = UDim2.fromScale(0.05, 0.52), -- device-check: ignore (a row inside the card)
-		TextXAlignment = rbx.Enum.TextXAlignment.Left,
-		TextColor3 = hex(Theme.textOn(tokens, "paper")),
-	}, livesCard)
+	-- The stat chips ride the Roblox top bar's strip (TopbarSafeInsets, 16 px right of
+	-- its buttons) instead of a stretched pill over the board: a heart with the Anchor's
+	-- shared lives and the Breeze art with the run bank — chunky icons, big numbers
+	-- (#1893). Sizes are Offset px; a UIScale carries the tablet bump, re-read on render.
+	local stats = new("Frame", {
+		Name = "DefenceStats",
+		Visible = false,
+		Size = UDim2.fromOffset(226, 34), -- device-check: ignore (the strip row, px per the layout standard)
+		Position = UDim2.fromOffset(16, 12), -- device-check: ignore (16 px right of Roblox's buttons)
+		BackgroundTransparency = 1,
+	}, d.topbar)
+	local statsScale = new("UIScale", { Name = "Scale", Scale = 1 }, stats)
+	local function statChip(name: string, x: number, art: any): (any, any)
+		local chip = new("Frame", {
+			Name = name,
+			Size = UDim2.fromOffset(108, 34), -- device-check: ignore (a strip chip, px per the standard)
+			Position = UDim2.fromOffset(x, 0), -- device-check: ignore (a strip chip)
+			BackgroundColor3 = hex(tokens.paper),
+		}, stats)
+		round(chip, Theme.radius.small, Theme.stroke.regular)
+		local icon = d.statIcon(art)
+		icon.Size = UDim2.fromOffset(22, 22) -- device-check: ignore (px in the strip chip)
+		icon.Position = UDim2.fromOffset(7, 6) -- device-check: ignore (px in the strip chip)
+		icon.Parent = chip
+		local count = label({
+			Name = "Count",
+			Size = UDim2.fromOffset(72, 34), -- device-check: ignore (the count in the chip)
+			Position = UDim2.fromOffset(34, 0), -- device-check: ignore (the count in the chip)
+			TextXAlignment = rbx.Enum.TextXAlignment.Left,
+			TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		}, chip, "number")
+		return chip, count
+	end
+	local _, livesNum = statChip("Lives", 0, d.art.heart)
+	local _, breezeNum = statChip("Breeze", 114, d.art.breeze)
 
-	-- Top-right: the wave on an ink chip, the GO early call counting the build clock, and
-	-- the early-call bonus whispered under it (or the held/lost line when done).
-	-- A phone-portrait card is ~89 px wide — wave and GO can't sit side by side, so the
-	-- card stacks: wave across the top, GO full width under it, the bonus line last.
-	local stacked = d.stacked == true
+	-- Top-right: the wave on an ink chip over the early-call bonus (or the held/lost line
+	-- when done). GO is the accent disc beside the pace chips in the cluster's second
+	-- row — the build clock drains as the ring around it, never digits in the button
+	-- ("GO! 15" overflowed the card's chip row on every capture, #1893).
 	local wave, waveCard = card(d.layer, "DefenceWave", d.slots.wave)
 	local chip = new("Frame", {
 		Name = "Chip",
-		Size = UDim2.fromScale(if stacked then 0.9 else 0.46, if stacked then 0.28 else 0.5),
-		Position = UDim2.fromScale(0.05, if stacked then 0.04 else 0.06), -- device-check: ignore (the chip's corner of the card)
+		Size = UDim2.fromScale(0.92, 0.56),
+		Position = UDim2.fromScale(0.04, 0.06), -- device-check: ignore (the chip inside the card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, waveCard)
 	round(chip, Theme.radius.small)
@@ -80,28 +100,33 @@ function DefenceHud.mount(d: any)
 		Name = "Wave",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		FontFace = Theme.font(if stacked then "number" else "heading", rbx.Font, rbx.Enum),
-		TextSize = Theme.size(if stacked then "number" else "heading", d.phone),
+		FontFace = Theme.font(if d.phone then "number" else "heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size(if d.phone then "number" else "heading", d.phone),
 		TextColor3 = hex(tokens.chalk),
 	}, chip)
 	local go = new("TextButton", {
 		Name = "Go",
-		Size = UDim2.fromScale(if stacked then 0.9 else 0.4, if stacked then 0.36 else 0.62),
-		Position = UDim2.fromScale(if stacked then 0.05 else 0.56, if stacked then 0.35 else 0.06), -- device-check: ignore (the GO chip's corner of the card)
 		BackgroundColor3 = hex(tokens.accent),
-		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("heading", d.phone),
+		FontFace = Theme.font("number", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("number", d.phone),
 		TextColor3 = hex(tokens.ink),
-		Text = d.text.go,
+		Text = d.text.go, -- just "GO!": the ring carries the countdown
 		Visible = false,
-	}, waveCard)
-	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, go)
-	round(go, Theme.radius.small, Theme.stroke.regular)
+	}, d.layer)
+	d.Fit.apply(go, d.slots.go)
+	new("UIAspectRatioConstraint", { AspectRatio = 1 }, go) -- the slot's box becomes a disc
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44), MaxSize = Vector2.new(76, 76) }, go)
+	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, go)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, go)
 	d.tap(go, d.send) -- Activated (touch, click, pad)
+	local goRing = ComboRing.new(
+		{ rbx = rbx, tweens = d.tweens },
+		{ parent = go, theme = Theme, rules = d.rules }
+	)
 	local early = label({
 		Name = "Early",
-		Size = UDim2.fromScale(0.9, if stacked then 0.24 else 0.26),
-		Position = UDim2.fromScale(0.05, if stacked then 0.74 else 0.68), -- device-check: ignore (a row inside the card)
+		Size = UDim2.fromScale(0.92, 0.32),
+		Position = UDim2.fromScale(0.04, 0.64), -- device-check: ignore (a row inside the card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, waveCard)
@@ -138,7 +163,7 @@ function DefenceHud.mount(d: any)
 		Position = UDim2.new(0, 0, 1, 0), -- device-check: ignore (the kraft peek under the card's face)
 		BackgroundColor3 = hex(tokens.kraft),
 	}, nextCard)
-	local iconPx = if stacked then 30 else 16 -- a phone-portrait card is ~44 px inside
+	local iconPx = 16
 	local countW = 34 -- "×30" at the number role
 	local chipW = iconPx + 4 + countW
 	local function droneChip(x: number, order: number, run: { any }): any -- icon + "×N" of a run
@@ -288,15 +313,16 @@ function DefenceHud.mount(d: any)
 		-- Only a player in the run sees its chips: DefenceSync reaches everyone, and a run
 		-- someone else started showed "Wave 1 · Lives 20" across every hub player's screen.
 		local on = state ~= nil and d.joined()
-		lives.Visible, wave.Visible = on, on
+		stats.Visible, wave.Visible = on, on
 		nextRoot.Visible, pace.Visible, boss.Visible = false, false, false
 		if not on then
 			wasBreak = false -- the next break slides the preview in again
 			return
 		end
-		anchor.Text = string.format(d.text.lives, state.lives)
+		statsScale.Scale = if d.scale then math.max(1, d.scale()) else 1 -- the tablet bump
+		livesNum.Text = tostring(state.lives)
 		local banked = state.breeze and state.breeze[d.me] or 0
-		breeze.Text = string.format(d.text.breeze, d.fmt(math.floor(banked)))
+		breezeNum.Text = d.fmt(math.floor(banked))
 		waveText.Text = string.format(
 			d.text.wave,
 			if state.phase == "build" then state.cleared + 1 else state.wave
@@ -307,9 +333,7 @@ function DefenceHud.mount(d: any)
 		else
 			early.Text = if state.phase == "build" then string.format(d.text.early, d.bonus) else ""
 			go.Visible = state.phase == "build"
-			go.Text = if go.Visible and (state.left or 0) > 0
-				then string.format(d.text.count, math.ceil(state.left))
-				else d.text.go
+			goRing.fill(math.clamp((state.left or 0) / d.buildFor, 0, 1))
 		end
 		-- The preview rows the wave being built: a chip per run off the shared table —
 		-- the tutorial's scripted waves while a guided run is on (state.step set,

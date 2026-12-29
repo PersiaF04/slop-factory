@@ -33,8 +33,46 @@ return function(t)
 		t.expect(MinigameSession.active(p) == nil, "nobody to start")
 		MinigameSession.enter(p, "race")
 		t.expect(MinigameSession.active(p) == "race", "in the race")
-		MinigameSession.leave(p)
+		MinigameSession.leave(p, "race")
 		t.expect(MinigameSession.active(p) == nil, "out again")
+	end)
+
+	-- A game that ends late (a raid, a piñata window) must not clear another game's mark.
+	t.test("leave clears only its own game's mark", function()
+		local p = fakePlayer()
+		MinigameSession.enter(p, "race")
+		MinigameSession.leave(p, "raid")
+		t.expect(MinigameSession.active(p) == "race", "the raid's late end keeps the race")
+		MinigameSession.leave(p, "race")
+		t.expect(MinigameSession.active(p) == nil, "the race's own leave clears it")
+	end)
+
+	-- Every caller in the game passes its id (a bare leave(player) is the bug this fixes).
+	t.test("every leave call names its game", function()
+		local fs = require("@lune/fs")
+		local function scan(dir: string)
+			for _, name in fs.readDir(dir) do
+				local path = `{dir}/{name}`
+				if fs.isDir(path) then
+					scan(path)
+				elseif name:match("%.luau$") then
+					local src = fs.readFile(path)
+					for call in src:gmatch("[%w_]*[Ss]ession%.leave%(([^)]*)%)") do
+						t.expect(
+							call:find(",", 1, true) ~= nil,
+							`{name}: leave({call}) names its game`
+						)
+					end
+					for call in src:gmatch("S%.leave%(([^)]*)%)") do
+						t.expect(
+							call:find(",", 1, true) ~= nil,
+							`{name}: S.leave({call}) names its game`
+						)
+					end
+				end
+			end
+		end
+		scan("templates/simulator/src")
 	end)
 
 	t.test("every GoReply reason has a short line; the window reads as a clock", function()
@@ -55,5 +93,10 @@ return function(t)
 			local s = Slots[name]
 			t.expect(s and s.overlay and s.group == "front", name)
 		end
+		local tutor = Slots.mgTutor
+		t.expect(
+			tutor.pos[1] - tutor.size[1] / 2 >= 0.25 and tutor.pos[1] + tutor.size[1] / 2 <= 0.75,
+			"the tutor pill clears the thumb zones"
+		)
 	end)
 end
