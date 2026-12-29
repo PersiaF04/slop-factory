@@ -3,6 +3,8 @@
 -- alone: a spec biome tinted by another, a name from word tables, a price on the spec's own
 -- curve (its growth easing off so zone MAX lands on CAP), and a bonus and rebirth gate on the
 -- spec's last ratios to price. Every fifth zone is a landmark. Pure and deterministic.
+local ZonePath = require("./ZonePath")
+
 local ZoneGen = {}
 
 ZoneGen.MAX = 10000 -- the deepest zone a remote may name; the curve reaches CAP here
@@ -50,6 +52,10 @@ export type Zone = {
 	biome: string, -- the spec zone whose ground, scenery and egg it wears
 	tint: string, -- the spec zone whose colours it mixes in
 	landmark: boolean,
+	x: number, -- the island's centre (shared/ZonePath)
+	y: number,
+	z: number,
+	waystations: { ZonePath.Spot }, -- islets from the zone before
 }
 
 -- The spec's curve, fitted from its last two zones: the price's per-zone growth (decades),
@@ -122,7 +128,7 @@ function ZoneGen.zone(config: any, n: number): Zone?
 	local unit = 10 ^ (math.floor(decades) - 3)
 	local cost = math.min(math.floor(10 ^ decades / unit) * unit, ZoneGen.CAP)
 	local landmark = n % ZoneGen.EPISODE == 0
-	local paid = f.paid
+	local at, paid = ZonePath.at(k, landmark), f.paid
 	local biome, t = (k - 1) % #paid + 1, (k * 5 + k // #paid) % #paid + 1
 	t = if t == biome then t % #paid + 1 else t -- a remix: never tinted by itself
 	return table.freeze({
@@ -135,6 +141,10 @@ function ZoneGen.zone(config: any, n: number): Zone?
 		biome = paid[biome],
 		tint = paid[t],
 		landmark = landmark,
+		x = at.x,
+		y = at.y,
+		z = at.z,
+		waystations = ZonePath.waystations(k, landmark, (n - 1) % ZoneGen.EPISODE == 0),
 	})
 end
 
