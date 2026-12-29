@@ -48,7 +48,7 @@ export type Body = {
 function RingBodies.build(rbx: any, opts: { seg: number?, mesh: any? }?): Body
 	local model = rbx.Instance.new("Model")
 	model.Name = "Ring"
-	local o = opts or {}
+	local o: { seg: number?, mesh: any? } = opts or {}
 	local seg, mesh = o.seg or RingBodies.SEG, o.mesh
 	local parts = {}
 	if mesh then
