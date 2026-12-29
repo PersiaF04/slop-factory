@@ -129,6 +129,7 @@
       "EggMeshes": { "$path": "assets/EggMeshes" },
       "KiteMeshes": { "$path": "assets/KiteMeshes" },
       "PetMeshes": { "$path": "assets/PetMeshes" },
+      "RaidMeshes": { "$path": "assets/RaidMeshes" },
       "StarfallArena": { "$path": "assets/StarfallArena" },
       "StarfallMeshes": { "$path": "assets/StarfallMeshes" },
       "WurmMeshes": { "$path": "assets/WurmMeshes" }
