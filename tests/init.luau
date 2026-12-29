@@ -220,6 +220,7 @@ local SPECS = {
 	CritterClips = require("./CritterClips.spec"),
 	Atlas = require("./Atlas.spec"),
 	AtlasEpisodes = require("./AtlasEpisodes.spec"),
+	AtlasServer = require("./AtlasServer.spec"),
 	UiAtlasMap = require("./UiAtlasMap.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
