@@ -12,7 +12,9 @@ local ObbySession = require("./ObbySession") -- the box test the session poll sh
 local Obby = {}
 
 Obby.ID = "obby" -- the MinigameSession attribute's value (MinigameList's row)
-Obby.PAR_STEP = 7 -- a clean step is ~7 s: par for the live course
+-- A clean step is ~7 s. Par is per checkpoint, so the 21-step course (#1756 O3, was 7) is
+-- 147 s, 3x the old 49 s; its ~9-stud hops (plus the detour) are no slower than the old ones.
+Obby.PAR_STEP = 7
 Obby.TUTORIAL_PAR = 1.5 -- the guided first climb's easier clock: half as much again
 
 export type Run = {
