@@ -75,7 +75,7 @@ return function(t)
 		local anchor, run = { x = 0, y = 0, z = 0 }, { trail = -1, next = 1 }
 		local function at(i: number, off: number): any
 			local spot = SkyRings.spot(SPEC, anchor, 1, i, 42)
-			return { X = spot.x + off, Y = spot.y, Z = spot.z }
+			return { x = spot.x + off, y = spot.y, z = spot.z }
 		end
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == nil, "ring 1 comes first")
 		t.expect(

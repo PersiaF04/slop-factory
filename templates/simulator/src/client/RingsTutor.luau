@@ -12,7 +12,7 @@ function RingsTutor.line(step: any, input: string?): string
 	return if step.id == "first" then STEER[input or "keyboard"] or STEER.keyboard else step.text
 end
 
-function RingsTutor.mount(env: any, remotes: Instance, player: Player)
+function RingsTutor.mount(env: any, remotes: Instance)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme, Slots, Rules = require(Sim.Theme), require(Sim.Slots), require(Sim.Rules)
@@ -56,7 +56,6 @@ function RingsTutor.mount(env: any, remotes: Instance, player: Player)
 		landscape = true,
 	})
 	remotes:WaitForChild("TutorialSync").OnClientEvent:Connect(function(payload)
-		player:SetAttribute("RingPractice", payload and not (payload.done or {}).rings or nil)
 		local step = payload and payload.step
 		if payload and payload.active == "rings" and step then
 			local shown = table.clone(step)

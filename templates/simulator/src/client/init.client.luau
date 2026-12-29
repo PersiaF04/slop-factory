@@ -1312,7 +1312,8 @@ if Config.rings then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local kite = player:GetAttribute("KiteAt") or (root and (root :: BasePart).Position)
 		local wide = player:GetAttribute("RingPractice")
-		local through = kite and SkyRings.flyBy(spec, run, n, kite, anchor, seed, wide)
+		local point = kite and { x = kite.X, y = kite.Y, z = kite.Z }
+		local through = point and SkyRings.flyBy(spec, run, n, point, anchor, seed, wide)
 		if through then
 			passRing:FireServer(through)
 			paintHoops(n)
