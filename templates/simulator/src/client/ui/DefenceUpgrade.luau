@@ -32,6 +32,27 @@ local function num(v: number): string
 	return if v == math.floor(v) then tostring(math.floor(v)) else string.format("%.1f", v)
 end
 
+-- A placed tower's stand is named `DefenceTower_<uid>` (DefenceServer); the tap raycast
+-- maps a hit part back to the inventory uid the sync tower rows key by.
+function DefenceUpgrade.uidOf(name: string): string?
+	return string.match(name, "^DefenceTower_(.+)$") :: string?
+end
+
+-- The sheet's render state for one DefenceSync tower row: the row's fields plus the
+-- client's own breeze/warden and the critter's bonus (item.power or the species').
+function DefenceUpgrade.stateOf(tower: any, breeze: number, bonus: number, warden: number): any
+	return {
+		towerId = tower.towerId,
+		level = tower.level,
+		bonus = bonus,
+		fork = tower.fork,
+		mode = tower.mode,
+		spent = tower.spent,
+		breeze = breeze,
+		warden = warden,
+	}
+end
+
 function DefenceUpgrade.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex

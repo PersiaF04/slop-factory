@@ -205,6 +205,7 @@ local env = {
 	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
 	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
+	openCritters = nil :: any, -- opens the Critters panel: the Defence tray's Equip button (#1893)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
@@ -1727,6 +1728,9 @@ end
 env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
+env.openCritters = function() -- the Defence tray's Equip button reaches the same panel (#1893)
+	Panels.toggle(roots, "pets")
+end
 local shopActions = section(shop, 1)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum (#1203): the server's Train combo as a paper chit beside Train that heats, punches,
