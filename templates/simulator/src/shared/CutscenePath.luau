@@ -212,7 +212,8 @@ function CutscenePath.park(look: V3, eye: V3, clear: number?): V3
 	if dist < 1e-6 then
 		return eye
 	end
-	local t = math.clamp(clear - CutscenePath.PARK_PAD, CutscenePath.PARK_MIN, dist) / dist
+	local gap = clear :: number -- non-nil past the guard above
+	local t = math.clamp(gap - CutscenePath.PARK_PAD, CutscenePath.PARK_MIN, dist) / dist
 	return lerp(look, eye, t)
 end
 
