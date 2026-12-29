@@ -179,6 +179,7 @@ local SPECS = {
 	MinigameSession = require("./MinigameSession.spec"),
 	StarfallLift = require("./StarfallLift.spec"),
 	DefenceMaps = require("./DefenceMaps.spec"),
+	DefenceVote = require("./DefenceVote.spec"),
 	StarfallArena = require("./StarfallArena.spec"),
 	WurmFight = require("./WurmFight.spec"),
 	RaidPhases = require("./RaidPhases.spec"),
