@@ -1052,7 +1052,7 @@ return {
 	minigames = {
 		defence = { title = "Anchor Warden" },
 		gust = { every = 600, pay = 8, stars = 120, window = 60 },
-		obby = { cooldown = 600, reward = 40 },
+		obby = { cooldown = 600, reward = 120 },
 		pinata = { every = 600, hits = 150, orbs = 30, pot = 90, window = 60 },
 		race = {
 			course = 1500,
