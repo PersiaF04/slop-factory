@@ -18,13 +18,22 @@ return function(t)
 		local config = loadSpec(nil)
 		local pinata = config.minigames.pinata
 		t.expect(pinata.every == 600 and pinata.window == 60, "a 60s burst every 10 minutes")
-		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
+		-- #1756: 3x the orbs over 3x the burst area, the pot only 1.5x (3 trains an orb, was 6)
+		t.expect(pinata.hits == 150 and pinata.orbs == 30 and pinata.pot == 90, "the default pot")
+		t.expect(Rules.pinataOrb(config) == 3, "each orb of the wider burst pays 3")
 		local obby = config.minigames.obby
-		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		t.expect(
+			obby.cooldown == 600 and obby.reward == 120,
+			"a 10-minute chest, 3x pay for the 3x climb"
+		)
 		local gust = config.minigames.gust
 		t.expect(
-			gust.every == 600 and gust.window == 30 and gust.stars == 30 and gust.pay == 15,
-			"30s of falling stars every 10 minutes"
+			-- Vast field (#1756): 4x the stars (density held), 2x the window, ~half pay a star.
+			gust.every == 600
+				and gust.window == 60
+				and gust.stars == 120
+				and gust.pay == 8,
+			"60s of 120 stars every 10 minutes"
 		)
 		t.expect(
 			Rules.CATCH_TEXT.left == "%ds" and Rules.CATCH_TEXT.caught == "%d stars",

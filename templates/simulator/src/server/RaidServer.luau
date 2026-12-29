@@ -183,6 +183,7 @@ function RaidServer.start(ctx: any)
 		publish = function(player, state)
 			sync:FireClient(player, state)
 		end,
+		session = ctx.session, -- MinigameSession: the plaza HUD hides for joined raiders
 	})
 	local practicePad = nil
 	local total = math.max(1, math.floor(Config.event.raid.taps * ctx.phases.PRACTICE.hp))

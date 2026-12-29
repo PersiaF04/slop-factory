@@ -93,5 +93,10 @@ return function(t)
 			local s = Slots[name]
 			t.expect(s and s.overlay and s.group == "front", name)
 		end
+		local tutor = Slots.mgTutor
+		t.expect(
+			tutor.pos[1] - tutor.size[1] / 2 >= 0.25 and tutor.pos[1] + tutor.size[1] / 2 <= 0.75,
+			"the tutor pill clears the thumb zones"
+		)
 	end)
 end

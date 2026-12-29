@@ -6,11 +6,23 @@
 -- finishes the tutorial. Defence keeps its own DefenceSync-driven tutor (#1729).
 local TutorialScript = {}
 
-export type Step = { id: string, text: string, aim: string?, ["until"]: string }
+export type Step = {
+	id: string,
+	text: string,
+	aim: string?,
+	input: { [string]: string }?,
+	["until"]: string,
+}
 export type InputStep = Step & { touch: string?, gamepad: string? }
 
-local S = function(id: string, text: string, aim: string?, event: string): InputStep
-	return { id = id, text = text, aim = aim, ["until"] = event }
+local S = function(
+	id: string,
+	text: string,
+	aim: string?,
+	event: string,
+	input: { [string]: string }?
+): InputStep
+	return { id = id, text = text, aim = aim, input = input, ["until"] = event }
 end
 
 local obbyStart = S("start", "Press Space to hit the first step", "Step1", "step")
@@ -24,13 +36,14 @@ TutorialScript.STEPS = table.freeze({
 	dive = {
 		S("jump", "Step on the jump pad", "DiveJumpPad", "launch"),
 		S("ring", "Steer through a glowing ring", nil, "ring"),
-		S("flare", "Hold jump to flare before landing", "jumpButton", "flare"),
-		S("land", "Land on the pad for a bonus", "DiveLandPad", "finish"),
+		S("near", "Get ready to open the kite", "DiveTargetPad", "band"),
+		S("flare", "Hold jump to flare before landing", "DiveFlare", "flare"),
+		S("land", "Land on the pad for a bonus", "DiveTargetPad", "finish"),
 	},
 	rings = {
 		S("first", "Fly through the first ring", nil, "ring"),
 		S("chain", "Keep going before the trail fades", nil, "ring"),
-		S("done", "Clear all five rings", nil, "finish"),
+		S("done", "Clear every ring", nil, "finish"),
 	},
 	tangle = {
 		S("near", "Fly close to another kite", nil, "challenge"),

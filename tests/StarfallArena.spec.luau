@@ -1,6 +1,9 @@
 -- The Starfall Bowl in the world (#1807 cutover): a cloned arena with floor, slope and wall
--- collision, four vent columns that don't collide, and the spawn pad on the rim.
+-- collision, eight vent columns that don't collide, and the spawn pad on the rim; scaled up
+-- SCALE times (#1756), with every drop and floor point inside a vent's glide.
 local A = require("../templates/simulator/src/server/StarfallArena")
+local Starfall = require("../templates/simulator/src/shared/Starfall")
+local Lift = require("../templates/simulator/src/client/StarfallLift")
 
 local function fakeRbx()
 	local cf = {}
@@ -45,7 +48,15 @@ end
 return function(t)
 	t.test("the bowl clones to its spot with collision, vents and a spawn", function()
 		local rbx, made = fakeRbx()
-		local pivot
+		local pivot, scaled
+		local copies = {}
+		local vent = {
+			Clone = function()
+				local c = {}
+				table.insert(copies, c)
+				return c
+			end,
+		}
 		local template = {
 			Clone = function()
 				return {
@@ -53,6 +64,13 @@ return function(t)
 						-- the floor's centre is the pivot before the move, not the bounding box's
 						assert(self.WorldPivot and self.WorldPivot.p[2] == 0, "pivot first")
 						pivot = at
+					end,
+					ScaleTo = function(_, k)
+						assert(pivot, "scaled about the floor's centre, after the move")
+						scaled = k
+					end,
+					FindFirstChild = function(_, name)
+						return if name == "Vent0" then vent else nil
 					end,
 				}
 			end,
@@ -75,7 +93,9 @@ return function(t)
 			count.Floor == 1 and count.Slope == A.SEGMENTS and count.Wall == A.SEGMENTS,
 			"collision"
 		)
-		t.expect(count.StarfallVent == 4 and count.CatchSpawn == 1, "vents and spawn")
+		t.expect(scaled == A.SCALE and A.SCALE >= 1.75, "the meshes scale up (>= 3x the area)")
+		t.expect(count.StarfallVent == 8 and count.CatchSpawn == 1, "vents and spawn")
+		t.expect(#copies == 4 and copies[1].Parent == bowl, "the inner ring clones the vent mesh")
 		for _, i in made do
 			if i.Name == "StarfallVent" then
 				t.expect(
@@ -84,10 +104,31 @@ return function(t)
 				)
 			end
 		end
+		t.expect(Starfall.SCALE == A.SCALE, "the drops scale with the bowl")
 		t.expect(
-			A.FLOOR >= 40 and A.WALL.r > A.SLOPE.to,
+			A.FLOOR >= Starfall.RADIUS + 3 and A.WALL.r > A.SLOPE.to,
 			"the floor holds every drop; the wall is behind the slope"
 		)
+		-- a glide from a vent's top falls at GLIDE to the gold star's height at a 16 studs/s run
+		local glide = (A.VENTS.top - Starfall.GLIDE) / -Lift.GLIDE * 16
+		local vents = {}
+		for _, i in made do
+			if i.Name == "StarfallVent" then
+				table.insert(vents, i.CFrame.p)
+			end
+		end
+		for x = -Starfall.RADIUS, Starfall.RADIUS, 4 do
+			for z = -Starfall.RADIUS, Starfall.RADIUS, 4 do
+				local near = math.huge
+				for _, p in vents do
+					near = math.min(
+						near,
+						math.sqrt((p[1] - A.AT[1] - x) ^ 2 + (p[3] - A.AT[3] - z) ^ 2)
+					)
+				end
+				t.expect(x * x + z * z > Starfall.RADIUS ^ 2 or near <= glide, `gold at {x},{z}`)
+			end
+		end
 		local s = A.SPAWN
 		t.expect(
 			math.sqrt(s[1] ^ 2 + s[3] ^ 2) < A.FLOOR,

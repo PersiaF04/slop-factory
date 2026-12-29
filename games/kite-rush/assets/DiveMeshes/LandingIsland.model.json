@@ -1,0 +1,135 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Deck",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          76.0,
+          2.0,
+          76.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              -1.0,
+              -0.0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": true,
+        "CollisionFidelity": "Hull"
+      }
+    },
+    {
+      "name": "TargetRings",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          71.0,
+          0.643,
+          71.0
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              0.321,
+              -0.0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": false,
+        "CollisionFidelity": "Box",
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Underside",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [
+          86.656,
+          32.75,
+          86.373
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.194,
+              -14.125,
+              0.112
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": false,
+        "CollisionFidelity": "Box",
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}

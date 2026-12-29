@@ -32,32 +32,43 @@ function TutorOverlay.mount(d: any)
 	)
 	d.Fit.apply(root, d.slot)
 	-- The slot's height fits one line; the pill keeps the slot's width but takes a
-	-- fixed height for two wrapped lines, re-asserted on every render.
-	local pill = if d.phone then 62 else 72
+	-- fixed height for two wrapped lines (a single slim line when d.slim),
+	-- re-asserted on every render.
+	local pill = if d.slim then 34 elseif d.phone then 62 else 72
 	root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, pill) -- device-check: ignore (two lines of tutorial text)
 	local face
-	for i, tone in { "kraft", "paper" } do
+	if d.slim then -- the slim variant: one dark line, no dots row (#1902 R15)
 		face = new("Frame", {
-			Name = if i == 1 then "Kraft" else "Paper",
+			Name = "Dark",
 			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromOffset(0, if i == 1 then 3 else 0), -- device-check: ignore (the sheet's drop)
-			BackgroundColor3 = hex(tokens[tone]),
+			BackgroundColor3 = hex(tokens.ink),
 		}, root)
-		round(face, Theme.radius.small, if i == 2 then Theme.stroke.regular else nil)
+		round(face, Theme.radius.small)
+		new("UIStroke", { Color = hex(tokens.chalk), Thickness = Theme.stroke.hairline }, face)
+	else
+		for i, tone in { "kraft", "paper" } do
+			face = new("Frame", {
+				Name = if i == 1 then "Kraft" else "Paper",
+				Size = UDim2.fromScale(1, 1),
+				Position = UDim2.fromOffset(0, if i == 1 then 3 else 0), -- device-check: ignore (the sheet's drop)
+				BackgroundColor3 = hex(tokens[tone]),
+			}, root)
+			round(face, Theme.radius.small, if i == 2 then Theme.stroke.regular else nil)
+		end
 	end
 	local line = new("TextLabel", {
 		Name = "Line",
-		Size = UDim2.fromScale(0.94, 0.74),
-		Position = UDim2.fromScale(0.03, 0.02), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.94, if d.slim then 1 else 0.74),
+		Position = UDim2.fromScale(0.03, if d.slim then 0 else 0.02), -- device-check: ignore (inside the pill)
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-		TextScaled = true, -- wraps to a second line rather than truncating
-		TextWrapped = true,
-		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		TextScaled = true, -- wraps to a second line rather than truncating (slim: one line)
+		TextWrapped = not d.slim,
+		TextColor3 = hex(Theme.textOn(tokens, if d.slim then "ink" else "paper")),
 	}, face)
 	new("UITextSizeConstraint", {
 		MinTextSize = 14,
-		MaxTextSize = Theme.size("heading", d.phone),
+		MaxTextSize = if d.slim then 14 else Theme.size("heading", d.phone),
 	}, line)
 	local dots = {} :: { any }
 	for i = 1, 8 do -- the longest scripted run so far has four steps
@@ -118,11 +129,17 @@ function TutorOverlay.mount(d: any)
 	new("UIStroke", { Color = hex(tokens.accent), Thickness = Theme.stroke.bold }, ring)
 	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, ring) -- a circle round the target
 
-	local api = {}
+	local api = { root = root } -- root exposed so a caller can hang a chip off the pill
 	local token, following = 0, nil :: any -- the live onFrame connection, if a world target
+	-- Stage's UIScale scales offsets children set here; convert screen pixels into its units.
+	local function layerScale(): number
+		local ui = d.layer.FindFirstChild and d.layer:FindFirstChild("LayoutScale")
+		local scale = ui and ui.Scale
+		return if type(scale) == "number" and scale > 0 then scale else 1
+	end
 	local function track(rect: { x: number, y: number, w: number, h: number })
-		local size = d.layer.AbsoluteSize
-		local p = d.place(rect, size.Y, size.X, 24) -- the arrow box is a fixed 48 px
+		local size, scale = d.layer.AbsoluteSize, layerScale()
+		local p = d.place(rect, size.Y / scale, size.X / scale, 24) -- the arrow box is a fixed 48 px
 		arrow.Rotation = if p.down then 180 else 0
 		arrow.Position = UDim2.fromOffset(p.x, p.y + (if p.down then -1 else 1) * 24) -- device-check: ignore (follows its target)
 		ring.Position = UDim2.fromOffset(rect.x + rect.w / 2, rect.y + rect.h / 2) -- device-check: ignore (on the target's rect)
@@ -147,19 +164,24 @@ function TutorOverlay.mount(d: any)
 	local function aimRect(
 		name: string
 	): ({ x: number, y: number, w: number, h: number }?, boolean?)
-		local lp = d.layer.AbsolutePosition
-		local gui = d.aim and d.aim(name)
+		local lp, scale = d.layer.AbsolutePosition, layerScale()
+		local gui = if d.aim then d.aim(name) else d.layer:FindFirstChild(name, true)
 		if gui and gui.Visible and shown(gui) then
 			local at, size = gui.AbsolutePosition - lp, gui.AbsoluteSize
 			if size.X > 0 and size.Y > 0 then
-				return { x = at.X, y = at.Y, w = size.X, h = size.Y }
+				return { x = at.X / scale, y = at.Y / scale, w = size.X / scale, h = size.Y / scale }
 			end
 		end
 		local pos = d.world and d.world(name)
 		if pos and d.project then
 			local x, y, on = d.project(pos)
 			if on then
-				return { x = x - lp.X - HALF, y = y - lp.Y - HALF, w = HALF * 2, h = HALF * 2 },
+				return {
+					x = (x - lp.X) / scale - HALF,
+					y = (y - lp.Y) / scale - HALF,
+					w = HALF * 2,
+					h = HALF * 2,
+				},
 					true
 			end
 			return nil, true -- still a world target: the frame watch waits for it to turn visible
@@ -169,7 +191,7 @@ function TutorOverlay.mount(d: any)
 	function api.render(step: any)
 		token += 1
 		if following then
-			following:Disconnect()
+			(if type(following) == "function" then following else following.Disconnect)(following)
 			following = nil
 		end
 		root.Visible, arrow.Visible, ring.Visible = step ~= nil, false, false
@@ -177,10 +199,14 @@ function TutorOverlay.mount(d: any)
 		if not step then
 			return
 		end
-		line.Text = step.text or ""
+		local text = step.text
+		if step.input and d.input then
+			text = step.input[d.input()] or text
+		end
+		line.Text = text or ""
 		-- The row centres on `of`, dot 1 leftmost, so progress lights left to right.
 		for i, dot in dots do
-			local on = step.of ~= nil and i <= step.of
+			local on = not d.slim and step.of ~= nil and i <= step.of
 			dot.Visible = on
 			if on then
 				dot.Position = UDim2.fromScale(0.5 + (i - (step.of + 1) / 2) * 0.09, 0.86) -- device-check: ignore (centred row in the pill)
@@ -188,16 +214,16 @@ function TutorOverlay.mount(d: any)
 					hex(if i <= (step.index or 0) then tokens.accent else tokens.chalk)
 			end
 		end
-		local rect, world
+		local rect
 		if step.aim then
-			rect, world = aimRect(step.aim)
+			rect = aimRect(step.aim)
 		end
 		if rect then
 			arrow.Visible, ring.Visible = true, true
 			track(rect)
 		end
-		-- A world target moves with the camera: re-project each frame this step shows.
-		if world and d.onFrame then
+		-- Targets can appear after their step (and world targets move): re-check each frame.
+		if step.aim and d.onFrame then
 			local mine, aim = token, step.aim
 			following = d.onFrame(function()
 				if mine ~= token then

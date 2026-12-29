@@ -1797,6 +1797,7 @@ remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, 
 end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and (root :: BasePart).Position
@@ -1906,7 +1907,7 @@ if (Config :: any).dive then
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
 	end
-	local dive = require(script.KiteDive).new(
+	dive = require(script.KiteDive).new(
 		diveSpec,
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
@@ -2014,6 +2015,8 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the plaza HUD hides for the round's hitters
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -2112,6 +2115,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			task.spawn(fn)
 		end,
 		now = os.time,
+		exit = function(player) -- leaving a run also leaves its unfinished tutorial attempt
+			tutorials.leave(player)
+		end,
 	})
 	remote("MinigameIntent", { "string(1,8)" }, function(player, _, what)
 		hub.intent(player, what)
@@ -2119,6 +2125,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
+if dive then
+	dive.wire(tutorials)
+end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
 -- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
@@ -2205,18 +2214,7 @@ if Rules.minigames(Config).defence then
 		parent = workspace,
 		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
 		-- part fallback (a place without the map).
-		tree = (function()
-			for _, d in workspace:GetDescendants() do
-				if
-					d:IsA("MeshPart")
-					and d.Parent
-					and d.Parent.Name:match("^WindsweptAutumnTree")
-				then
-					return d
-				end
-			end
-			return nil
-		end)(),
+		tree = World.treeMesh(workspace),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
@@ -2243,6 +2241,7 @@ if spec.event and spec.event.raid then
 		tutorials = tutorials,
 		hub = _minigameHub,
 		phases = require(ReplicatedStorage.Simulator.RaidPhases),
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
 
@@ -2378,7 +2377,8 @@ end
 			games = Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 		end
-		local course = World.race(Config, MapKit, rbx, games)
+		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
+		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])
@@ -2395,6 +2395,7 @@ end
 			return seeded:NextNumber()
 		end
 		local lastM: { [Player]: number } = {} -- RaceSpeed attribute dedup (10 Hz writes otherwise)
+		local lastPos: { [Player]: any } = {} -- the path's plausibility anchor (#1902 R8)
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
@@ -2404,6 +2405,9 @@ end
 				for player in lobby do
 					table.insert(racers, player)
 					loop.join(player)
+					lastPos[player] = nil -- a fresh round re-anchors the path bound
+					player:SetAttribute("RaceLap", 1)
+					player:SetAttribute("RaceNext", 1)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
 					-- A guided first run: a leading ghost sets the pace and the meter
@@ -2427,13 +2431,30 @@ end
 					return RaceBot.step(r.bot, RaceTrack, track, len, now, dt, roll)
 				end
 				local root = id.Character and id.Character:FindFirstChild("HumanoidRootPart")
-				return root and root.Position
+				if not root then
+					return nil
+				end
+				-- Return the {x,y,z} the scorers read (a Vector3's .x is nil, which froze
+				-- progress) bound to the fastest legal glide — boost x draft on SPEED —
+				-- so a teleport can never buy a ring (#1902 R8).
+				local at = root.Position
+				local bound = RaceTrack.bound(
+					lastPos[id],
+					{ x = at.X, y = at.Y, z = at.Z },
+					RaceTrack.speedOf(track) * 2 * math.max(dt, 0.05)
+				)
+				lastPos[id] = bound
+				return bound
 			end,
 			speed = function(player, m)
 				if lastM[player] ~= m then
 					lastM[player] = m
 					player:SetAttribute("RaceSpeed", m)
 				end
+			end,
+			prog = function(player, run) -- server progress truth on every pass (#1902 R14)
+				player:SetAttribute("RaceLap", run.lap)
+				player:SetAttribute("RaceNext", run.next)
 			end,
 			sync = function(lobby, field, phase, extra)
 				local loop = field and field.loop
@@ -2478,6 +2499,7 @@ end
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					standings = run.standings,
 					-- The paid podium prize, so the card can draw what it granted
 					-- (#1862). Only when a currency is configured — the hub skips a
 					-- reward it can't pay, and the card must not lie about one.
@@ -2534,7 +2556,7 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
 -- topGustStars leaderboard — the server owns counts, payout and the board.
 local gustBoard

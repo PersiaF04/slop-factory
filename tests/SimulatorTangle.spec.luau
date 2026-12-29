@@ -69,7 +69,10 @@ return function(t)
 	t.test(
 		"the client's duel bar draws the server's marker, taps once and names the winner",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- The duel bar moved to client/TangleView (#1756 split); init only mounts it.
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(init:find("require(script.TangleView).mount(env)", 1, true) ~= nil, "mounted")
+			local client = fs.readFile("templates/simulator/src/client/TangleView.luau")
 			for _, needle in
 				{
 					'remotes:WaitForChild("TangleSync")',
@@ -87,8 +90,11 @@ return function(t)
 	t.test(
 		"the duel tap is an action on keyboard and pad, bound only while a duel is open",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
-			local block = string.match(client, "if Config%.tangle then(.-)\nlocal hint =")
+			-- The block is client/TangleView's mount (#1756 split); the key count below spans
+			-- init and the view, the same code it counted before the move.
+			local view = fs.readFile("templates/simulator/src/client/TangleView.luau")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau") .. view
+			local block = string.match(view, "if not Config%.tangle then(.-)\nreturn TangleView")
 			t.expect(block ~= nil, "the tangle block")
 			local bind = string.match(
 				block :: string,
