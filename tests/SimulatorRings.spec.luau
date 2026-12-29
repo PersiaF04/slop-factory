@@ -99,7 +99,7 @@ return function(t)
 		end, function(player, result)
 			sent[player] = result
 		end)
-		local offs = { 0, SPEC.radius * 1.2 } -- the first pass is the entry; later rings forgive
+		local offs = { SPEC.radius * 1.2, SPEC.radius * 1.2 } -- even the entry ring forgives
 		for i = 1, SPEC.count do
 			under(ana, 1, i, offs[i])
 			t.expect(rings.pass(ana, 60 + i, i), `guided ring {i}`)

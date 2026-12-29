@@ -56,7 +56,7 @@ function RingsTutor.mount(env: any, remotes: Instance, player: Player)
 		landscape = true,
 	})
 	remotes:WaitForChild("TutorialSync").OnClientEvent:Connect(function(payload)
-		player:SetAttribute("RingPractice", payload and payload.active == "rings" or nil)
+		player:SetAttribute("RingPractice", payload and not (payload.done or {}).rings or nil)
 		local step = payload and payload.step
 		if payload and payload.active == "rings" and step then
 			local shown = table.clone(step)

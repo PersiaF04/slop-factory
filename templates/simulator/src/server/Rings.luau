@@ -43,14 +43,14 @@ function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 		elseif not n then
 			return false, "no trail is open"
 		end
-		local guided = deps.tutorial and deps.tutorial.active(player, "rings")
+		local guided = deps.tutorial and not deps.tutorial.done(player, "rings")
 		local spot = SkyRings.spot(spec, anchor, n, i, seed)
 		local dx, dy, dz = root.x - spot.x, root.y - spot.y, root.z - spot.z
 		local away = math.max(math.sqrt(dx * dx + dy * dy + dz * dz) - SkyRings.SKY.reach, 0)
 		away /= if guided then SkyRings.PRACTICE_SCALE else 1
 		runs[player] = runs[player] or { trail = -1, passed = 0 }
 		local ok, why = SkyRings.pass(spec, runs[player], now, i, away)
-		if ok and not guided and deps.tutorial then -- a first pass without a Go still enters the run
+		if ok and guided and not deps.tutorial.active(player, "rings") then -- a first pass without a Go still enters the run
 			guided = deps.tutorial.enter(player, "rings")
 		end
 		if ok and guided then
