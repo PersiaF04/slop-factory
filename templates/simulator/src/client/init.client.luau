@@ -36,7 +36,6 @@ local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
-local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -4547,80 +4546,8 @@ if Rules.minigames(Config).obby then
 	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
 end
 
--- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
--- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
--- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
-if Config.tangle then
-	local tangleSync = remotes:WaitForChild("TangleSync") :: RemoteEvent
-	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
-	local text = Rules.TANGLE_TEXT
-	local duelBar, marker = require(script.TangleView).bar(env) -- the bar at its slot (#1756)
-	local started: number?, tapped = nil, false
-	local function tap()
-		if started and not tapped then
-			tapped = true
-			tapRemote:FireServer()
-		end
-	end
-	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
-	-- the rest of the time. The bar itself is the touch target.
-	local function tapKeys(on: boolean)
-		if not on then
-			Actions.unbind(ContextActionService, "TangleTap")
-			return
-		end
-		Actions.bind(ContextActionService, "TangleTap", {
-			title = text.tap,
-			keyboard = { Enum.KeyCode.F },
-			gamepad = { Enum.KeyCode.ButtonR2 },
-			menu = true,
-		}, function(state)
-			if state == Enum.UserInputState.Begin then
-				tap()
-			end
-		end)
-	end
-	local function close()
-		started, duelBar.Visible = nil, false
-		tapKeys(false)
-		note("tangle", nil)
-	end
-	duelBar.Activated:Connect(tap)
-	game:GetService("RunService").RenderStepped:Connect(function()
-		if started and not tapped then
-			local t = workspace:GetServerTimeNow() - started
-			if t > Config.tangle.window then
-				close()
-				return
-			end
-			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
-		end
-	end)
-	tangleSync.OnClientEvent:Connect(function(state)
-		if state.state == "start" then
-			local rival = Players:GetPlayerByUserId(state.with)
-			started, tapped, duelBar.Visible = state.start, false, true
-			tapKeys(true)
-			note(
-				"tangle",
-				string.format(text.start, if rival then rival.DisplayName else "?")
-					.. " "
-					.. text.tap
-			)
-		elseif state.state == "over" then
-			close()
-			local winner = state.winner and Players:GetPlayerByUserId(state.winner)
-			local line = if state.winner == player.UserId
-				then string.format(text.won, math.floor(state.breeze or 0))
-				elseif state.winner then string.format(
-					text.lost,
-					if winner then winner.DisplayName else "?"
-				)
-				else text.tie
-			note("tangle", line, nil, 4)
-		end
-	end)
-end
+-- Tangle duel duelBar (#852 G): client/TangleView draws the duel bar on TangleSync.
+require(script.TangleView).mount(env)
 
 -- Kite Dive (#1167, spec dive): DiveSync drives the flight, its feel and the HUD (client/ui/Dive*);
 -- the server samples the dive, grades the flare and pays. No new main-chunk locals (#1157).
