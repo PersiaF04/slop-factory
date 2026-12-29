@@ -51,17 +51,21 @@ return function(t)
 		t.expect(lobby.Text == "Race in 0:12 · 3 ready", "the lobby line")
 		t.expect(lobby.Visible and r.get("RaceRow").Visible == false, "chip, not row")
 		t.expect(r.get("Go").Visible == false, "no GO yet")
-		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })
+		-- Lap 1 of LAPS: the cross-map course is one lap (#1756).
+		r.hud.render({ phase = "racing", lap = 1, next = 5, place = 2, of = 4 })
 		t.expect(lobby.Visible == false, "the chip folds for the run")
 		t.expect(r.get("Place").Text == "2nd", "the place badge")
 		t.expect(r.get("Place").BackgroundTransparency == 0, "the badge is a plate")
-		t.expect(r.get("Lap").Text == "Lap 2/3", "the lap chip")
+		t.expect(r.get("Lap").Text == `Lap 1/{RaceTrack.LAPS}`, "the lap chip")
 		t.expect(
 			r.get("Pip4").BackgroundTransparency == 0 and r.get("Pip6").BackgroundTransparency > 0,
 			"pips"
 		)
-		r.hud.render({ phase = "racing", lap = 4, next = 1, place = 3, of = 4 })
-		t.expect(r.get("Lap").Text == "Lap 3/3", "the lap clamps at LAPS")
+		r.hud.render({ phase = "racing", lap = RaceTrack.LAPS + 1, next = 1, place = 3, of = 4 })
+		t.expect(
+			r.get("Lap").Text == `Lap {RaceTrack.LAPS}/{RaceTrack.LAPS}`,
+			"the lap clamps at LAPS"
+		)
 		r.hud.render(nil)
 		t.expect(r.get("RaceRow").Visible == false, "render(nil) hides the row")
 	end)

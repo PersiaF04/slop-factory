@@ -82,6 +82,8 @@ return function(t)
 			SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius + 0.5), anchor, 42) == nil,
 			"too far"
 		)
+		local guided = { trail = -1, next = 1 }
+		t.expect(SkyRings.flyBy(SPEC, guided, 1, at(1, SPEC.radius * 1.2), anchor, 42, true) == 1)
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius), anchor, 42) == 1, "on the edge")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, 0), anchor, 42) == nil, "sent once")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == 2)

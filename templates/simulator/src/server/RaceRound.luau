@@ -7,8 +7,10 @@ local RaceRound = {}
 
 RaceRound.ID = "race"
 -- Eight racers a field (Persia, 12-29: "yes make it 8 racers"); the lobby waits 20 s so more
--- real players land in one race before bots fill the rest.
-RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 20, 3, 8, 300
+-- real players land in one race before bots fill the rest. TIMEOUT is the fallback cap when
+-- no track is wired: a one-lap cross-map race is ~2 min, its own cap ~3 (RaceTrack.cap), so
+-- 4 min bounds even an untracked round (#1756).
+RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 20, 3, 8, 240
 -- The result card waits for Again / Leave (#1902 R8): the disarm parks the racer back
 -- on the pad, so without the hold its Touched rejoins the lobby under the card.
 RaceRound.RESULT_HOLD = 10
