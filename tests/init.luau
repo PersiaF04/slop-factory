@@ -607,6 +607,7 @@ local SPECS = {
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
+	ZonePath = require("./ZonePath.spec"),
 }
 
 local passed, failed = 0, 0
