@@ -32,6 +32,22 @@ return function(t)
 		local _, _, inTunnel = M.at(map, "main", 270 + 40 + 240 + 60 + 90 + 30)
 		t.expect(inTunnel, "a drone under the hill is covered")
 	end)
+	t.test("nearCell returns a real placeable cell off a point", function()
+		-- The tutorial's aim: a canPlace cell near the main route's first bend (#1893).
+		local cell = M.nearCell(map, 120, -110, 48)
+		t.expect(cell ~= nil, "a cell exists near the bend")
+		t.expect(cell[1] % M.GRID == 0 and cell[2] % M.GRID == 0, "the cell rides the snap grid")
+		t.expect(M.canPlace(map, cell[1], cell[2], {}), `the cell places: {cell[1]}, {cell[2]}`)
+		local near2 = M.nearCell(map, 0, -108, 48) -- a point ON the path
+		t.expect(
+			near2 ~= nil and M.canPlace(map, near2[1], near2[2], {}),
+			"a path point walks to the closest clear grass"
+		)
+		t.expect(
+			M.nearCell(map, 70, 80, 4) == nil, -- the ravine: nothing in reach
+			"no cell in reach: nil, not a wrong spot"
+		)
+	end)
 	t.test("snap rounds to the grid", function()
 		t.expect(M.snap(5.9) == 4 and M.snap(6.1) == 8 and M.snap(-3) == -4, "grid")
 	end)

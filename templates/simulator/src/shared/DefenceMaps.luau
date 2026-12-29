@@ -130,6 +130,23 @@ function DefenceMaps.canPlace(
 	return true, nil
 end
 
+-- The nearest placeable cell to a board point within `reach` studs, walked on GRID —
+-- the tutorial's aim resolves "put a critter here" to real grass, never bare path
+-- (#1893). Nil when nothing in reach clears canPlace.
+function DefenceMaps.nearCell(map: Map, x: number, z: number, reach: number): { number }?
+	local best: { number }?, bd = nil, reach * reach
+	for dx = -reach, reach, DefenceMaps.GRID do
+		for dz = -reach, reach, DefenceMaps.GRID do
+			local cx, cz = DefenceMaps.snap(x + dx), DefenceMaps.snap(z + dz)
+			local d2 = (cx - x) ^ 2 + (cz - z) ^ 2
+			if d2 <= bd and DefenceMaps.canPlace(map, cx, cz, {}) then
+				best, bd = { cx, cz }, d2
+			end
+		end
+	end
+	return best
+end
+
 -- A route's walking length.
 function DefenceMaps.length(map: Map, route: string): number
 	local r, total = map.routes[route], 0
