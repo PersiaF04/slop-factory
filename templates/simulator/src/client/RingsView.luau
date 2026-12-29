@@ -15,6 +15,7 @@ function RingsView.mount(env: any)
 		return
 	end
 	local remotes, player, palette = env.remotes, env.player, env.palette
+	require(script.Parent.RingsTutor).mount(env, remotes) -- the guided first trail (#1756 G4)
 	local spec, beads = Config.rings, 12
 	local passRing = remotes:WaitForChild("PassRing") :: RemoteEvent
 	local hoops, run, shown = {}, { trail = -1, next = 1 }, nil :: number?
@@ -37,8 +38,7 @@ function RingsView.mount(env: any)
 				then Color3.fromHex(palette.accent)
 				else Color3.new(1, 1, 1)
 			for _, bead in hoop:GetChildren() do
-				local part = bead :: BasePart
-				part.Color = colour
+				(bead :: BasePart).Color = colour
 			end
 		end
 	end
@@ -67,8 +67,8 @@ function RingsView.mount(env: any)
 		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local kite = player:GetAttribute("KiteAt") or (root and (root :: BasePart).Position)
-		local through = kite
-			and SkyRings.flyBy(spec, run, n, { x = kite.X, y = kite.Y, z = kite.Z }, anchor, seed)
+		local wide = player:GetAttribute("RingPractice")
+		local through = kite and SkyRings.flyBy(spec, run, n, kite, anchor, seed, wide)
 		if through then
 			passRing:FireServer(through)
 			paintHoops(n)

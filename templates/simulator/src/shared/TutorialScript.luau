@@ -28,6 +28,9 @@ end
 local obbyStart = S("start", "Press Space to hit the first step", "Step1", "step")
 obbyStart.touch = "Tap jump to hit the first step"
 obbyStart.gamepad = "Press A to hit the first step"
+local raidHit = S("shield", "Press F to hit the glowing shield", "ShieldPad1", "shield")
+raidHit.touch = "Tap Hit to strike the glowing shield"
+raidHit.gamepad = "Press R2 to hit the glowing shield"
 
 TutorialScript.STEPS = table.freeze({
 	dive = {
@@ -70,9 +73,9 @@ TutorialScript.STEPS = table.freeze({
 		S("chest", "Reach the chest at the top", "ObbyChest", "finish"),
 	},
 	raid = {
-		S("deck", "Stand on the raid deck", "RaidDeck", "join"),
-		S("shield", "Hit the glowing shield plates", nil, "shield"),
-		S("done", "Break every shield together", nil, "finish"),
+		S("deck", "Stand on the glowing shield plate", "ShieldPad1", "join"),
+		raidHit,
+		S("done", "Keep hitting until the dome breaks", "ShieldPad1", "finish"),
 	},
 	rush = {
 		S("earn", "Train to earn Breeze fast", "trainButton", "earn"),
