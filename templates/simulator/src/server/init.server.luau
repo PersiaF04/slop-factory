@@ -293,6 +293,7 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local tutorials: any = nil -- first-run guides, built after the product hooks
 local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
@@ -317,6 +318,9 @@ local spinActions = Rules.actions(Config, spinDay, {
 })
 local grantRevive = spinActions.raidRevive
 spinActions.raidRevive = function(player: Player?, data: any, product: any)
+	if player and tutorials and not tutorials.done(player, "raid") then
+		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+	end
 	local ok = grantRevive(player, data, product)
 	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
 		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
@@ -2092,7 +2096,7 @@ if Rules.minigames(Config).pinata then
 end
 
 -- Tutorials (#1611): a first entry into any minigame is its guided run (shared/Tutorials).
-local tutorials = (function()
+tutorials = (function()
 	local event = Instance.new("RemoteEvent")
 	event.Name, event.Parent = "TutorialSync", remotes
 	return require(ReplicatedStorage.Simulator.Tutorials).new({
@@ -2285,6 +2289,9 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		tutorials = tutorials,
+		hub = _minigameHub,
+		phases = require(ReplicatedStorage.Simulator.RaidPhases),
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
