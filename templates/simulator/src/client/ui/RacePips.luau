@@ -1,11 +1,12 @@
 --!strict
 -- RacePips (#1756 R3, #1853, relayout #1862): the lap's checkpoint dots for the
--- top-strip row — CHECKPOINTS 8 px dots in Offset, `set` fills the ones passed
+-- top-strip row — CHECKPOINTS 7 px dots in Offset (16 at a 9 px pitch fill the same
+-- 140 px the twelve 8 px dots did, #1756), `set` fills the ones passed
 -- accent, and `step` pulses the next.
 local RacePips = {}
 
-RacePips.DOT = 8 -- px, per the strip layout
-RacePips.PITCH = 12 -- dot plus its gap
+RacePips.DOT = 7 -- px, per the strip layout
+RacePips.PITCH = 9 -- dot plus its gap
 
 -- build(rbx, Theme, S, parent): the dot row and `set(filled)` / `step(clock)`.
 function RacePips.build(rbx: any, Theme: any, S: any, parent: any)
