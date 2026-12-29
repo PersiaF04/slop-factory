@@ -22,7 +22,7 @@ TutorialScript.STEPS = table.freeze({
 	rings = {
 		S("first", "Fly through the first ring", nil, "ring"),
 		S("chain", "Keep going before the trail fades", nil, "ring"),
-		S("done", "Clear all five rings", nil, "finish"),
+		S("done", "Clear every ring", nil, "finish"),
 	},
 	tangle = {
 		S("near", "Fly close to another kite", nil, "challenge"),
