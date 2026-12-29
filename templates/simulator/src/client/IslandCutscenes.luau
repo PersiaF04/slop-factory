@@ -185,11 +185,23 @@ function Mount.mount(env: any)
 		if not shot or not hub then
 			return nil
 		end
+		-- the next island's caption carries its Breeze goal ("reach 37% to 100%"), the
+		-- same progress the journey bar shows
+		local stats = me:FindFirstChild("leaderstats")
+		local stat = stats and (stats:FindFirstChild(Config.train.currency) :: any)
+		local balance = if stat then stat.Value else 0
 		local islands = {}
 		for _, zone in Config.zones do
 			local at = point(zone.id)
 			if at and me:GetAttribute(`Zone_{zone.id}`) ~= true then -- still to unlock
-				table.insert(islands, { at = at, name = zone.name })
+				table.insert(islands, {
+					at = at,
+					name = zone.name,
+					pct = if zone.cost > 0
+						then math.floor(math.clamp(balance / zone.cost, 0, 1) * 100)
+						else nil,
+					currency = Config.train.currency,
+				})
 			end
 		end
 		return CutscenePath.intro(hub :: CutscenePath.V3, islands, shot :: CutscenePath.Shot)

@@ -50,7 +50,9 @@ function CutsceneBars.new(env: Env, layer: any)
 	make("UITextSizeConstraint", caption).MinTextSize = 14 -- never below 14 on a phone
 
 	local s = CutsceneBars.SKIP
-	-- RaceTutor's chip shape: a transparent 44 px hit pad with a 30 px ink chip in it.
+	-- RaceTutor's chip shape: a transparent 44 px hit pad with a 30 px chip in it. The
+	-- letterbox bars are ink, so the chip is a chalk face with an ink rim and label --
+	-- an ink fill vanishes against the bar and reads as outline-only (#1569).
 	local skip = make("TextButton", bars[2])
 	skip.AnchorPoint, skip.ZIndex = Vector2.new(1, 0.5), 11
 	skip.Size = UDim2.new(0.12, 0, 0, 44) -- an eighth of the bar, 44 px tall
@@ -60,16 +62,16 @@ function CutsceneBars.new(env: Env, layer: any)
 	chip.AnchorPoint = Vector2.new(0.5, 0.5)
 	chip.Position = UDim2.fromScale(0.5, 0.5)
 	chip.Size = UDim2.new(1, 0, 0, 30)
-	chip.BackgroundColor3 = ink
+	chip.BackgroundColor3 = rbx.Color3.fromHex(Theme.base.chalk)
 	make("UICorner", chip).CornerRadius = rbx.UDim.new(0, Theme.radius.small)
 	local stroke = make("UIStroke", chip)
-	stroke.Color = rbx.Color3.fromHex(Theme.base.chalk)
+	stroke.Color = ink
 	stroke.Thickness = Theme.stroke.regular
 	local tag = make("TextLabel", chip)
 	tag.BackgroundTransparency = 1
 	tag.Size = UDim2.fromScale(1, 1)
 	tag.Text, tag.TextSize = env.text.skip, 14 -- the chip's own px size, like RaceTutor's
-	tag.TextColor3 = rbx.Color3.fromHex(Theme.textOn(Theme.base, "ink"))
+	tag.TextColor3 = ink
 	tag.FontFace = Theme.font("label", rbx.Font, rbx.Enum)
 
 	local out = { skip = skip, caption = caption, bars = bars }

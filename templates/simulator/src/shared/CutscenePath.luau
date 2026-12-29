@@ -12,17 +12,23 @@ local CutscenePath = {}
 CutscenePath.TEXT = table.freeze({
 	welcome = "Welcome to the sky islands",
 	ahead = "Islands to unlock: %s",
+	next = "Next: %s - reach %d%% to 100%% %s",
 	ready = "Your kite is ready. Catch the wind!",
 	unlocked = "New island!",
 })
 
--- Seconds. A leg is one glide between keys; hold is the pause on the last key.
-CutscenePath.TIMING = table.freeze({ open = 2.4, leg = 2.6, home = 2.2, rise = 1.4, glide = 2.4 })
-CutscenePath.HOLD = table.freeze({ intro = 1.2, zone = 1.6 }) -- zone: Motion.WORLD.hold's card time
-CutscenePath.ISLANDS = 3 -- the intro flies past at most this many islands
+-- Seconds. A leg is one glide between keys; hold is the pause on the last key. The
+-- intro's leg times are its shot lengths: 3 s on the hub, 4 on the next island, 2.5 on
+-- the far tease and a 1.5 s hold back home -- about 11 s end to end (#1569).
+CutscenePath.TIMING = table.freeze({ open = 3, leg = 4, tease = 2.5, rise = 1.4, glide = 2.4 })
+CutscenePath.HOLD = table.freeze({ intro = 1.5, zone = 1.6 }) -- zone: Motion.WORLD.hold's card time
+CutscenePath.ISLANDS = 2 -- the intro's next island plus one further tease
 
 CutscenePath.EASES = table.freeze({ "Linear", "Sine", "Quad", "Cut" }) -- Cut: no glide (reduced)
-CutscenePath.CLEAR = 40 -- studs a parked eye keeps above an island's bounding top
+CutscenePath.ORBIT = math.rad(6) -- a second: the end hold's slow turn, 8-10 deg over it
+CutscenePath.LIFT = 35 -- studs a framed eye holds above an island's bounding top
+CutscenePath.BACK = 0.6 -- of an island's half-width the eye pulls back, plus PAD studs
+CutscenePath.PAD = 80 -- and this much further out along the approach line
 
 type P3 = { x: number, y: number, z: number }
 -- A zone model's bounding box, stamped beside CutsceneAt_ (the client can't box an
@@ -31,7 +37,8 @@ export type Box = { centre: P3, size: P3, top: number }
 export type V3 = { x: number, y: number, z: number, box: Box? }
 export type Key = { t: number, eye: V3, look: V3, ease: string?, caption: string?, title: string? }
 export type Shot = { eye: V3, look: V3 } -- where the camera already is
-export type Path = { id: string, keys: { Key }, hold: number }
+export type Path = { id: string, keys: { Key }, hold: number, reduced: boolean? }
+export type Island = { at: V3, name: string, pct: number?, currency: string? }
 export type Pose = { eye: V3, look: V3, caption: string?, title: string?, done: boolean }
 
 local function v(x: number, y: number, z: number): V3
@@ -99,13 +106,26 @@ function CutscenePath.sample(path: Path, t: number): Pose
 	local f = if to == from
 		then 1
 		else CutscenePath.ease(to.ease or "Sine", (t - from.t) / (to.t - from.t))
-	return {
+	local pose = {
 		eye = lerp(from.eye, to.eye, f),
 		look = lerp(from.look, to.look, f),
 		caption = to.caption,
 		title = to.title,
 		done = t >= CutscenePath.duration(path),
 	}
+	-- The end hold's slow orbit (#1569): the eye turns about the look point so the last
+	-- shot moves instead of sitting still; a reduced path holds the frame.
+	local held = t - keys[#keys].t
+	if held > 0 and not path.reduced then
+		local a = CutscenePath.ORBIT * held
+		local dx, dz = pose.eye.x - pose.look.x, pose.eye.z - pose.look.z
+		pose.eye = v(
+			pose.look.x + dx * math.cos(a) - dz * math.sin(a),
+			pose.eye.y,
+			pose.look.z + dx * math.sin(a) + dz * math.cos(a)
+		)
+	end
+	return pose
 end
 
 -- Reduced motion: the same beats and captions, each a hard cut instead of a glide.
@@ -115,7 +135,7 @@ function CutscenePath.reduced(path: Path): Path
 		keys[i] = table.clone(key)
 		keys[i].ease = "Cut"
 	end
-	return { id = path.id, keys = keys, hold = path.hold }
+	return { id = path.id, keys = keys, hold = path.hold, reduced = true }
 end
 
 -- The id a zone's unlock cutscene saves under; the intro is "intro".
@@ -135,42 +155,51 @@ function CutscenePath.ids(config: any): { string }
 end
 
 -- Frame an island from outside its bounding box (#1569): the eye backs down the approach
--- line by half the widest span plus 120 studs, 60 over the top; the look is the centre
--- at 70% of the island's height — a 3/4 aerial of the whole island, never from inside.
--- With no stamped box it parks off the pad the old way.
+-- line by 60% of the half-width plus PAD studs, LIFT studs over the top; the look is the
+-- centre plus a fifth of the island's height -- a 3/4 aerial filling about 60% of the
+-- frame, never from inside. With no stamped box it parks off the pad the old way.
 local function frame(at: V3, dir: V3): (V3, V3)
 	local box = at.box
 	if not box then
 		return add(at, v(-dir.x * 90 - dir.z * 70, 55, -dir.z * 90 + dir.x * 70)), at
 	end
-	local c = box.centre
-	local out = math.max(box.size.x, box.size.z) / 2 + 120
-	local eye = v(c.x - dir.x * out, box.top + 60, c.z - dir.z * out)
-	local look = v(c.x, box.top - 0.3 * box.size.y, c.z) -- 70% of the island's height
+	local b = box :: Box -- non-nil past the guard above (like park's `gap`)
+	local c = b.centre
+	local out = math.max(b.size.x, b.size.z) / 2 * CutscenePath.BACK + CutscenePath.PAD
+	local eye = v(c.x - dir.x * out, b.top + CutscenePath.LIFT, c.z - dir.z * out)
+	local look = v(c.x, c.y + 0.2 * b.size.y, c.z)
 	return eye, look
 end
 
--- The first-join fly-over: high over the hub, past up to ISLANDS islands still to unlock
--- (`islands`, nearest first, each { at, name }), then down to `home`, the camera's own view.
-function CutscenePath.intro(hub: V3, islands: { { at: V3, name: string } }, home: Shot): Path
+-- The first-join fly-over: 3 s high over the hub, 4 s on the NEXT island to unlock
+-- (`islands[1]`, in Config's unlock order, with its Breeze goal on the caption), a 2.5 s
+-- tease of one further island, then 1.5 s back on `home`, the camera's own view.
+function CutscenePath.intro(hub: V3, islands: { Island }, home: Shot): Path
 	local T = CutscenePath.TIMING
-	local keys: { Key } = { { t = 0, eye = add(hub, v(0, 160, 200)), look = hub } }
+	local keys: { Key } = {
+		{
+			t = 0,
+			eye = add(hub, v(0, 160, 200)),
+			look = hub,
+			caption = CutscenePath.TEXT.welcome,
+		},
+	}
 	local t = T.open
-	table.insert(keys, {
-		t = t,
-		eye = add(hub, v(-120, 110, 120)),
-		look = hub,
-		caption = CutscenePath.TEXT.welcome,
-	})
 	for i = 1, math.min(#islands, CutscenePath.ISLANDS) do
-		local at = islands[i].at
-		local d = flat(hub, at) -- framed from outside its box, looking back at it
-		t += T.leg
-		local eye, look = frame(at, d)
-		local caption = string.format(CutscenePath.TEXT.ahead, islands[i].name)
+		local island = islands[i]
+		local eye, look = frame(island.at, flat(hub, island.at))
+		local caption = island.name
+		if i == 1 and island.pct then
+			caption = string.format(
+				CutscenePath.TEXT.next,
+				island.name,
+				island.pct :: number,
+				island.currency or ""
+			)
+		end
 		table.insert(keys, { t = t, eye = eye, look = look, caption = caption })
+		t += if i == 1 then T.leg else T.tease
 	end
-	t += if #islands > 0 then T.leg else T.home
 	table.insert(
 		keys,
 		{ t = t, eye = home.eye, look = home.look, caption = CutscenePath.TEXT.ready }

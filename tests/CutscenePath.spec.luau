@@ -26,7 +26,7 @@ local PATH = {
 }
 local HOME = { eye = v(0, 10, 20), look = HUB }
 local ISLANDS = {
-	{ at = v(300, 40, 0), name = "Windy Cliffs" },
+	{ at = v(300, 40, 0), name = "Windy Cliffs", pct = 37, currency = "Breeze" },
 	{ at = v(0, 80, 500), name = "Storm Peak" },
 	{ at = v(-600, 120, 0), name = "Jelly Canopy" },
 	{ at = v(0, 160, -800), name = "Spaghetti Reef" },
@@ -93,39 +93,30 @@ return function(t)
 		t.expect(#ids == 2 and ids[1] == "intro" and ids[2] == "zone_cliffs")
 	end)
 
-	t.test(
-		"the intro flies past at most ISLANDS islands and lands on the camera's own view",
-		function()
-			local path = CutscenePath.intro(HUB, ISLANDS, HOME)
-			t.expect(CutscenePath.validate(path))
-			t.expect(path.id == "intro")
-			t.expect(
-				#path.keys == 2 + CutscenePath.ISLANDS + 1,
-				"open, welcome, three islands, home"
-			)
-			local T = CutscenePath.TIMING
-			local legs = T.open + (CutscenePath.ISLANDS + 1) * T.leg
-			t.expect(
-				math.abs(CutscenePath.duration(path) - (legs + CutscenePath.HOLD.intro)) < 1e-9
-			)
-			local last = path.keys[#path.keys]
-			t.expect(
-				last.eye == HOME.eye and last.look == HOME.look,
-				"hands back where the camera is"
-			)
-			t.expect(last.caption == CutscenePath.TEXT.ready, "ends on your kite")
-			local cliffs = path.keys[3]
-			t.expect(cliffs.caption == string.format(CutscenePath.TEXT.ahead, "Windy Cliffs"))
-			t.expect(
-				cliffs.look == ISLANDS[1].at and cliffs.eye.x < 300,
-				"short of it, looking at it"
-			)
-			t.expect(cliffs.eye.y > ISLANDS[1].at.y, "from above")
-			local none = CutscenePath.intro(HUB, {}, HOME)
-			t.expect(CutscenePath.validate(none))
-			t.expect(#none.keys == 3, "no islands left: the hub sweep, then home")
-		end
-	)
+	t.test("the intro: hub, the next island with its goal, one tease, then home (#1569)", function()
+		local path = CutscenePath.intro(HUB, ISLANDS, HOME)
+		t.expect(CutscenePath.validate(path))
+		t.expect(path.id == "intro")
+		t.expect(#path.keys == 1 + CutscenePath.ISLANDS + 1, "hub, next island, one tease, home")
+		local T = CutscenePath.TIMING
+		local legs = T.open + T.leg + T.tease
+		t.expect(math.abs(CutscenePath.duration(path) - (legs + CutscenePath.HOLD.intro)) < 1e-9)
+		t.expect(path.keys[1].caption == CutscenePath.TEXT.welcome, "the hub opens it")
+		local last = path.keys[#path.keys]
+		t.expect(last.eye == HOME.eye and last.look == HOME.look, "hands back where the camera is")
+		t.expect(last.caption == CutscenePath.TEXT.ready, "ends on your kite")
+		local cliffs = path.keys[2]
+		t.expect(
+			cliffs.caption == string.format(CutscenePath.TEXT.next, "Windy Cliffs", 37, "Breeze"),
+			"the next island names itself and its unlock goal"
+		)
+		t.expect(cliffs.look == ISLANDS[1].at and cliffs.eye.x < 300, "short of it, looking at it")
+		t.expect(cliffs.eye.y > ISLANDS[1].at.y, "from above")
+		t.expect(path.keys[3].caption == "Storm Peak", "one further island as the tease")
+		local none = CutscenePath.intro(HUB, {}, HOME)
+		t.expect(CutscenePath.validate(none))
+		t.expect(#none.keys == 2, "no islands left: the hub, then home")
+	end)
 
 	t.test("a zone unlock rises, glides to the island and shows its name card", function()
 		local island = v(400, 60, 0)
@@ -166,9 +157,9 @@ return function(t)
 
 		local path = CutscenePath.intro(HUB, ISLANDS, { eye = v(0, 10, 20), look = v(9, 9, 9) })
 		local pts = CutscenePath.lookPoints(path)
-		t.expect(#pts == 5, "hub + 3 of the 4 islands + home")
-		t.expect(pts[1] == HUB and pts[2] == ISLANDS[1].at and pts[4] == ISLANDS[3].at)
-		t.expect(pts[5].x == 9 and pts[5].y == 9, "the last leg looks back home")
+		t.expect(#pts == 4, "hub + 2 of the 4 islands + home")
+		t.expect(pts[1] == HUB and pts[2] == ISLANDS[1].at and pts[3] == ISLANDS[2].at)
+		t.expect(pts[4].x == 9 and pts[4].y == 9, "the last leg looks back home")
 
 		local unlock = CutscenePath.zone("cliffs", "Windy Cliffs", ISLANDS[1].at, HOME)
 		local zp = CutscenePath.lookPoints(unlock)
@@ -247,12 +238,27 @@ return function(t)
 			local dz = math.max(box.lo.z - p.z, 0, p.z - box.hi.z)
 			return (dx * dx + dy * dy + dz * dz) ^ 0.5
 		end
+		-- the stamped boxes in outside()'s shape, for the same guard the prefetch runs
+		local guards = {}
+		for n, box in boxes do
+			local lo, hi = box.lo, box.hi
+			guards[n] = {
+				centre = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2),
+				size = v(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z),
+				top = hi.y,
+			}
+		end
+		local all = {}
+		for _, g in guards do
+			table.insert(all, g)
+		end
 		local hub = v(0, 100, 300)
 		local home = { eye = v(0, 120, 340), look = hub }
 		-- every parked island eye: each zone's glide-in key and the intro's keys
 		local eyes = {}
 		for n, at in ats do
-			table.insert(eyes, CutscenePath.zone(`z{n}`, `z{n}`, at, home).keys[3].eye)
+			local key = CutscenePath.zone(`z{n}`, `z{n}`, at, home).keys[3]
+			table.insert(eyes, { eye = key.eye, look = key.look, own = n })
 		end
 		local islands = {}
 		for n, at in ats do
@@ -263,17 +269,40 @@ return function(t)
 				< (b.at.x - hub.x) ^ 2 + (b.at.z - hub.z) ^ 2
 		end)
 		local intro = CutscenePath.intro(hub, islands, home)
-		for i = 3, #intro.keys - 1 do -- after open + welcome, before the home leg
-			table.insert(eyes, intro.keys[i].eye)
+		for i = 2, #intro.keys - 1 do -- after the hub key, before the home leg
+			table.insert(eyes, { eye = intro.keys[i].eye, look = intro.keys[i].look })
 		end
-		for _, eye in eyes do
+		for _, key in eyes do
+			-- like the client prefetch: the outside() guard runs before the path plays
+			local eye = CutscenePath.outside(key.eye, key.look, all)
 			for n, box in boxes do
 				local g = gap(eye, box)
-				t.expect(
-					g >= CutscenePath.CLEAR - 1e-3,
-					`eye ({eye.x},{eye.y},{eye.z}) is {g} studs from island {n}`
-				)
+				t.expect(g > 0, `eye ({eye.x},{eye.y},{eye.z}) inside island {n}'s box`)
+				if n == key.own then
+					t.expect(
+						g >= CutscenePath.LIFT - 1e-3,
+						`island {n}'s own eye is {g} studs off it`
+					)
+				end
 			end
 		end
+	end)
+
+	t.test("the end hold orbits slowly; a reduced path holds its frame (#1569)", function()
+		local path = {
+			id = "orbit",
+			keys = { { t = 0, eye = v(0, 0, 10), look = HUB } },
+			hold = 1,
+		}
+		local start = CutscenePath.sample(path, 0)
+		t.expect(start.eye.x == 0 and start.eye.z == 10, "no drift before the hold")
+		local held = CutscenePath.sample(path, 0.5)
+		t.expect(
+			math.abs(held.eye.x + 10 * math.sin(CutscenePath.ORBIT * 0.5)) < 1e-9
+				and math.abs(held.eye.z - 10 * math.cos(CutscenePath.ORBIT * 0.5)) < 1e-9,
+			"the eye turns about the look point"
+		)
+		local still = CutscenePath.sample(CutscenePath.reduced(path), 0.5)
+		t.expect(still.eye.x == 0 and still.eye.z == 10, "reduced: no orbit")
 	end)
 end
