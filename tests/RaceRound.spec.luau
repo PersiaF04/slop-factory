@@ -93,7 +93,14 @@ return function(t)
 		t.expect(pushes[1].countdown == RaceRound.FILL, "fill countdown")
 		round.tick(15, 0.1)
 		round.tick(18, 0.1) -- fill → count → racing
-		t.expect(pushes[#pushes].phase == "racing" and pushes[#pushes].of == 4, "bots fill to four")
+		t.expect(
+			pushes[#pushes].phase == "racing"
+				and pushes[#pushes].of == RaceRound.RACERS
+				and RaceRound.RACERS == 8,
+			"bots fill to eight"
+		)
+		local RaceBot = require("../templates/simulator/src/shared/RaceBot")
+		t.expect(#RaceBot.NAMES >= RaceRound.RACERS - 1, "every bot seat has a name")
 		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
 			round.tick(18 + i * 0.1, 0.1)
 		end
