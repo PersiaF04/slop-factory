@@ -21,6 +21,12 @@ return function(t)
 			"the next lit, the rest faint"
 		)
 		t.expect(course:find("`Leg{k}`", 1, true) ~= nil, "one Leg model per checkpoint (#1756)")
+		-- Endless tracks (#1756): the course redraws the synced track; the server picks it.
+		t.expect(course:find("Gen.get(Gen.find(id)", 1, true) ~= nil, "redraws the synced track")
+		t.expect(course:find("leg:Destroy()", 1, true) ~= nil, "the old track's legs go")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(server:find("RaceTrackGen.pick(", 1, true) ~= nil, "the round's pick")
+		t.expect(server:find("data.raceDaily = day", 1, true) ~= nil, "the daily is marked flown")
 	end)
 
 	t.test("while racing only the legs around the next ring show (#1756)", function()

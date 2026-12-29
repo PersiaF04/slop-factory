@@ -2357,7 +2357,7 @@ end
 	local RaceGhost = require(ReplicatedStorage.Simulator.RaceGhost)
 	local RaceSync = require(ReplicatedStorage.Simulator.RaceSync)
 	local RaceTrack = require(ReplicatedStorage.Simulator.RaceTrack)
-	local RaceTracks = require(ReplicatedStorage.Simulator.RaceTracks)
+	local RaceTrackGen = require(ReplicatedStorage.Simulator.RaceTrackGen)
 	local RaceRound = require(script.RaceRound)
 	if Rules.minigames(Config).race then
 		local games = world.root:FindFirstChild("Minigames")
@@ -2368,17 +2368,23 @@ end
 		local course = World.race(Config, MapKit, rbx, games)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
-		local track = table.clone(RaceTracks[1])
-		track.points = {}
 		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
 		-- world studs, so the arcade shift above doesn't move it).
 		local origin = RaceTrack.origin(course.pad, CFrame)
-		for i, p in RaceTracks[1].points do
-			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
-			local w = origin * Vector3.new(p.x, p.y, p.z)
-			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+		local track: any, len, trackN = nil, 0, 1 -- the round's track (RaceRound's choose)
+		local function use(n: number): any
+			local src = RaceTrackGen.get(n)
+			track, trackN = table.clone(src), n
+			track.points = {}
+			for i, p in src.points do
+				-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+				local w = origin * Vector3.new(p.x, p.y, p.z)
+				track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+			end
+			len = RaceTrack.length(track)
+			return track
 		end
-		local len = RaceTrack.length(track)
+		use(1)
 		local prizes = Rules.racePrizes(Config)
 		local seeded = Random.new(math.floor(os.clock() * 1000))
 		local roll = function()
@@ -2388,6 +2394,12 @@ end
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
+			choose = function(player) -- the first ready picks: Track of the Day, else the newest
+				local day = os.time() // 86400
+				return use(
+					if RaceTrackGen.ROTATE then RaceTrackGen.pick(saves.get(player), day) else 1
+				)
+			end,
 			hub = _minigameHub,
 			start = function(lobby) -- join readied players, top the field up with seeded bots
 				local loop, racers = RaceLoop.new(RaceTrack, track), {}
@@ -2454,6 +2466,10 @@ end
 				local gap = if run.dnf
 					then nil
 					else RaceGhost.write(saves.get(player), track.id, run.time)
+				local data, day = saves.get(player), os.time() // 86400
+				if data and not run.dnf and trackN == RaceTrackGen.daily(day) then
+					data.raceDaily = day -- today's Track of the Day is flown: pick moves on
+				end
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
