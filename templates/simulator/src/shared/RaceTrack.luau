@@ -18,7 +18,10 @@ RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
 RaceTrack.DRAFT_AFTER = 1 -- seconds close behind before the slipstream kicks in
 RaceTrack.DRAFT_REACH = 14 -- studs behind a rival (and within the tube) that count as close
 RaceTrack.DRAFT_FILL = 0.08 -- meter a second of drafting adds
-RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
+-- Per lap, evenly along the spline. 12, not #1756's 16: that spaced the leash's snap-back,
+-- which free flight replaced (#1902 R12; a stray seats at the next gate), and 16 put the
+-- hand-made circuits' rings under the 1.2 s steerable gap (#1902 R13).
+RaceTrack.CHECKPOINTS = 12
 -- Rings read big on a hang glider (#1902 R12): the drawn ring radius is the
 -- capture radius — one source so RaceCourse, the client pass flags and the
 -- server's `pass` can never disagree about how wide a gate is.
