@@ -60,7 +60,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		skip = skipRemote and function()
 			skipRemote:FireServer()
 		end,
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
 		me = me,
@@ -107,14 +107,14 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		phone = Device.read().smallScreen,
 		Fit = Fit,
 		slot = Slots.defenceTutor,
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
 		text = Defence.TEXT.tutorial,
 		place = Tour.place,
 		aim = {
 			go = hud.aim.go,
 			wave = hud.aim.wave,
 			tray = function() -- Part 4c's tower tray, once that lane lands it
-				return env.layers.get("HUD"):FindFirstChild("DefenceTray", true)
+				return env.layers.get("Game"):FindFirstChild("DefenceTray", true)
 			end,
 			pad = padPos,
 		},
@@ -193,12 +193,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		if not model or not rootPart then
 			return true -- arena or character not streamed yet: don't flicker
 		end
-		-- The model's bounding box reads whatever arena is built, today's island or the
-		-- redesign's plateau: half its footprint plus a lip for the pad and ramp.
 		local cf, size = (model :: Model):GetBoundingBox()
-		local d = (rootPart :: BasePart).Position - cf.Position
-		local r = math.max(size.X, size.Z) / 2 + 14
-		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
+		return Defence.onIsland(cf.Position, size, (rootPart :: BasePart).Position)
 	end
 	sync.OnClientEvent:Connect(function(wire)
 		local state = require(Sim.DefenceKeys).decode(wire, me)
@@ -215,6 +211,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		tutor.render(nil)
 	end)
 	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
+	require(script.Parent.DefenceCamera).mount(me, workspaceRoot) -- the run's board shot
 	return hud
 end
 

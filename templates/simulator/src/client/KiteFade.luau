@@ -17,12 +17,16 @@ export type Options = {
 	gui: any, -- GuiService: ReducedMotionEnabled
 	onStep: ((dt: number) -> ()) -> (),
 	paint: (root: any, alpha: number) -> (), -- client/KitePaint
+	inRun: (() -> boolean)?, -- true while the local player is in a minigame session
 }
 
 type Drawn = { alpha: number, painted: number? }
 
 function KiteFade.mount(o: Options)
 	local View, saved: any = o.view, {}
+	local inRun = o.inRun or function()
+		return false
+	end
 	local drawn: { [any]: Drawn } = setmetatable({}, { __mode = "k" }) :: any
 
 	-- Paint `root` at its entry's alpha, once per change (client/KitePaint).
@@ -76,6 +80,9 @@ function KiteFade.mount(o: Options)
 			end
 			local mine = flyer == me
 			local mode = View.mode(if mine then saved.myKite else saved.otherKites, mine)
+			if mine and inRun() then
+				mode = "hide" -- a run never flies your kite over its course (#1902 R8)
+			end
 			local at, size = model:GetBoundingBox()
 			local blocking =
 				View.blocks(eye, look, subject.Position, at.Position, size.Magnitude / 2)

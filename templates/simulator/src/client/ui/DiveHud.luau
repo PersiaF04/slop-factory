@@ -40,7 +40,7 @@ function DiveHud.start(deps: Deps): any
 	local UDim2 = rbx.UDim2 -- the device checks read the bare name
 	local self, live: any = {}, nil
 
-	local meter = deps.Paper.make(deps, "Frame", deps.layer("HUD"), "ink")
+	local meter = deps.Paper.make(deps, "Frame", deps.layer("Game"), "ink")
 	meter.Name, meter.Visible = "DiveMeter", false
 	deps.fit(meter, deps.slots.diveMeter)
 	local fill = deps.Paper.make(deps, "Frame", meter, "sky")

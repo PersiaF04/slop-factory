@@ -117,14 +117,14 @@ diveReplay.text[2] = 2
 for _, s in { diveBand, diveCombo, diveReplay } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
--- Kite Race (#1853 R3): the lap/place strip and countdown top centre, the gust meter
--- and BOOST button lower-right over the jump spot, and the placement card at the line.
--- Front overlays: during a race they draw over the HUD they replace.
-local raceHud = slot(0.6, 0.12, 0.5, 0.02, 0.5, 0, 26) -- "Race in 0:12 · 3 ready"
-local raceBoost = slot(0.2, 0.3, 0.9, 0.74, 0.5, 0.5, 5) -- "BOOST"
+-- Kite Race (#1853 R3): the countdown, the BOOST button and the placement card. Front
+-- overlays: during a race they draw over the HUD they replace. The 3-2-1 sits centred
+-- (#1862). The race line itself moved into the Roblox top bar's strip (#1862 relayout) —
+-- RaceHud draws on the Topbar layer in Offset px, so it has no slot here.
+local raceCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- the big centred 3-2-1
 local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
 raceCard.text[2] = 4
-for _, s in { raceHud, raceBoost, raceCard } do
+for _, s in { raceCount, raceCard } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -158,6 +158,10 @@ end
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
 local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
+-- The run-start map vote (#1893 L5): a bottom sheet over the tray spot while the lobby
+-- picks the board — three tiles with live counts, clear of the centre box.
+local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
+defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
@@ -216,9 +220,11 @@ local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
 local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
-local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
-local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.75, 9) -- "📜 Quests"
+-- Back is a small corner chip under the Spice counter (#1164); Shop and Quests are the hub's
+-- menu tiles, one column on the left edge below it (menu()'s size and pitch, shifted down).
+local duneBack = tap(0.18, 0.145, 0.11, 0.25, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.102, 0.18, 0.07, 0.45, 8) -- "🛒 Shop"
+local duneQuests = tap(0.102, 0.18, 0.07, 0.645, 8) -- "📜 Quests"
 local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 -- The dune's compass strip (#1200) top-right beside the Spice counter: its thermals and mesa
@@ -294,12 +300,12 @@ return {
 	diveBand = diveBand,
 	diveCombo = diveCombo,
 	diveReplay = diveReplay,
-	raceHud = raceHud,
-	raceBoost = raceBoost,
+	raceCount = raceCount,
 	raceCard = raceCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
+	defenceVote = defenceVote,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,

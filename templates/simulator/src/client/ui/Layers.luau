@@ -3,7 +3,10 @@
 -- client/ui module draws on the right one instead of making its own.
 --
 --   Background  full-bleed (ScreenInsets None): sky and paper, never tappable
---   HUD         CoreUISafeInsets: counters, menu rail, Train, every tappable control
+--   HUD         CoreUISafeInsets: the plaza's counters, menu rail, Train (hidden in a minigame)
+--   Game        CoreUISafeInsets: a minigame's own HUD, in the same scaled box as the HUD, so
+--               the plaza HUD can hide for every game at once and the game's UI stays (#1893)
+--   Topbar      TopbarSafeInsets: the status row right of Roblox's buttons (#1862)
 --   Panels      CoreUISafeInsets: the open menu card, over the HUD
 --   FX          CoreUISafeInsets: coin flights and pops, in the HUD's coordinate space
 --   Transition  full-bleed, on top: zone wipes and cover / uncover
@@ -16,12 +19,15 @@
 
 local Layers = {}
 
-Layers.ORDER = table.freeze({ "Background", "HUD", "Panels", "FX", "Transition" })
+Layers.ORDER = table.freeze({ "Background", "HUD", "Game", "Topbar", "Panels", "FX", "Transition" })
 -- Room between layers for a framework ScreenGui to slot in. The HUD stays at DisplayOrder 0,
 -- the default every framework ScreenGui (settings, leaderboard, hints) also uses, so none of
 -- those slips under the HUD; Background sits below it.
 Layers.DISPLAY_STEP = 10
 Layers.FULL_BLEED = table.freeze({ Background = true, Transition = true })
+-- Topbar draws inside the Roblox top bar's strip (right of its buttons); children may hang
+-- below the 58 px strip and still draw — the race row's toast uses that.
+Layers.TOPBAR = table.freeze({ Topbar = true })
 -- Panels (Slots.panel): a share of the safe area, capped by a UISizeConstraint so a card never
 -- sprawls on a tablet or desktop; its ScrollingFrame scrolls on a short landscape phone.
 Layers.PANEL = table.freeze({ scale = 0.92, max = 520 })
@@ -54,13 +60,19 @@ function Layers.new(env: Env): Layers
 		gui.DisplayOrder = (i - 2) * Layers.DISPLAY_STEP -- Background -10, HUD 0, ...
 		if Layers.FULL_BLEED[name] then
 			gui.ScreenInsets = Enum.ScreenInsets.None -- under the top bar and notch too
+		elseif Layers.TOPBAR[name] then
+			gui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets -- the top bar itself
 		else -- clear of notches, the home bar and the Roblox top bar
 			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 		end
 		guis[name] = gui
 	end
 
-	local staged = { HUD = env.stage and env.stage(guis.HUD) }
+	-- HUD and Game share the Stage box (#1198), so Slots place a game's cards exactly as before.
+	local staged = {
+		HUD = env.stage and env.stage(guis.HUD),
+		Game = env.stage and env.stage(guis.Game),
+	}
 	local l = {}
 	function l.get(name: string): any
 		return staged[name] or assert(guis[name], `Layers: no layer {name}`)

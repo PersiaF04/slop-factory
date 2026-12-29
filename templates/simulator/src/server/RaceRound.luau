@@ -7,6 +7,9 @@ local RaceRound = {}
 
 RaceRound.ID = "race"
 RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 15, 3, 4, 300
+-- The result card waits for Again / Leave (#1902 R8): the disarm parks the racer back
+-- on the pad, so without the hold its Touched rejoins the lobby under the card.
+RaceRound.RESULT_HOLD = 10
 
 local function dsq(a: any, b: any): number
 	return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2
@@ -21,15 +24,18 @@ function RaceRound.new(deps: any)
 	local fillAt, t0, pushAt, seats = 0, 0, 0, 0
 	local from: { [any]: any } = {} -- first sampled pos per player (the "steer" step)
 	local drafted: { [any]: boolean } = {} -- the "draft" event reports once a run
+	local resultAt: { [any]: number } = {} -- when each racer carded; the card's hold
 	local api = {}
 
-	-- A pad touch joins the lobby; the first ready opens the fill.
+	-- A pad touch joins the lobby; the first ready opens the fill. During the result
+	-- hold the disarm's park on the pad must NOT rejoin (#1902 R8).
 	function api.ready(player: any, now: number): boolean
 		if lobby[player] then
 			return true
 		end
 		if
 			(phase ~= "idle" and phase ~= "lobby")
+			or (deps.hub.current and deps.hub.current(player) == "result")
 			or not deps.hub.begin(player, RaceRound.ID, "lobby")
 		then
 			return false
@@ -47,25 +53,42 @@ function RaceRound.new(deps: any)
 		return true
 	end
 
-	-- A finisher (or a straggler at timeout): deps.finish makes the card and pays.
-	local function result(player: any, now: number)
+	-- A finisher (or a straggler at the cap): deps.finish makes the card and pays;
+	-- `dnf` marks a capped-out run so the card and the ghost treat it honestly.
+	local function result(player: any, now: number, dnf: boolean?)
 		local r = field.loop.racer(player)
-		deps.sync({ [player] = true }, field, "result", {
-			result = deps.finish(player, {
-				place = field.loop.place(player),
-				time = now - t0,
-				rings = r and r.rings or 0,
-			}),
+		-- deps.finish can throw (a board store down, a pay step failing): the round
+		-- must still end — a stuck "racing" is worse than a missing card (#1902 R6).
+		local ok, card = pcall(deps.finish, player, {
+			place = field.loop.place(player),
+			time = now - t0,
+			rings = r and r.rings or 0,
+			dnf = dnf or nil,
 		})
+		if not ok then
+			warn("Race finish:", card)
+			card = nil
+		end
+		deps.sync({ [player] = true }, field, "result", { result = card })
 		deps.speed(player, 1)
 		lobby[player] = nil
 		seats -= 1
+		resultAt[player] = now
 	end
 
 	-- The 0.1 s tick: phase moves, positions sample into the loop through deps.pos,
 	-- drafting counts, speed applies, and the round ends when the field is empty or
 	-- the timeout hits. Syncs ride at most once a second.
 	function api.tick(now: number, dt: number)
+		-- The card's hold: RESULT_HOLD seconds without Again / Leave closes the
+		-- session ("closed" returns the plaza HUD). Runs in every phase — the round
+		-- itself is already idle once the last card lands.
+		for player, at_ in resultAt do
+			if now - at_ >= RaceRound.RESULT_HOLD then
+				resultAt[player] = nil
+				deps.hub.leave(player)
+			end
+		end
 		if phase == "lobby" and now >= fillAt then
 			field = deps.start(lobby) -- joins racers, tops up with bots
 			phase, t0 = "count", now + RaceRound.COUNT
@@ -82,6 +105,9 @@ function RaceRound.new(deps: any)
 			return
 		end
 		local loop = field.loop
+		-- The cap is the track's own fair-run bound, not a fixed wall-clock: an
+		-- unfinished racer past it DNFs (#1902 round 5 — racing ran for minutes).
+		local cap = if deps.track then deps.S.cap(deps.track) else RaceRound.TIMEOUT
 		for _, id in field.racers do
 			local r = loop.racer(id)
 			if r and not r.place then
@@ -117,9 +143,10 @@ function RaceRound.new(deps: any)
 				end
 			end
 		end
-		if seats == 0 or now - t0 > RaceRound.TIMEOUT then
+		if seats == 0 or now - t0 > cap then
+			local over = now - t0 > cap
 			for player in lobby do
-				result(player, now)
+				result(player, now, over)
 			end
 			phase, field = "idle", nil
 			from, drafted = {}, {}
@@ -141,6 +168,7 @@ function RaceRound.new(deps: any)
 
 	-- The hub's spec.leave and the card's Leave land here; PlayerRemoving calls it too.
 	function api.leave(player: any)
+		resultAt[player] = nil -- an intent already answered the card
 		if not lobby[player] then
 			return
 		end

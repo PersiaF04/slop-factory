@@ -84,6 +84,7 @@ local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local Hurricane = require(script.Hurricane)
 local WelcomeHold = require(script.WelcomeHold)
+local ObbySession = require(script.ObbySession)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -292,6 +293,7 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
 	income = function(player)
@@ -2088,7 +2090,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			local key = `{id}_W{week}`
 			weekly[key] = weekly[key]
 				or Leaderboards.new(
-					DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`),
+					store(function()
+						return DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`)
+					end),
 					{
 						pageSize = 5,
 						maxPages = 1,
@@ -2182,7 +2186,7 @@ end)()
 
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
-	require(script.DefenceServer).start({
+	defenceRun = require(script.DefenceServer).start({
 		Config = Config,
 		Rules = Rules,
 		remotes = remotes,
@@ -2236,11 +2240,17 @@ for zoneId, chest in world.chests do
 	end)
 end
 -- Which of those chests each player could claim now, for the client's glow (#1143): the
--- cooldown stays the server's; ObbyReady only names the zones, once a second.
+-- cooldown stays the server's; ObbyReady only names the zones, once a second. The same
+-- tick marks who's standing on a course — the climb is the obby's session (#1800), so the
+-- plaza HUD hides for it the way it hides for Defence's island.
 task.spawn(function()
 	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
-	for zone in world.chests do
+	local session = require(ReplicatedStorage.Simulator.MinigameSession)
+	local courses = {}
+	for zone, chest in world.chests do
+		local cf, size = chest.Parent:GetBoundingBox()
 		table.insert(zones, zone)
+		table.insert(courses, { centre = cf.Position, size = size })
 	end
 	while #zones > 0 do
 		task.wait(1)
@@ -2249,9 +2259,73 @@ task.spawn(function()
 			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
 				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			ObbySession.mark(session, courses, player, root and root.Position)
 		end
 	end
-end);
+end)
+-- Patchwork Climb's run (#1800 O2): session bounds over each zone's SkyObby course —
+-- Step{k} touches count in order, the ObbyChest finishes, falls/walk-offs/drops end it —
+-- and the ObbySync push that feeds the Game-layer ObbyHud.
+if Rules.minigames(Config).obby then
+	local obbySync = Instance.new("RemoteEvent")
+	obbySync.Name, obbySync.Parent = "ObbySync", remotes
+	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local function courseOf(zone: string): any?
+		local chest = world.chests[zone]
+		return chest and chest.Parent
+	end
+	local obby = require(script.Obby).new({
+		session = MinigameSession,
+		send = function(player, state)
+			obbySync:FireClient(player, state)
+		end,
+		now = os.clock,
+		at = function(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			return root and (root :: BasePart).Position
+		end,
+		course = courseOf,
+		stage = function(zone)
+			return table.find(zoneIds, zone) or 1
+		end,
+		steps = function(zone)
+			local n, course = 0, courseOf(zone)
+			for _, part in if course then course:GetChildren() else {} do
+				if part.Name:match("^Step%d+$") then
+					n += 1
+				end
+			end
+			return n
+		end,
+	})
+	for zone, chest in world.chests do
+		for _, part in chest.Parent:GetChildren() do
+			local k = tonumber(part.Name:match("^Step(%d+)$"))
+			if k and part:IsA("BasePart") then
+				part.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					if player then
+						obby.step(player, zone, k)
+					end
+				end)
+			end
+		end
+		chest.Touched:Connect(function(hit)
+			local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				obby.chest(player, zone)
+			end
+		end)
+	end
+	Players.PlayerRemoving:Connect(obby.leave)
+	task.spawn(function() -- the run clock and the bounds check, once a second
+		while true do
+			obby.tick()
+			task.wait(1)
+		end
+	end)
+end
 (function() -- the IIFE keeps this block's locals out of the chunk's register budget
 	-- Kite Race (#1756 R2, #1862): the pad is Ready — a 15 s lobby, bots fill to four, the
 	-- 3-2-1 starts the run on the first track's tube. RaceLoop owns progress/draft/meter,
@@ -2299,20 +2373,19 @@ end);
 					loop.join(player)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
-					-- A guided first run: just the player and a leading ghost, and the
-					-- meter comes charged so Tap to boost is one tap.
+					-- A guided first run: a leading ghost sets the pace and the meter
+					-- comes charged so Tap to boost is one tap; bots fill behind it.
 					local ghost = RaceBot.new(function()
 						return 1
 					end, "Ghost")
 					table.insert(racers, ghost)
 					loop.join(ghost, ghost)
 					loop.racer(racers[1]).meter = 1
-				else
-					for i = 1, RaceRound.RACERS - #racers do
-						local bot = RaceBot.new(roll, RaceBot.NAMES[i])
-						table.insert(racers, bot)
-						loop.join(bot, bot)
-					end
+				end
+				for i = 1, RaceRound.RACERS - #racers do
+					local bot = RaceBot.new(roll, RaceBot.NAMES[i])
+					table.insert(racers, bot)
+					loop.join(bot, bot)
 				end
 				return { loop = loop, racers = racers }
 			end,
@@ -2354,11 +2427,14 @@ end);
 			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
 				tutorials.finish(player, "race") -- finishing a race flags its guided run
-				local gap = RaceGhost.write(saves.get(player), track.id, run.time)
+				-- A capped-out run never writes the track's best (#1902 R5: the cap's DNF).
+				local gap = if run.dnf
+					then nil
+					else RaceGhost.write(saves.get(player), track.id, run.time)
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
-					outcome = if run.place == 1 then "win" else "loss",
+					outcome = if run.dnf then "dnf" elseif run.place == 1 then "win" else "loss",
 					rewards = if prizes.prizes[run.place]
 						then {
 							{ currency = prizes.currency, amount = prizes.prizes[run.place] },
@@ -2369,7 +2445,16 @@ end);
 					place = run.place,
 					time = run.time,
 					gap = gap,
-					tip = if missed > 0 then missed .. " rings missed" else "",
+					-- The paid podium prize, so the card can draw what it granted
+					-- (#1862). Only when a currency is configured — the hub skips a
+					-- reward it can't pay, and the card must not lie about one.
+					reward = if prizes.currency and prizes.prizes[run.place]
+						then { amount = prizes.prizes[run.place], currency = prizes.currency }
+						else nil,
+					tip = if run.dnf
+						then "ran out of time"
+						elseif missed > 0 then missed .. " rings missed"
+						else "",
 				}
 			end,
 		})
@@ -2403,7 +2488,12 @@ end);
 			local last = os.clock()
 			while true do
 				local now = os.clock()
-				round.tick(now, now - last)
+				-- A throw inside tick would kill the loop and strand the phase at
+				-- "racing" forever (#1902 R6): warn and keep ticking, like Starfall.
+				local ok, err = pcall(round.tick, now, now - last)
+				if not ok then
+					warn("Race tick:", err)
+				end
 				last = now
 				task.wait(0.1)
 			end
@@ -2867,6 +2957,8 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			tutorials.enter(player, id)
 			if id == "gust" and starfall then
 				starfall.start(player, starfall.now())
+			elseif id == "defence" and defenceRun then
+				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
 			end
 		end,
 	})

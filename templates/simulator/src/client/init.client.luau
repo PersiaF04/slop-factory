@@ -4,7 +4,6 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
@@ -209,6 +208,7 @@ local env = {
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
+	raceFlying = nil :: any, -- RaceFly's armed read: sky cards hold while the tube runs (#1902)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -265,6 +265,9 @@ local env = {
 			game:GetService("RunService").PreRender:Connect(fn)
 		end,
 		paint = require(script.KitePaint).new(NumberSequence, NumberSequenceKeypoint),
+		inRun = function() -- a minigame session hides your own kite (#1902 R8)
+			return Players.LocalPlayer:GetAttribute(MinigameSession.ATTR) ~= nil
+		end,
 	}),
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
@@ -297,6 +300,11 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 	position = function()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		return root and root.Position
+	end,
+	-- A minigame session (lobby through result) plays no zone card: the race tube
+	-- and the disarm's park both cross altitude bands (#1902 R4, #1915).
+	inRun = function()
+		return Players.LocalPlayer:GetAttribute(MinigameSession.ATTR) ~= nil
 	end,
 	pads = require(ReplicatedStorage.Simulator.SkyBands).pads(workspace:GetAttributes()),
 	delay = task.delay,
@@ -1106,7 +1114,17 @@ env.coinFly = require(script.ui.CoinFly).new({
 		local Tokens = require(ReplicatedStorage.Simulator.Theme)
 		return Tokens.base[require(ReplicatedStorage.Simulator.Icons).currency(currency).chit]
 	end,
+	-- A session's counters sit on the hidden HUD: their fly-ins wait for closed
+	-- (#1917 — the Gems prize arc read as a pale diamond at the top left).
+	inRun = function()
+		return player:GetAttribute(MinigameSession.ATTR) ~= nil
+	end,
 }, { counters = pills, have = have })
+player:GetAttributeChangedSignal(MinigameSession.ATTR):Connect(function()
+	if player:GetAttribute(MinigameSession.ATTR) == nil then
+		env.coinFly.flush() -- the session closed: held fly-ins land on the plaza HUD
+	end
+end)
 local refreshPrices: () -> () = function() end
 local function refreshBar()
 	for currency, counter in pills do
@@ -1132,13 +1150,14 @@ local trainButton = button("Train", Slots.train, function()
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
 env.idle.shine(trainButton) -- Train is the one primary call to action
--- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
+-- Every tap shows what it earned (#1137): the rising "+N Breeze" and the counter pulse;
+-- client-only. No sound and no camera wobble (Persia, 12-29: "horrible sound, only just
+-- show the number increasing"); TapWind stays silent without an sfx.
 env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
-	sfx = sfx,
-	camera = env.camera, -- rapid-tap juice (#888): pitch up + wobble on a streak
+	numberOnly = true,
 })
 -- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
 require(script.ui.TrainCharge).mount(env, {
@@ -4430,6 +4449,22 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
+-- RaceView hides the menu icons while racing (#1902 round 3): setTopbarEnabled hides
+-- every TopbarPlus ScreenGui, not Roblox's top bar or the race row's own layer.
+env.menus = function(shown: boolean)
+	local tbp: any = TopbarPlus
+	if tbp.setTopbarEnabled then -- the Lune stub is an empty module
+		tbp.setTopbarEnabled(shown)
+	end
+end
+-- PlazaHide (#1893): in any minigame session the plaza HUD (counters, menu rail, Train,
+-- Journey) and the menu icons hide; each game draws its own HUD on the Game layer. One
+-- rule for every game, so a new one can't forget it (the Defence capture of 12-29 did).
+require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, function(active)
+	local hudGui = (layers.get("HUD") :: any).Parent -- the stage box's ScreenGui
+	hudGui.Enabled = not active
+	env.menus(not active)
+end)
 -- Shop and Index by key and pad too (the press only).
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
@@ -4484,184 +4519,28 @@ if Rules.minigames(Config).gust then
 	end)
 end
 
--- Kite Race (#888): the pad joins you; while racing the client predicts its own run at spec
--- speed (soft-corrected by each RaceSync, hard-snapped past 30 studs), mounts the anchored
--- character on the course, and steers lanes/heights with Actions binds or a swipe on phones
--- — the server still owns hits, places and the podium.
+-- Kite Race (#1756 R2, #1862): the pad is Ready — RaceView mounts the R3 HUD on the
+-- hub's race sync (lobby, 3-2-1, lap/place, the gust meter and the placement card);
+-- BOOST takes the jump inputs while racing. The server owns progress, places, gems.
 local raceSpec = Rules.minigames(Config).race
 if raceSpec then
-	local raceSync = remotes:WaitForChild("RaceSync") :: RemoteEvent
-	local steerRemote = remotes:WaitForChild("RaceSteer") :: RemoteEvent
+	require(script.RaceView).mount(env, remotes)
+	-- The course streams Persistent (#1630): wait on it before layers.mount and hand
+	-- RaceFly the pad — its CFrame aims the tube the mover flies.
 	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
 	local pad = course:WaitForChild("RacePad") :: BasePart
-	local origin = pad.CFrame * CFrame.new(40, 60, 0) -- World.race's start offset
-	local laneStep = course:GetAttribute("LaneStep") :: number
-	local altStep = course:GetAttribute("AltStep") :: number
-	local runService = game:GetService("RunService")
-	local racing, dist = false, 0
-	local steerKeys: (boolean) -> () -- set below: binds WASD and arrows only during a race
-	local lane, alt = (raceSpec.lanes + 1) // 2, 1 -- the server's start grid
-	local laneShown, altShown, slow, boost = lane, alt, false, false
+	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
+	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
+end
 
-	local function rootPart(): BasePart?
-		return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart
-	end
-	-- The live place pill under the goal line, and the podium pop-up on your finish.
-	local raceLine = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.raceLine)
-	raceLine.BackgroundTransparency = 0
-	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, raceLine)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, raceLine)
-	local raceWon = make("TextLabel", {
-		TextScaled = true,
-		TextWrapped = true,
-		Visible = false,
-	}, gui, Slots.toast)
-	raceWon.BackgroundTransparency = 0
-	raceWon.TextColor3 = Color3.new(1, 1, 1)
-	make("UITextSizeConstraint", { MinTextSize = 14 }, raceWon)
-	make("UICorner", { CornerRadius = UDim.new(0, 20) }, raceWon)
-	make("UIStroke", { Thickness = 4 }, raceWon)
-	local shownPlace = 0 -- the podium card flashes once per round
-	raceSync.OnClientEvent:Connect(function(state)
-		if state.phase == "lobby" then
-			note("race", string.format(Rules.RACE_TEXT.lobby, math.ceil(state.left)))
-		elseif state.phase == "racing" and not racing then
-			note("race", Rules.RACE_TEXT.go, nil, 3) -- the flag drops once
-		elseif state.phase ~= "racing" then
-			note("race", nil)
-		end
-		if state.phase == "racing" then
-			if not racing then
-				racing, dist = true, 0
-				steerKeys(true)
-				local root = rootPart()
-				if root then
-					root.Anchored = true -- the kite carries you; physics off for the run
-				end
-			end
-			if state.you then
-				local gap = state.you.dist - dist
-				dist += if math.abs(gap) > 30 then gap else gap * 0.4
-				lane, alt = state.you.lane, state.you.alt
-				slow, boost = state.you.slow, state.you.boost
-				local rank = 1
-				for i, row in state.board or {} do
-					if row.player == player then
-						rank = i
-					end
-				end
-				raceLine.Text = string.format(Rules.RACE_TEXT.place, rank, #(state.board or {}))
-					.. " "
-					.. string.format(Rules.RACE_TEXT.progress, math.floor(dist), raceSpec.course)
-				raceLine.BackgroundColor3 = if state.you.slow
-					then Color3.fromHex("#b02a37")
-					elseif state.you.boost then Color3.fromHex("#2a8c4a")
-					else shade
-				raceLine.Visible = true
-				if state.you.place and state.you.place ~= shownPlace then
-					shownPlace = state.you.place
-					local pot = Rules.racePrizes(Config)
-					local label = Rules.RACE_TEXT.podium[state.you.place] or `{state.you.place}th`
-					local prize = pot.prizes[state.you.place]
-					raceWon.Text = if prize
-						then string.format(Rules.RACE_TEXT.win, label, prize, pot.currency)
-						else label
-					raceWon.BackgroundColor3 = if state.you.place <= #pot.prizes
-						then Color3.fromHex(env.theme.accent)
-						else shade
-					raceWon.Visible = true
-					task.delay(4, function()
-						raceWon.Visible = false
-					end)
-				end
-			end
-		elseif racing then
-			racing = false
-			steerKeys(false)
-			raceLine.Visible, shownPlace = false, 0
-			local root = rootPart()
-			if root then
-				root.Anchored = false -- back on the pad when the round ends
-				player.Character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
-			end
-		end
-	end)
-
-	-- Steering intents: absolute lane/height; the server clamps the same bounds.
-	local function steer(dl: number, da: number)
-		if racing then
-			lane = math.clamp(lane + dl, 1, raceSpec.lanes)
-			alt = math.clamp(alt + da, 0, 2)
-			steerRemote:FireServer(lane, alt)
-		end
-	end
-	local function bind(name: string, keys: { any }, pad_: { any }, dl: number, da: number)
-		Actions.bind(ContextActionService, name, {
-			title = Rules.RACE_TEXT.title, -- the touch button is suppressed (swipe steers)
-			keyboard = keys,
-			gamepad = pad_,
-			menu = true,
-		}, function(state)
-			if state == Enum.UserInputState.Begin then
-				steer(dl, da)
-			end
-		end)
-	end
-	-- Bound only while racing: a bound action sinks its keys, so binding these for good took
-	-- WASD and the arrows from walking everywhere else.
-	local STEER = { "RaceLaneLeft", "RaceLaneRight", "RaceAltUp", "RaceAltDown" }
-	steerKeys = function(on: boolean)
-		if not on then
-			for _, name in STEER do
-				Actions.unbind(ContextActionService, name)
-			end
-			return
-		end
-		bind(
-			"RaceLaneLeft",
-			{ Enum.KeyCode.A, Enum.KeyCode.Left },
-			{ Enum.KeyCode.DPadLeft },
-			-1,
-			0
-		)
-		bind(
-			"RaceLaneRight",
-			{ Enum.KeyCode.D, Enum.KeyCode.Right },
-			{ Enum.KeyCode.DPadRight },
-			1,
-			0
-		)
-		bind("RaceAltUp", { Enum.KeyCode.W, Enum.KeyCode.Up }, { Enum.KeyCode.DPadUp }, 0, 1)
-		bind("RaceAltDown", { Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.DPadDown }, 0, -1)
-	end
-	UserInputService.TouchSwipe:Connect(function(direction)
-		if direction == Enum.SwipeDirection.Left then
-			steer(-1, 0)
-		elseif direction == Enum.SwipeDirection.Right then
-			steer(1, 0)
-		elseif direction == Enum.SwipeDirection.Up then
-			steer(0, 1)
-		else
-			steer(0, -1)
-		end
-	end)
-
-	runService.RenderStepped:Connect(function(dt)
-		if not (racing and rootPart()) then
-			return
-		end
-		local pace = raceSpec.speed * (slow and 0.5 or boost and 1.5 or 1)
-		dist = math.min(raceSpec.course, dist + pace * dt)
-		laneShown += (lane - laneShown) * math.min(1, dt * 6)
-		altShown += (alt - altShown) * math.min(1, dt * 6)
-		player.Character:PivotTo(
-			origin
-				* CFrame.new(
-					dist,
-					altShown * altStep + 3,
-					(laneShown - (raceSpec.lanes + 1) / 2) * laneStep
-				)
-		)
+-- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
+-- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
+if Rules.minigames(Config).obby then
+	local ObbyHud = require(script.ui.ObbyHud)
+	local obbyHud = ObbyHud.mount(ObbyHud.roblox(env))
+	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
+	obbySync.OnClientEvent:Connect(function(state: any)
+		obbyHud.render(if state then state.hud else nil)
 	end)
 end
 

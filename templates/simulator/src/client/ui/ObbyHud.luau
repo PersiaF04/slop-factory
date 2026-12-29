@@ -220,7 +220,7 @@ function ObbyHud.roblox(env: any): any
 		motion = env.motion,
 		phone = require(Framework.device.Device).read().smallScreen,
 		Fit = require(Framework.device.Fit),
-		layer = env.layers.get("HUD"),
+		layer = env.layers.get("Game"),
 		ObbyStage = require(Sim.ObbyStage),
 		slots = { stage = Slots.obbyStage, timer = Slots.obbyTimer, pips = Slots.obbyPips },
 		text = require(Sim.MinigameSession).TEXT,

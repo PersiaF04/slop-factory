@@ -32,6 +32,13 @@ function Tour.firstZone(config: any, nth: number?): any?
 	return nil
 end
 
+-- A running minigame suspends the tour (#1862): true while the session attribute holds a
+-- non-empty id, so the hand, ring, Skip chip and hint stay down until it clears.
+function Tour.paused(player: any, attr: string): boolean
+	local id = player:GetAttribute(attr)
+	return type(id) == "string" and id ~= ""
+end
+
 -- Onboarding's step list for this spec.
 function Tour.steps(config: any): { { id: string, hint: string } }
 	local T, zone = Tour.TEXT, Tour.firstZone(config)

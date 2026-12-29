@@ -60,6 +60,16 @@ function FakeUi.world()
 			end
 			return nil
 		end
+		function node:SetAttribute(name, value)
+			(node._attrs or (function()
+				node._attrs = {}
+				return node._attrs
+			end)())[name] =
+				value
+		end
+		function node:GetAttribute(name)
+			return node._attrs and node._attrs[name]
+		end
 		function node:Destroy()
 			self.Parent, self.destroyed = nil, true
 		end
@@ -73,6 +83,7 @@ function FakeUi.world()
 		Instance = { new = instance },
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
+		Rect = roblox.Rect,
 		CFrame = roblox.CFrame,
 		Color3 = roblox.Color3,
 		UDim = roblox.UDim,

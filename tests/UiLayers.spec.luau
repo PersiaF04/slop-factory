@@ -1,10 +1,14 @@
--- Layers (#1133): the five ScreenGuis back to front, full-bleed or safe-area inset, and the
+-- Layers (#1133): the ScreenGuis back to front, full-bleed or safe-area inset, and the
 -- panel size every menu card shares.
 local Layers = require("../templates/simulator/src/client/ui/Layers")
 
 local Enum = {
 	ZIndexBehavior = { Sibling = "Sibling" },
-	ScreenInsets = { None = "None", CoreUISafeInsets = "CoreUISafeInsets" },
+	ScreenInsets = {
+		None = "None",
+		CoreUISafeInsets = "CoreUISafeInsets",
+		TopbarSafeInsets = "TopbarSafeInsets",
+	},
 }
 local function new(class: string): any
 	return { ClassName = class }
@@ -12,7 +16,7 @@ end
 local rbx = { Instance = { new = new } }
 
 return function(t)
-	t.test("five layers back to front, by DisplayOrder", function()
+	t.test("seven layers back to front, by DisplayOrder", function()
 		local layers = Layers.new({ Instance = rbx.Instance, Enum = Enum })
 		local last = -math.huge
 		for i, gui in layers.each() do
@@ -25,7 +29,7 @@ return function(t)
 			)
 			last = gui.DisplayOrder
 		end
-		t.expect(Layers.ORDER[1] == "Background" and Layers.ORDER[5] == "Transition", "order")
+		t.expect(Layers.ORDER[1] == "Background" and Layers.ORDER[7] == "Transition", "order")
 		t.expect(layers.get("HUD") == layers.each()[2], "get by name")
 		t.expect(layers.get("HUD").DisplayOrder == 0, "the HUD keeps the framework guis' order")
 		t.expect(not pcall(layers.get, "Popups"), "an unknown layer fails loudly")
@@ -37,9 +41,13 @@ return function(t)
 			local gui = layers.get(name)
 			t.expect(gui.ScreenInsets == "None" and gui.IgnoreGuiInset == nil, name)
 		end
-		for _, name in { "HUD", "Panels", "FX" } do
+		for _, name in { "HUD", "Game", "Panels", "FX" } do
 			t.expect(layers.get(name).ScreenInsets == "CoreUISafeInsets", `{name} is inset`)
 		end
+		t.expect(
+			layers.get("Topbar").ScreenInsets == "TopbarSafeInsets",
+			"the top row draws in the Roblox strip"
+		)
 	end)
 
 	t.test("topbar() reads GuiService.TopbarInset live, never a constant", function()

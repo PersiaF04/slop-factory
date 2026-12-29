@@ -48,6 +48,9 @@ local function rig()
 		position = function()
 			return if log.y then roblox.Vector3.new(0, log.y, 0) else nil
 		end,
+		inRun = function()
+			return log.running or false
+		end,
 		delay = function(_, fn)
 			table.insert(log.waits, fn)
 		end,
@@ -107,6 +110,21 @@ return function(t)
 		local title = zt.card.face:FindFirstChild("heading")
 		t.expect(zt.card.card.Visible and title.Text == config.zones[4].name, "band 4 only")
 		t.expect(log.count("grade") == 3, "the sky follows the band played")
+	end)
+
+	t.test("a session crosses bands silently; the close re-seeds the sky (#1915)", function()
+		local _, log = rig()
+		log.to(2) -- seeded in the plaza's band
+		t.expect(log.count("wipe") == 0 and log.count("grade") == 1, "quiet seed")
+		log.running = true -- lobby through result: the session attribute is on
+		log.to(5) -- the race tube rides its high band
+		log.to(1) -- the disarm parks the racer back down
+		t.expect(log.count("wipe") == 0, "no card over the session's crossings")
+		log.running = false -- "closed": the attr clears, the sky re-seeds
+		log.to(1)
+		t.expect(log.count("wipe") == 0, "the close re-seeds, still no card")
+		log.to(4)
+		t.expect(log.count("wipe") == 1, "a real crossing after plays again")
 	end)
 
 	t.test("every Kite Rush zone name fits the card's measured slot", function()

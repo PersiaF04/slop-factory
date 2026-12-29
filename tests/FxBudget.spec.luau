@@ -22,12 +22,6 @@ local function files(dir: string, out: { string })
 	return out
 end
 
--- Server modules whose streams are another lane's to gate, with the reason.
-local SERVER_KNOWN = {
-	-- dune place (#1164, the dune lane's files): its SpiceDust thermals stream on Lite too
-	["templates/simulator/src/server/DuneWorld.luau"] = true,
-}
-
 -- Why `source` gets around the budget, or nil. `tagged` also accepts a stream that carries
 -- the WorldFx tag, which client/WorldFx gates (server modules, #1569).
 local function bypass(source: string, tagged: boolean?): string?
@@ -103,7 +97,9 @@ return function(t)
 	-- KiteWorld.juice() gates PlayerKites' flutter and rebirth sparkles; until a place's
 	-- client hands it a Motion gate it reads only the OS setting, so Lite never reaches them.
 	t.test("each place's client hands KiteWorld its Motion gate", function()
-		for _, path in { `{CLIENT}/init.client.luau`, `{CLIENT}/AfkUi.luau` } do
+		for _, path in
+			{ `{CLIENT}/init.client.luau`, `{CLIENT}/AfkUi.luau`, `{CLIENT}/DuneClient.luau` }
+		do
 			local source = fs.readFile(path)
 			t.expect(string.find(source, "KiteWorld%)?%.use%(%s*[%w_%.]*motion") ~= nil, path)
 		end
@@ -125,17 +121,19 @@ return function(t)
 			local server = `templates/{dir}/src/server`
 			for _, path in if fs.isDir(server) then files(server, {}) else {} do
 				local why = string.match(bypass(fs.readFile(path), true) or "", "^streams.*")
-				if SERVER_KNOWN[path] then
-					t.expect(why ~= nil, `{path} is gated now: drop it from SERVER_KNOWN`)
-				else
-					t.expect(why == nil, `{path} {why}; tag it WorldFx`)
-				end
+				t.expect(why == nil, `{path} {why}; tag it WorldFx`)
 				n += 1
 			end
 		end
 		t.expect(n > 20, "the scan sees the servers")
 		local client = fs.readFile(`{CLIENT}/init.client.luau`)
 		t.expect(string.find(client, "require(script.WorldFx).mount(", 1, true), "WorldFx mounts")
+		-- The dune place early-returns before that mount, so its client gates its own (#1569).
+		local dune = fs.readFile(`{CLIENT}/DuneClient.luau`)
+		t.expect(
+			string.find(dune, "WorldFx).mount(", 1, true) ~= nil,
+			"the dune client mounts WorldFx"
+		)
 		t.expect(bypass('s.Rate = 4\ns:AddTag("WorldFx")', true) == nil, "a tagged stream")
 		t.expect(bypass('s.Rate = 4\ns:AddTag("WorldFx")') ~= nil, "clients can't tag around")
 	end)

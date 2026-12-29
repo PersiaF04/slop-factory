@@ -18,12 +18,22 @@ local CritterPlates = if game
 local MinigameStats = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.MinigameStats)
 	else require("../shared/MinigameStats")
+local MinigameSession = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameSession)
+	else require("../shared/MinigameSession")
 local DefenceRun = require("./DefenceRun")
 local DefenceVote = require("./DefenceVote")
 local DefenceDressing = require("./DefenceDressing")
 local DefenceWorld = require("./DefenceWorld")
 
 local DefenceServer = {}
+
+-- The session attribute (#1893): set when the pad's prompt joins a player, kept while they
+-- are still in a run that isn't over and stand on the island (Defence.onIsland, the same
+-- test as the client's HUD gate). Clearing it brings the plaza HUD back (PlazaHide).
+function DefenceServer.keepsSession(member: boolean, done: boolean, island: boolean): boolean
+	return member and not done and island
+end
 
 -- The board the run and its stands play on: DefenceRun defaults to the same map.
 local BOARD = DefenceMaps.MAPS.meadow
@@ -192,7 +202,9 @@ function DefenceServer.start(ctx: any)
 			end
 		end
 	end
-	ctx.remote("DefenceJoin", {}, function(player, _)
+	-- The pad prompt's join, also GoMinigame's `entered` for "defence" (a Go is already a
+	-- join intent; making the player press the prompt after the move takes two presses).
+	local function joinRun(player: Player)
 		if not solo[player] and ctx.tutorials and ctx.tutorials.enter(player, "defence") then
 			local body = bodies() -- the pad's prompt, first time: a solo guided run
 			local tApi, tRun = DefenceRun.new(DefenceServer.deps(ctx, body, true))
@@ -201,6 +213,9 @@ function DefenceServer.start(ctx: any)
 		end
 		if solo[player] then
 			push(player)
+			if not MinigameSession.active(player) then
+				MinigameSession.enter(player, "defence")
+			end
 			return
 		end
 		local joined = 0
@@ -210,7 +225,13 @@ function DefenceServer.start(ctx: any)
 		if joined < Defence.MAX_PLAYERS or run.breeze[player] then
 			api.join(player)
 			push(player)
+			if not MinigameSession.active(player) then
+				MinigameSession.enter(player, "defence")
+			end
 		end
+	end
+	ctx.remote("DefenceJoin", {}, function(player, _)
+		joinRun(player)
 	end)
 	-- The spot arguments: {uid, pad} (the old client) or {uid, x, z} — a board point
 	-- the run snaps and validates. Bounds only; DefenceMaps.canPlace is the real check.
@@ -315,6 +336,18 @@ function DefenceServer.start(ctx: any)
 				if solo[player] and solo[player].run.phase == "done" then
 					endSolo(player) -- "done" went out once; the next DefenceJoin is the shared run
 				end
+				if MinigameSession.active(player) == "defence" then
+					local mine = if solo[player] then solo[player].run else run
+					local root = player.Character
+						and player.Character:FindFirstChild("HumanoidRootPart")
+					local cf, size = world.arena:GetBoundingBox()
+					local island = root ~= nil
+						and Defence.onIsland(cf.Position, size, root.Position)
+					local member = mine.breeze[player] ~= nil
+					if not DefenceServer.keepsSession(member, mine.phase == "done", island) then
+						MinigameSession.leave(player)
+					end
+				end
 			end
 			if run.phase == "done" and not vote then
 				vote = DefenceVote.new(DefenceMaps, os.clock) -- the lobby picks the next board
@@ -326,6 +359,8 @@ function DefenceServer.start(ctx: any)
 			task.wait(0.25)
 		end
 	end)
+	local go: any = api -- the run's sealed table can't take a field under strict
+	go.joinRun = joinRun -- GoMinigame's `entered` for "defence" joins the run itself
 	return api
 end
 
