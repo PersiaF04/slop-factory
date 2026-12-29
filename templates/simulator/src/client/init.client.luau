@@ -1150,13 +1150,14 @@ local trainButton = button("Train", Slots.train, function()
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
 env.idle.shine(trainButton) -- Train is the one primary call to action
--- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
+-- Every tap shows what it earned (#1137): the rising "+N Breeze" and the counter pulse;
+-- client-only. No sound and no camera wobble (Persia, 12-29: "horrible sound, only just
+-- show the number increasing"); TapWind stays silent without an sfx.
 env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
-	sfx = sfx,
-	camera = env.camera, -- rapid-tap juice (#888): pitch up + wobble on a streak
+	numberOnly = true,
 })
 -- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
 require(script.ui.TrainCharge).mount(env, {
