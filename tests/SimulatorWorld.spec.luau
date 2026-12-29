@@ -136,6 +136,57 @@ return function(t)
 		t.expect(walkways == #config.zones - #islands, "walkways only between ground zones")
 	end)
 
+	-- (#1756) the arcade plaza grew 60 -> 108 across (>= 3x the area) and gained a signpost
+	-- per minigame, paths and trees: everything stands on the disc, apart, facing spawn.
+	t.test("Kite Rush's arcade plaza is 3x the area, every station on it and apart", function()
+		local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+		local built = World.build(config, Rules, MapKit, roblox, nil)
+		local plaza, radius = built.root.Plaza, World.PLAZA / 2
+		t.expect(plaza.Floor.Size.Y == World.PLAZA and World.PLAZA ^ 2 >= 3 * 60 ^ 2, "3x")
+		local minigames = require("../templates/simulator/src/shared/MinigameList").list(config, 0)
+		local spots, signs = {}, 0
+		for _, part in plaza:GetDescendants() do
+			local p = part:IsA("BasePart") and part.CFrame.Position
+			if p and not ({ Floor = 1, GrassRim = 1, Sand = 1, Rock = 1 })[part.Name] then
+				local reach = math.sqrt(p.X ^ 2 + p.Z ^ 2) + math.max(part.Size.X, part.Size.Z) / 2
+				t.expect(reach <= radius + 0.5, `{part.Name} on the disc ({reach})`)
+				local face = (part.CFrame.LookVector * roblox.Vector3.new(1, 0, 1)).Unit
+				local toward = roblox.Vector3.new(-p.X, 0, -p.Z).Unit
+				t.expect(part.Name ~= "Board" or face:Dot(toward) > 0.99, "a board faces spawn")
+				signs += if part.Name == "Board" then 1 else 0
+				-- each station's footprint radius: no two may overlap
+				local r = ({
+					Spawn = 5.7,
+					TrainSpot = 8.5,
+					EggPedestal = 4.3,
+					Counter = 5.4,
+					Board = 3.5,
+					Crown = 3.5,
+				})[part.Name]
+				if r then
+					for _, other in spots do
+						local gap = (other.p - p) * roblox.Vector3.new(1, 0, 1)
+						t.expect(gap.Magnitude >= other.r + r, `{part.Name} clears {other.name}`)
+					end
+					table.insert(spots, { p = p, r = r, name = part.Name })
+				end
+			end
+		end
+		t.expect(signs == #minigames and signs > 4, `a signpost per minigame: {signs}`)
+		local afk, ramp = Rules.AFK, built.root.AfkCloud.Ramp
+		local near = -(afk.z + afk.size / 2)
+		t.expect(near > radius and near - radius < 16, "the AFK cloud sits just off the back edge")
+		local foot = ramp.CFrame * roblox.Vector3.new(0, 0, ramp.Size.Z / 2)
+		t.expect(math.abs(foot.Z + radius) < 1.5 and foot.Y < 0.5, "the ramp leaves the rim")
+		local Patchwork = require("../templates/simulator/src/server/Patchwork")
+		t.expect(afk.size / 2 - afk.z <= Patchwork.PLAZA, "the quilt keeps the cloud clear")
+		local race = World.race(config, MapKit, roblox, nil).pad
+		t.expect(
+			-race.CFrame.Position.X - race.Size.X / 2 > radius,
+			"the race pad floats off the west edge"
+		)
+	end)
+
 	t.test("egg stations use EggMeshes models when named, else the ball (#888)", function()
 		local store = roblox.Instance.new("Folder")
 		local mesh = roblox.Instance.new("Model")
@@ -330,7 +381,36 @@ return function(t)
 		local world = World.build(config, Rules, MapKit, roblox, nil)
 		for _, zone in config.zones do
 			local course = world.root.Zones[zone.id].SkyObby
-			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
+			-- #1756 O3: 21 steps (was 7) + 7 checkpoint rims + 4 detour hops + 3 shortcut pads
+			t.expect(course ~= nil and #course:GetChildren() == 36, `{zone.id}: 35 pads + chest`)
+			local lo, hi, pad = { 1e9, 1e9 }, { -1e9, -1e9 }, world.pads[zone.id].CFrame.Position
+			for k = 1, 21 do
+				local step = course:FindFirstChild(`Step{k}`).CFrame.Position
+				lo, hi =
+					{ math.min(lo[1], step.X), math.min(lo[2], step.Z) },
+					{ math.max(hi[1], step.X), math.max(hi[2], step.Z) }
+				t.expect(
+					k == 1 or step.Y > course[`Step{k - 1}`].CFrame.Position.Y,
+					`Step{k} climbs`
+				)
+				t.expect(
+					(course:FindFirstChild(`Rim{k}`) ~= nil) == (k % 3 == 0),
+					`Rim{k}: every 3rd`
+				)
+				-- the course stays in its own zone's slot, so it never meets a neighbour's
+				t.expect(math.abs(step.X - pad.X) < World.STEP.x / 2 - 20, `{zone.id} Step{k} slot`)
+			end
+			-- 3x the old ~28 x 34 footprint (area): both spans past 1.75x linear
+			t.expect(hi[1] - lo[1] > 60 and hi[2] - lo[2] > 60, `{zone.id}: a vast climb`)
+			local from, to = course.Step11.CFrame.Position, course.Step12.CFrame.Position
+			for n = 1, 3 do -- the shortcut: smaller pads between Step11 and Step12 only
+				local cut = course[`Shortcut{n}`]
+				t.expect(
+					cut.Size.Z < course.Step11.Size.Z
+						and cut.CFrame.Position.Y > from.Y
+						and cut.CFrame.Position.Y < to.Y
+				)
+			end
 			local chest = world.chests[zone.id]
 			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
 			t.expect(

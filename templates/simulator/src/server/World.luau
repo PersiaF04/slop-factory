@@ -16,12 +16,23 @@ local CritterPlates = if game
 local RaceMeshes = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
 	else require("../shared/RaceMeshes")
+local MinigameList = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameList)
+	else require("../shared/MinigameList")
+local ObbyWorld = require("./ObbyWorld") -- each zone's Sky Obby course (#1756 O3)
 
 local World = {}
 
 World.STEP = { x = 150, y = 30 } -- each zone sits this much further out and higher
 World.PAD = 80 -- zone platform width
-World.PLAZA = 60
+World.PLAZA = 108 -- (#1756) 60 -> 108 across: 3.2x the area, room for a signpost per minigame
+-- Plaza signposts stand on this ring, at these bearings (degrees, +x = 0, +z = 90): the south
+-- arc and a north-east pair, clear of the east walkway (0), the race pad (180), the AFK ramp
+-- (270), the egg and shop (+-40) and Kite Rush's hub bridge and Sand-Portal (~200-230).
+World.SIGN_RING, World.SIGN_BEARINGS =
+	46, { 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 290, 302 }
+-- Trees on the arcade plaza (x, z), in the gaps between the stations, paths and signs.
+World.PLAZA_TREES = { { -19, -40 }, { -8, -29 }, { 43, -20 }, { 44, 20 }, { 0, 28 }, { -18, 18 } }
 World.THEME = { primary = "#4dabf7", accent = "#ffd43b" } -- for a spec without one
 World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look per zone, cycled
 World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
@@ -126,7 +137,7 @@ function World.build(
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame = "Spawn", true, v(8, 1, 8), at(0, 0.5, 0)
 	spawn.Color, spawn.Neutral, spawn.Parent = colour(palette.accent), true, plaza
-	local trainSpot = block(plaza, "TrainSpot", v(12, 1, 12), at(-18, 0.5, 0), palette.primary)
+	local trainSpot = block(plaza, "TrainSpot", v(12, 1, 12), at(-30, 0.5, 0), palette.primary)
 	trainSpot.Material = rbx.Enum.Material.Neon
 	label(trainSpot, config.train.currency)
 	-- A hatch station: a pedestal, the egg (an EggMeshes model at about 5 studs when
@@ -140,26 +151,54 @@ function World.build(
 		end
 		label(shell, `{eggCfg.name}: {eggCfg.cost} {config.egg.currency}`)
 	end
-	stand(plaza, config.egg, at(18, 2, -12))
+	stand(plaza, config.egg, at(30, 2, -26))
 	local shop = model("ShopStand", plaza)
-	block(shop, "Counter", v(10, 3, 4), at(18, 1.5, 12), palette.ground)
+	block(shop, "Counter", v(10, 3, 4), at(30, 1.5, 26), palette.ground)
 	for side = -1, 1, 2 do
-		block(shop, "Post", v(1, 8, 1), at(18 + side * 4.5, 4, 14), palette.ground)
+		block(shop, "Post", v(1, 8, 1), at(30 + side * 4.5, 4, 28), palette.ground)
 	end
-	label(block(shop, "Roof", v(12, 1, 6), at(18, 8.5, 13), palette.accent), config.name)
+	label(block(shop, "Roof", v(12, 1, 6), at(30, 8.5, 27), palette.accent), config.name)
 
 	-- Signposts (#974): beside a hand-built map, a wooden post and painted board per side
 	-- game lines the plaza's back rim, pointing players at the arcade's games.
-	local function signpost(text: string, x: number)
-		local post = block(plaza, "SignPost", v(1, 6, 1), at(x, 3, -22), { 122, 84, 50 })
+	-- (#1756) one per minigame the Config runs, round the rim, each board facing spawn.
+	local function signpost(text: string, bearing: number)
+		local a = math.rad(bearing)
+		local foot = v(math.cos(a), 0, math.sin(a)) * World.SIGN_RING
+		local face = at(foot) * rbx.CFrame.Angles(0, math.pi / 2 - a, 0) -- front to spawn
+		local post = block(plaza, "SignPost", v(1, 6, 1), face * at(0, 3, 0), { 122, 84, 50 })
 		post.Material = rbx.Enum.Material.Wood
-		local board = block(plaza, "Board", v(7, 2.5, 0.6), at(x, 6.75, -22), palette.accent)
+		local board = block(plaza, "Board", v(7, 2.5, 0.6), face * at(0, 6.75, 0), palette.accent)
 		board.Material = rbx.Enum.Material.Wood
 		faceText(board, text)
 	end
 	if arcade then
-		for i, text in { "Kite Race", "Storm Piñata", "Sky Obby", "AFK Cloud" } do
-			signpost(text, -18 + (i - 1) * 12)
+		for i, entry in MinigameList.list(config, 0) do
+			local bearing = World.SIGN_BEARINGS[i]
+			if bearing then
+				signpost(entry.name, bearing)
+			end
+		end
+		-- Stone paths out from spawn: east to the zone walkway, west past the train pad to the
+		-- race pad, north to the AFK ramp, and to the egg and the shop.
+		for _, to in
+			{
+				{ World.PLAZA / 2, 0 },
+				{ -World.PLAZA / 2, 0 },
+				{ 0, -World.PLAZA / 2 },
+				{ 30, -26 },
+				{ 30, 26 },
+			}
+		do
+			local finish = v(to[1], 0.1, to[2])
+			local path = block(
+				plaza,
+				"Path",
+				v(6, 0.2, math.sqrt(to[1] ^ 2 + to[2] ^ 2)),
+				rbx.CFrame.lookAt(v(to[1] / 2, 0.1, to[2] / 2), finish),
+				{ 196, 180, 150 }
+			)
+			path.Material, path.CanCollide = rbx.Enum.Material.Cobblestone, false
 		end
 	end
 
@@ -173,12 +212,19 @@ function World.build(
 	pad.Material = rbx.Enum.Material.Glacier
 	label(pad, afk.name)
 	for _, puff in
-		{ { -afk.size / 2, -4 }, { afk.size / 2, 6 }, { 2, -afk.size / 2 } } -- puffs on the rim
+		{ -- puffs on the rim
+			{ -afk.size / 2, -4 },
+			{ afk.size / 2, 6 },
+			{ 2, -afk.size / 2 },
+			{ -afk.size / 2, afk.size / 4 },
+			{ afk.size / 2, -afk.size / 4 },
+			{ -afk.size / 4, -afk.size / 2 },
+		}
 	do
 		local b = block(
 			cloud,
 			"Puff",
-			v(6, 6, 6),
+			v(8, 8, 8),
 			at(afk.x + puff[1], afk.y - 1, afk.z + puff[2]),
 			palette.light
 		)
@@ -189,7 +235,7 @@ function World.build(
 	block(
 		cloud,
 		"Ramp",
-		v(10, 1, math.sqrt(run * run + rise * rise) + 2),
+		v(14, 1, math.sqrt(run * run + rise * rise) + 2),
 		at(afk.x, rise / 2, -(World.PLAZA / 2 + run / 2))
 			* rbx.CFrame.Angles(math.atan(rise / run), 0, 0),
 		palette.light
@@ -265,6 +311,11 @@ function World.build(
 			block(area, "Mouth", v(2.6, 0.5, 0.3) * k, base * at(0, 4 * k, -1.1 * k), palette.light)
 		end,
 	}
+	if arcade then -- (#1756) the bigger plaza's shade trees
+		for _, spot in World.PLAZA_TREES do
+			dress.Tree(plaza, at(spot[1], 0, spot[2]), 1)
+		end
+	end
 
 	-- A floating space island (#977): a neon halo ring under the pad's edge, a stepped
 	-- rock cone hanging below and free-floating shards, seeded so every build matches
@@ -376,38 +427,11 @@ function World.build(
 			arch,
 			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
 		)
-		if (config.minigames or {}).obby then
-			-- Sky Obby (#888): a floating course per zone, irregular from the map's seed;
-			-- the top step's chest pays on a per-player, per-zone cooldown.
-			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
-			local course = model("SkyObby", area)
-			local px, py, pz = x + half - 6, y + 8, z + (spin() - 0.5) * 20
-			local pastels =
-				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
-			for step = 1, 7 do
-				px += (spin() - 0.3) * 14
-				py += 5 + spin() * 7
-				pz += (spin() - 0.5) * 36
-				local size = 5 + spin() * 5
-				if arcade then
-					-- (#974) pastel cloud discs; flat tops at the old pad height — ball tops slid.
-					local puff = block(
-						course,
-						`Step{step}`,
-						v(1.5, size, size),
-						at(px, py, pz) * rbx.CFrame.Angles(0, 0, math.rad(90)),
-						pastels[(step - 1) % #pastels + 1]
-					)
-					puff.Shape = rbx.Enum.PartType.Cylinder
-				else
-					block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
-				end
-			end
-			local chest =
-				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
-			chest:SetAttribute("Zone", zone.id)
-			label(chest, rules.OBBY.label)
-			chests[zone.id] = chest
+		if (config.minigames or {}).obby then -- Sky Obby (#888): ObbyWorld builds the course
+			local kit = { rbx = rbx, MapKit = MapKit, rules = rules, palette = palette }
+			kit.block, kit.label, kit.model, kit.arcade = block, label, model, arcade
+			kit.slug = config.slug or config.name
+			chests[zone.id] = ObbyWorld.build(kit, area, zone, x, y, z)
 		end
 	end
 	root.Parent = parent

@@ -131,7 +131,9 @@ return function(t)
 		-- course is world studs now (#1756); origin still maps it, as the three sites do.
 		local spec = fs.readFile("games/kite-rush/spec.yaml")
 		t.expect(spec:match("x: 500") ~= nil, "the arcade shift this box is derived from")
-		local pad = { CFrame = roblox.CFrame.new(500 - 42, 100.5, 500) }
+		-- (#1756) the pad rides the plaza's west edge out as the plaza grows (60 -> 108).
+		local World = require("../templates/simulator/src/server/World")
+		local pad = { CFrame = roblox.CFrame.new(500 - (World.PLAZA / 2 + 12), 100.5, 500) }
 		local origin = R.origin(pad, roblox.CFrame)
 		local world = table.clone(require("../templates/simulator/src/shared/RaceTracks")[1])
 		world.points = {}

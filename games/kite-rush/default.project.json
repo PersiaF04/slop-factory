@@ -122,6 +122,7 @@
         "ZoneGates": { "$path": "../../templates/simulator/src/shared/ZoneGates.luau" },
         "ZoneGen": { "$path": "../../templates/simulator/src/shared/ZoneGen.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
+        "ZonePath": { "$path": "../../templates/simulator/src/shared/ZonePath.luau" },
         "ZoneRoute": { "$path": "../../templates/simulator/src/shared/ZoneRoute.luau" },
         "ZoneTheme": { "$path": "../../templates/simulator/src/shared/ZoneTheme.luau" },
         "KiteFlutter": { "$path": "shared/KiteFlutter.luau" },
