@@ -104,7 +104,9 @@ function TourPointer.mount(env: any, o: Opts)
 			c:Disconnect()
 		end
 		table.clear(watching)
-		if inGame then
+		-- #1862: read the attribute live, not only the watched flag — a signal that fired
+		-- before mount or a stale flag can't leave the hand up mid-session.
+		if inGame or Tour.paused(player, MinigameSession.ATTR) then
 			box.Visible, ring.Visible, chip.Visible = false, false, false
 			return
 		end
@@ -128,7 +130,7 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 		local target = found :: GuiObject
 		local function place()
-			if not onScreen(target, layer) then
+			if not onScreen(target, layer) or Tour.paused(player, MinigameSession.ATTR) then
 				box.Visible, ring.Visible = false, false
 				return
 			end
