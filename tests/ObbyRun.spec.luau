@@ -1,7 +1,7 @@
 -- Patchwork Climb's run server (#1756 O2): a run enters on the first flag, counts flags
 -- in order only, finishes at the chest with its stars, forgives a fall below the course
--- (one death, back on the flag) and ends on a walk-out, an exit or a drop. The session
--- attribute marks the climber while the run is live.
+-- (one death, back on the flag) and ends on a walk-out, an exit or a drop. The
+-- Minigame attribute is ObbySession's ambient box mark (#1927), not this run's.
 local Obby = require("../templates/simulator/src/server/Obby")
 local ObbyStage = require("../templates/simulator/src/shared/ObbyStage")
 
@@ -15,7 +15,7 @@ local COURSES = {
 }
 
 local function world()
-	local w = { clock = 0, where = {}, feeds = {}, last = {}, attr = {}, done = {} }
+	local w = { clock = 0, where = {}, feeds = {}, last = {}, done = {} }
 	w.obby = Obby.new(ObbyStage, COURSES, {
 		at = function(p)
 			return w.where[p]
@@ -27,14 +27,6 @@ local function world()
 			table.insert(w.feeds, { p, state })
 			w.last[p] = state
 		end,
-		session = { -- shared/MinigameSession's shape, recorded per player
-			enter = function(p, id)
-				w.attr[p] = id
-			end,
-			leave = function(p)
-				w.attr[p] = nil
-			end,
-		},
 		now = function()
 			return w.clock
 		end,
@@ -49,21 +41,16 @@ local function world()
 end
 
 return function(t)
-	t.test("the first flag enters and marks; flags count in order only", function()
+	t.test("the first flag enters; flags count in order only", function()
 		local w = world()
 		w.where.ana = { x = 0, y = 20, z = 0 }
 		w.obby.step("ana", "z1", 3) -- a mid-course flag without a run: ignored
-		t.expect(not w.attr.ana and not w.last.ana, "no run before flag 1")
+		t.expect(not w.last.ana, "no run before flag 1")
 		w.obby.step("ana", "z1", 1)
 		local hud = w.last.ana.hud
 		t.expect(
-			w.attr.ana == "obby"
-				and hud
-				and hud.stage == 2
-				and hud.checkpoint == 1
-				and hud.of == 3
-				and hud.deaths == 0,
-			"entered, marked and on flag 1 of 3"
+			hud and hud.stage == 2 and hud.checkpoint == 1 and hud.of == 3 and hud.deaths == 0,
+			"entered and on flag 1 of 3"
 		)
 		w.obby.step("ana", "z1", 3)
 		t.expect(w.last.ana.hud.checkpoint == 1, "skipping ahead doesn't count")
@@ -80,11 +67,11 @@ return function(t)
 		w.obby.chest("ana", "z1")
 		local r = w.done[1].result
 		t.expect(
-			not w.attr.ana and r and r.checkpoint == 2 and r.time == 30 and r.stars >= 1,
-			"finished and unmarked"
+			r and r.checkpoint == 2 and r.time == 30 and r.stars >= 1,
+			"finished with its stars"
 		)
 		t.expect(w.last.ana.hud == nil and w.last.ana.result == r, "the feed hides and reports")
-		w.obby.chest("bo", "z1") -- no run: the old cooldown claim, no session churn
+		w.obby.chest("bo", "z1") -- no run: the old cooldown claim
 		t.expect(w.done[2].result == nil and w.done[2].player == "bo", "plain claim passes")
 	end)
 
@@ -96,18 +83,18 @@ return function(t)
 		w.where.ana = { x = 14, y = 4, z = 0 } -- slipped below the course
 		w.obby.tick()
 		t.expect(w.last.ana.hud.deaths == 1 and w.where.ana.y == 26, "a fall, back on flag 2")
-		t.expect(w.attr.ana == "obby", "still climbing")
+
 		w.where.ana = { x = 500, y = 40, z = 0 } -- walked away from the course
 		w.obby.tick()
-		t.expect(not w.attr.ana and not w.last.ana.hud, "out of bounds ends the run")
+		t.expect(not w.last.ana.hud, "out of bounds ends the run")
 	end)
 
-	t.test("an exit or a drop ends the run and unmarks", function()
+	t.test("an exit or a drop ends the run", function()
 		local w = world()
 		w.where.ana = { x = 0, y = 20, z = 0 }
 		w.obby.step("ana", "z1", 1)
 		w.obby.leave("ana")
-		t.expect(not w.attr.ana and not w.last.ana.hud, "the run's over")
+		t.expect(not w.last.ana.hud, "the run's over")
 		-- And the clock rides the feed: a tick pushes the elapsed time.
 		w.where.bo = { x = 0, y = 20, z = 0 }
 		w.obby.step("bo", "z1", 1)

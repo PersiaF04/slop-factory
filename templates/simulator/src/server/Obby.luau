@@ -4,7 +4,8 @@
 -- a fall below the course costs a fall and re-flags the climber at the last one, and
 -- leaving the course, the zone or the game ends the run. The Sync feed is the
 -- ObbyStage.Hud the HUD draws; every number is the server's. deps are injected so
--- specs run under Lune.
+-- specs run under Lune. The Minigame attribute is ObbySession's ambient box mark
+-- (#1927), not this run's — a climber inside the course already reads as in-session.
 local Obby = {}
 
 export type Vec = { x: number, y: number, z: number }
@@ -18,7 +19,6 @@ export type Deps = {
 	at: (player: any) -> Vec?, -- the character's root, as the server sees it
 	place: (player: any, at: Vec) -> (), -- puts the character back on a flag
 	send: (player: any, state: any) -> (), -- ObbySync push: { hud = Hud|nil, mode?, result? }
-	session: any?, -- shared/MinigameSession: the plaza HUD yields while a run is live
 	now: () -> number, -- os.clock
 	finished: ((player: any, zoneId: string, result: any?) -> ())?, -- chest pay + cooldown
 	seed: (zoneId: string) -> number, -- the stage's deterministic seed
@@ -45,9 +45,6 @@ function Obby.new(Stage: any, courses: { [string]: Course }, deps: Deps)
 			return
 		end
 		runs[player] = nil
-		if deps.session then
-			deps.session.leave(player)
-		end
 		deps.send(player, { hud = nil, mode = run.mode, result = result })
 	end
 
@@ -72,9 +69,6 @@ function Obby.new(Stage: any, courses: { [string]: Course }, deps: Deps)
 				stage = Stage.stage(course.n, deps.seed(zoneId)),
 			}
 			runs[player] = run
-			if deps.session then
-				deps.session.enter(player, "obby")
-			end
 		elseif run.course == course and Stage.reach(run.checkpoint, k) then
 			run.checkpoint = k
 		end

@@ -2256,7 +2256,6 @@ end
 			send = function(player, state)
 				obbySync:FireClient(player, state)
 			end,
-			session = require(ReplicatedStorage.Simulator.MinigameSession),
 			now = os.clock,
 			finished = function(player, zoneId) -- the #888 pay, on the same per-zone cooldown
 				local data = saves.get(player)
