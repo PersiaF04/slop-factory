@@ -1016,7 +1016,8 @@ end
 do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
 	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
 	roots.play = card
-	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body })
+	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body }).root.LayoutOrder = 1
+	require(script.ui.DailyCard).mount(env, { card = card, list = body, dev = Device.read() })
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
