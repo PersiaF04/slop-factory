@@ -20,6 +20,7 @@ AccessibilityPanel.STRINGS = {
 	cameraShake = "Camera shake",
 	soundEffects = "Sound effects",
 	goalHints = "Goal hints",
+	invertY = "Invert up/down",
 	rarityCues = "Colour-blind cues",
 	on = "On",
 	off = "Off",
@@ -85,7 +86,7 @@ function AccessibilityPanel.rows(
 			next = scales[index % #scales + 1],
 		},
 	}
-	local keys = { "reducedMotion", "cameraShake", "soundEffects", "goalHints" }
+	local keys = { "reducedMotion", "cameraShake", "soundEffects", "goalHints", "invertY" }
 	if cues then
 		table.insert(keys, "rarityCues")
 	end
