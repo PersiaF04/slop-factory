@@ -211,6 +211,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		tutor.render(nil)
 	end)
 	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
+	require(script.Parent.DefenceCamera).mount(me, workspaceRoot) -- the run's board shot
 	return hud
 end
 
