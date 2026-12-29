@@ -2133,7 +2133,8 @@ local starfall = (function()
 	local pivot, clock = bowl:GetPivot(), function()
 		return workspace:GetServerTimeNow()
 	end
-	local round = require(script.StarfallRound).new({
+	local StarfallRound = require(script.StarfallRound)
+	local round = StarfallRound.new({
 		Starfall = require(ReplicatedStorage.Simulator.Starfall),
 		hub = _minigameHub,
 		where = function(player)
@@ -2174,7 +2175,10 @@ local starfall = (function()
 				local root = player.Character and player.Character.PrimaryPart
 				if
 					root
-					and _minigameHub.current(player)
+					-- Only Starfall's own players: any hub session here pulled racers out of
+					-- the race to this spawn every half second (Persia, 12-29: "i seem to be
+					-- in a loop here").
+					and _minigameHub.game(player) == StarfallRound.ID
 					and Arena.fell(Arena.local_(pivot, root.Position))
 				then
 					player.Character:PivotTo(back)

@@ -55,9 +55,9 @@ local LEAVE_STUDS = 24 -- walking this far out closes the tray
 -- The state machine: d = { tray, fx, send(uid, padId), ghost(pad, card, ok) or
 -- ghost(nil) }. pad rows carry { id, x, z } plateau-local; the mount turns them world.
 function DefencePlacement.new(d: any, pads: { any })
-	local c: any = { pad = nil, cards = {}, towers = {}, items = {} }
+	local c: any = { pad = nil, anchor = nil, cards = {}, towers = {}, items = {} }
 	local function bail()
-		c.pad = nil
+		c.pad, c.anchor = nil, nil
 		d.ghost(nil)
 		d.tray.hide()
 		if d.gate then
@@ -70,8 +70,12 @@ function DefencePlacement.new(d: any, pads: { any })
 			d.ghost(c.pad, card, DefencePlacement.free(c.pad.id, c.towers))
 		end
 	end
-	local function open(pad: any)
+	-- open(pad, x, z): the tray closes when the player walks LEAVE_STUDS from the
+	-- anchor — where they STOOD when it opened, not the pad. A pad tapped from the
+	-- overview is far away; the old pad-distance check bailed it the next step.
+	local function open(pad: any, x: number?, z: number?)
 		c.pad = pad
+		c.anchor = x and { x = x, z = z } or nil -- a tap's anchor is the first step after
 		c.cards = DefencePlacement.cards(c.items, d.fx)
 		d.tray.show(c.cards)
 		paint()
@@ -100,19 +104,29 @@ function DefencePlacement.new(d: any, pads: { any })
 	end
 	function c.setState(state: any)
 		c.towers = state and state.towers or {}
+		-- The guided run arms the lit pad's tray itself on its place and buy steps —
+		-- "Put a critter here" can't ask a phone player to reach a pad first (#1893).
+		local step = state and state.step
+		if (step == "place" or step == "buy") and not c.pad and d.tutorialPad then
+			c.tap(d.tutorialPad)
+		end
 		paint()
 	end
 	-- Called every step with the character's plateau-local x, z: opens on a pad, closes
 	-- far away, stays open in between so the player can read the tray.
 	function c.step(x: number, z: number)
 		if c.pad then
-			if (x - c.pad.x) ^ 2 + (z - c.pad.z) ^ 2 > LEAVE_STUDS * LEAVE_STUDS then
+			if not c.anchor then
+				c.anchor = { x = x, z = z } -- a tap-opened tray anchors where the player is
+			end
+			local a = c.anchor
+			if (x - a.x) ^ 2 + (z - a.z) ^ 2 > LEAVE_STUDS * LEAVE_STUDS then
 				bail()
 			end
 		else
 			local pad = DefencePlacement.near(pads, x, z, OPEN_STUDS)
 			if pad then
-				open(pad)
+				open(pad, x, z)
 			end
 		end
 	end
@@ -151,11 +165,13 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Config = require(Sim.Theme), require(Sim.Slots), require(Sim.Config)
-	local Defence, Layout, Plates, Rules =
+	local Defence, Layout, Plates, Rules, Icons =
 		require(Sim.Defence),
 		require(Sim.DefenceLayout),
 		require(Sim.CritterPlates),
-		require(Sim.Rules)
+		require(Sim.Rules),
+		require(Sim.Icons)
+	local IconArt = require(script.Parent.ui.IconArt)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local rbx, me = env.rbx, game:GetService("Players").LocalPlayer
 	local drag: any = nil -- { i, x, y, moved } — a tile pull, seeded by the tap dep below
@@ -168,6 +184,12 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		Fit = Fit,
 		slot = Slots.defenceTray,
 		layer = env.layers.get("Game"),
+		icon = function(speciesId: string): any -- the card's paper-cut critter art
+			return IconArt.new(
+				{ rbx = rbx, motion = env.motion, theme = Theme },
+				Icons.tower(speciesId)
+			).frame
+		end,
 		text = Defence.TEXT.tray,
 		tap = function(button: any, fn: () -> ())
 			button.Activated:Connect(fn)
@@ -291,6 +313,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		gate = function(on: boolean)
 			ctx.Enabled = on
 		end,
+		tutorialPad = Defence.TUTORIAL.pad, -- the guided run arms this pad's tray itself
 	}, Layout.PADS)
 	local inv: RemoteEvent = remotes:WaitForChild("InventorySync") :: RemoteEvent
 	local run: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
