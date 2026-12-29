@@ -685,8 +685,16 @@ function World.orbs(
 	return orbs
 end
 
--- Gust Catch (#888): each window the server rains `stars` neon stars over the plaza — unanchored
--- (CanQuery off, no collision) so they sink through the catchable band while the kite flies.
+-- Gust Catch (#888, vast #1756): each window the server hangs `stars` neon stars in a
+-- STAR_FIELD square of sky by the plaza. `side` is MapKit.scatter's full width: 220 (was 110,
+-- 4x the area) with 120 stars (was 30) keeps one star per ~403 stud^2. `east` slides the
+-- field off the Meadow Hub (bbox ends x 433): from the arcade's x 500 it spans x 435..655, so
+-- no star hangs over an island. Stars sit in `tiers` x `step` layers from y `low` (60..213, was
+-- 60..179). Anchored (an unanchored star free-fell out of the band in ~3 s; anchored is also
+-- cheaper than 120 physics parts) and CanQuery off, no collision: a touch catches. 120 parts
+-- live at once, swept at the close; the farthest is ~300 studs from the plaza, inside
+-- TargetRadius 512, each star streaming on its own under the Minigames folder.
+World.STAR_FIELD = { side = 220, east = 45, low = 60, tiers = 10, step = 17 }
 function World.stars(
 	config: any,
 	MapKit: any,
@@ -695,17 +703,17 @@ function World.stars(
 	count: number,
 	round: number
 ): { any }
-	local v = rbx.Vector3.new
+	local v, field = rbx.Vector3.new, World.STAR_FIELD
 	local seed = MapKit.seed(`{config.slug or config.name}/gust-stars-{round}`)
 	local stars = {}
-	for i, prop in MapKit.scatter(seed, { "Star" }, count, 110, {}, 5) do
+	for i, prop in MapKit.scatter(seed, { "Star" }, count, field.side, {}, 5) do
 		local star = rbx.Instance.new("Part")
-		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, false
+		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, true
 		star.Size = v(2.5, 2.5, 2.5)
-		star.CFrame = World.shift(config, rbx) * rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
+		local y = field.low + (i % field.tiers) * field.step
+		star.CFrame = World.shift(config, rbx) * rbx.CFrame.new(field.east + prop.x, y, prop.z)
 		star.Color, star.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 		star.CanCollide, star.CanQuery = false, false
-		star.AssemblyLinearVelocity = v(0, -5, 0)
 		star.Parent = parent
 		table.insert(stars, star)
 	end
