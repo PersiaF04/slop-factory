@@ -66,6 +66,21 @@ jobs:
             build/*.rbxl
             build/dashboard.html
 
+  capture:
+    timeout-minutes: 5
+    # tools/capture's Node tests (#1756); Studio itself only runs on the Windows laptop.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: tools/capture
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm test
+
   trailer:
     timeout-minutes: 20
     # Renders a sample game's vertical trailer from its spec, as the trailer kit's end-to-end test.
