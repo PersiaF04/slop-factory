@@ -2339,6 +2339,12 @@ if Rules.minigames(Config).obby then
 	end
 	local obby = require(script.Obby).new({
 		session = MinigameSession,
+		atlas = function(player) -- a Sky Atlas obby level (#1756 E3): par and the goal check
+			return atlas.server.params(player, "obby")
+		end,
+		report = function(player, run)
+			atlas.server.finished(player, "obby", run)
+		end,
 		send = function(player, state)
 			obbySync:FireClient(player, state)
 		end,

@@ -22,6 +22,7 @@ export type Run = {
 	deaths: number,
 	t0: number,
 	par: number,
+	level: any?, -- a Sky Atlas level's params (#1756 E3): its goal's time is the par
 }
 export type Deps = {
 	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
@@ -31,6 +32,10 @@ export type Deps = {
 	course: (zone: string) -> any?, -- the zone's SkyObby model (its bounds are the course)
 	stage: (zone: string) -> number, -- the zone's 1-based stage number
 	steps: (zone: string) -> number, -- the course's checkpoint count
+	-- The Sky Atlas (#1756 E3): a pending level's params for this climb, and its report
+	-- (AtlasServer.finished) when the climb ends: the chest's time, or a loss.
+	atlas: ((player: any) -> any?)?,
+	report: ((player: any, run: any) -> ())?,
 }
 
 function Obby.new(deps: Deps)
@@ -48,8 +53,16 @@ function Obby.new(deps: Deps)
 		}
 	end
 
-	local function finish(player: Player, _run: Run, why: string, result: any?)
+	local function finish(player: Player, run: Run, why: string, result: any?)
 		runs[player] = nil
+		if run.level and deps.report then
+			local won = why == "chest"
+			local time = if result then result.time else nil
+			deps.report(
+				player,
+				{ score = 0, outcome = if won then "win" else "lose", metrics = { time = time } }
+			)
+		end
 		if deps.session then
 			deps.session.leave(player, "obby")
 		end
@@ -63,6 +76,7 @@ function Obby.new(deps: Deps)
 			return run
 		end
 		local of = deps.steps(zone)
+		local level = deps.atlas and deps.atlas(player)
 		run = {
 			zone = zone,
 			stage = deps.stage(zone),
@@ -70,7 +84,8 @@ function Obby.new(deps: Deps)
 			of = of,
 			deaths = 0,
 			t0 = deps.now(),
-			par = of * Obby.PAR_STEP,
+			par = if level then level.goal.target else of * Obby.PAR_STEP,
+			level = level,
 		}
 		runs[player] = run
 		if deps.session then
