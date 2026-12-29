@@ -51,27 +51,45 @@ function RaceBoost.new(d: any)
 	})
 	local panels = d.layer("Panels") -- the HUD layer hides for the run (#1862)
 	box.Parent = panels
-	-- Place and size off the LIVE jump button (#1902 R7/R16): parented to it —
-	-- anchored on its zone, never at fixed px — so a relayout or live device
-	-- switch carries the button with it (a stale px spot went off-screen at
-	-- x=851 on a 705-wide phone). The face is 0.75x the jump — 90 px on the
-	-- 120 px iPad layout, ~52 px on a 70 px phone — left-above its centre.
+	-- Place and size off the LIVE jump button (#1902 R7/R16): the face is 0.75x
+	-- it — 90 px on the 120 px iPad layout, ~52 px on a 70 px phone — on its
+	-- arc's left-above spot wherever the layout puts it. A stale px spot went
+	-- off-screen at x=851 on a 705-wide phone, so every probe re-derives it.
 	-- No jump (keyboard/gamepad, or the TouchGui mid-rebuild) falls back to the
 	-- scale-anchored arc spot.
 	local boxScale = new("UIScale", { Name = "Scale", Scale = 1 }, box)
+	-- The box stays in OUR ScreenGui — never inside the TouchGui, which Roblox owns
+	-- and tears down on device/input switches. place() converts the jump's screen
+	-- spot into the layer's px space (the layer's AbsolutePosition carries the
+	-- GuiInset/ScreenInsets correction) and watches the jump's rect, reconnecting
+	-- each time the rebuilt TouchGui hands back a different button (#1902 R16).
+	local watch: any = nil
 	local function place()
 		local jump = if d.jump then d.jump() else nil
-		if jump and jump.Visible then
-			if box.Parent ~= jump then
-				box.Parent = jump
+		if jump ~= (watch and watch.jump) then
+			if watch then
+				watch.a:Disconnect()
+				watch.b:Disconnect()
 			end
+			watch = nil
+			if jump and (jump :: any).GetPropertyChangedSignal then
+				watch = {
+					jump = jump,
+					a = jump:GetPropertyChangedSignal("AbsolutePosition"):Connect(place),
+					b = jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(place),
+				}
+			end
+		end
+		if jump and jump.Visible then
+			local lp = (panels :: any).AbsolutePosition or Vector2.zero
 			local px = math.max(44, jump.AbsoluteSize.X * 0.75)
 			boxScale.Scale = px / RaceBoost.SIZE
-			box.Position = UDim2.new(0.5, -(px * 0.5 + 8), 0.5, -px * 0.25) -- device-check: ignore (anchored on the jump button's zone)
+			box.Position =
+				UDim2.fromOffset( -- device-check: ignore (the jump's spot in our layer's space)
+					jump.AbsolutePosition.X - lp.X - px * 0.5 - 8,
+					jump.AbsolutePosition.Y - lp.Y - px * 0.25
+				)
 		else
-			if box.Parent ~= panels then
-				box.Parent = panels
-			end
 			boxScale.Scale = 1
 			box.Position = UDim2.new(1, -150, 1, -105) -- device-check: ignore (the fixed arc spot)
 		end

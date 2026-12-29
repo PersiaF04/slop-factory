@@ -101,10 +101,10 @@ return function(t)
 			`face is 0.75x the jump ({RaceBoost.SIZE * scale.Scale} >= 81)`
 		)
 		t.expect(
-			box.Parent == jump
-				and math.abs(box.Position.X.Offset - -(px * 0.5 + 8)) < 0.01
-				and box.Position.Y.Offset < 0,
-			"anchored left of and above the jump's own centre (#1902 R16)"
+			box.Parent ~= jump
+				and math.abs(box.Position.X.Offset - (jump.AbsolutePosition.X - px / 2 - 8)) < 0.01
+				and box.Position.Y.Offset < jump.AbsolutePosition.Y,
+			"stays in our own ScreenGui, left of and above the jump (#1902 R16)"
 		)
 		local none = rig(false) -- no jump: the scale-anchored arc spot, never stale px
 		none.hud.render({ meter = 0.5, drafted = 0 })
