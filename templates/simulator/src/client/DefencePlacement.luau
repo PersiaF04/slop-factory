@@ -151,8 +151,8 @@ end
 
 -- Ground-projected range ring dimensions and Theme colour from a tower spec.
 function DefencePlacement.ring(spec: { range: number }?, ok: boolean, tokens: any): any?
-	local r = spec and spec.range
-	if not r or r <= 0 then
+	local r: number = (spec and spec.range) or 0
+	if r <= 0 then
 		return nil
 	end
 	return {
