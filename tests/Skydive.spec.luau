@@ -24,6 +24,40 @@ return function(t)
 		t.expect(near(drop.x, 240) and near(drop.y, 800) and near(drop.z, 300), "toward +x")
 		local over = Skydive.drop(SPEC, LAND, LAND)
 		t.expect(near(over.y, 800) and near(over.x, 0), "no island direction: still a drop")
+		t.expect(near(Skydive.drop(SPEC, LAND, ISLAND, 1600).y, 1700), "a site's own height")
+	end)
+
+	-- Kite Rush's upscaled course (#1756): >= 3x the old 700 x 240 column (6 rings) and every
+	-- site's drop and rings clear of the islands but the hub (island centres, radius, + 50 studs).
+	t.test("Kite Rush: a vast dive from every site, clear of the other islands", function()
+		local KR = require("../games/kite-rush/Config") :: any
+		local spec, ids = KR.dive, {}
+		t.expect(spec.height * spec.drift >= 3 * 700 * 240 and spec.rings.count >= 18, "vast")
+		for i, zone in KR.zones do
+			ids[i] = zone.id
+		end
+		local isles = {
+			cliffs = { 1050, -350, 300 },
+			peak = { 2450, 150, 330 },
+			canopy = { 1900, 1660, 300 },
+			reef = { 420, 2935, 340 },
+			aurora = { -1345, 2255, 300 },
+		}
+		local sites = require("../templates/simulator/src/shared/DiveCourse").sites(
+			{ table.unpack(ids, 2) },
+			spec.height
+		)
+		t.expect(#sites == 5 and sites[2].zone == spec.from, "five sites, the peak among them")
+		for _, site in sites do
+			local c = isles[site.zone]
+			local drop = Skydive.drop(spec, spec.land, { x = c[1], y = 0, z = c[2] }, site.height)
+			for _, p in { drop, table.unpack(Skydive.path(spec, drop, spec.land, 9)) } do
+				for zone, o in isles do
+					local d = math.sqrt((p.x - o[1]) ^ 2 + (p.z - o[2]) ^ 2)
+					t.expect(d > o[3] + 50, `{site.zone}'s dive clears {zone} ({d})`)
+				end
+			end
+		end
 	end)
 
 	t.test("rings step down from the drop to the good band's top and ease onto the pad", function()
