@@ -40,7 +40,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	field.Name, field.Parent = "RaceCourse", workspace
 	-- The disc and guide cylinders' axis is X; tilt turns it onto the ring normal (Z).
 	local tilt = rbx.CFrame.Angles(0, math.pi / 2, 0)
-	local rings, legs, built = {}, {}, nil
+	local rings: { any }, legs: { any }, built: string? = {}, {}, nil
 	local function build(id: string)
 		local src = Gen.get(Gen.find(id) or 1)
 		if built == src.id then
