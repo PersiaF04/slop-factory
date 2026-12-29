@@ -225,6 +225,7 @@ local SPECS = {
 	Atlas = require("./Atlas.spec"),
 	AtlasEpisodes = require("./AtlasEpisodes.spec"),
 	UiAtlasMap = require("./UiAtlasMap.spec"),
+	AtlasPolish = require("./AtlasPolish.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
 	MinigameYield = require("./MinigameYield.spec"),
