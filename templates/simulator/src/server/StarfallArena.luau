@@ -31,6 +31,8 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 	local at = cf(StarfallArena.AT[1], StarfallArena.AT[2], StarfallArena.AT[3])
 	local bowl = template:Clone()
 	bowl.Name = "StarfallBowl"
+	-- Persistent: every client reads its vents and draws the drops against its pivot.
+	bowl.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
 	-- The template's parts sit around the floor's centre at the origin; without this its pivot
 	-- is its bounding box's centre and the meshes land 19 studs above their collision.
 	bowl.WorldPivot = rbx.CFrame.new()
