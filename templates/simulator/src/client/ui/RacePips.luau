@@ -22,19 +22,28 @@ function RacePips.build(rbx: any, Theme: any, S: any, parent: any)
 	}, parent)
 	local w, dots = 1 / S.CHECKPOINTS, {}
 	for i = 1, S.CHECKPOINTS do
-		dots[i] = new("Frame", {
+		local dot = new("Frame", {
 			Name = `Pip{i}`,
 			Size = UDim2.fromScale(w * 0.7, 0.5),
 			Position = UDim2.fromScale((i - 0.85) * w, 0.25), -- device-check: ignore (a pip)
 			BackgroundColor3 = rbx.Color3.fromHex(t.ink),
 			BackgroundTransparency = 0.75,
 		}, row)
+		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, dot) -- round pips
+		new(
+			"UIStroke",
+			{ Color = rbx.Color3.fromHex(t.ink), Thickness = Theme.stroke.hairline },
+			dot
+		)
+		dots[i] = dot
 	end
 	return {
 		row = row,
 		set = function(filled: number)
 			for i = 1, S.CHECKPOINTS do
-				dots[i].BackgroundTransparency = if i <= filled then 0 else 0.75
+				local lit = i <= filled
+				dots[i].BackgroundTransparency = if lit then 0 else 0.75
+				dots[i].BackgroundColor3 = rbx.Color3.fromHex(if lit then t.accent else t.ink)
 			end
 		end,
 	}

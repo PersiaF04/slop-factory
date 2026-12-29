@@ -53,6 +53,7 @@ return function(t)
 		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })
 		t.expect(r.get("Lap").Text == "Lap 2/3", "the lap")
 		t.expect(r.get("Place").Text == "2nd of 4", "the place")
+		t.expect(r.get("Place").BackgroundTransparency == 0, "the place badge is framed")
 		t.expect(
 			r.get("Pip4").BackgroundTransparency == 0 and r.get("Pip5").BackgroundTransparency > 0,
 			"pips"
