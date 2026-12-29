@@ -43,8 +43,10 @@ local function clear(x: number, z: number): number
 end
 
 -- Builds the dressing under `parent`, beside the Persistent arena so it can stream out,
--- and hides the arena's placeholder Seam slab that the rip replaces.
-function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
+-- and hides the arena's placeholder Seam slab that the rip replaces. `tree` is a MeshPart
+-- to clone for every tree (the map's real tree); without one, the trees fall back to a
+-- trunk under two balls, which read as eggs on sticks in play (Persia, 12-29).
+function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): any
 	local v, cf, ang = rbx.Vector3.new, rbx.CFrame.new, rbx.CFrame.Angles
 	local model = rbx.Instance.new("Model")
 	model.Name, model.Parent = "DefenceDressing", parent
@@ -233,6 +235,17 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
 				and not nearHill
 				and not nearJoin
 			then
+				if tree then
+					local high = roll(12, 17) -- studs tall: a board tree, not the map's 70 stud one
+					local t = tree:Clone()
+					t.Name, t.Anchored = "Tree", true
+					t.CanCollide, t.CanQuery, t.CanTouch = false, false, false
+					t.Size = tree.Size * (high / tree.Size.Y)
+					t.CFrame = cf(DefenceWorld.world(rbx, tx, tz, high / 2 - 0.3))
+						* ang(0, roll(0, 2 * math.pi), 0)
+					t.Parent = model
+					continue
+				end
 				local tall = roll(5, 8)
 				put("Trunk", tx, tall / 2, tz, v(1.2, tall, 1.2), C.wood)
 				local leaf = C.canopy[math.floor(roll(1, #C.canopy + 1 - 1e-9))]
