@@ -1,9 +1,11 @@
 --!strict
--- RaceFly (#1756 R2, #1862, #1902 R8-R9): the rail mover — while a race runs, the
--- UNANCHORED character (its physics client-owned, so the flight replicates) rides the
--- tube at RaceTrack.SPEED x the RaceSpeed attribute: u advances along the spline and
--- input slides a 2D offset in the tube's cross-section, clamped inside the wall, so
--- the racer can never leave the rail. The end puts them back on the pad; the server
+-- RaceFly (#1756 R2, #1862, #1902 R8-R10): the free-flight mover — while a race
+-- runs, the UNANCHORED character (its physics client-owned, so the flight
+-- replicates) flies at RaceTrack.SPEED x the RaceSpeed attribute, steered by held
+-- binds, a stick or swipes: input rotates the heading itself, so the player owns
+-- the race. A tiny idle nudge toward the next ring is the only assist; a stray
+-- past 6 radii or 250 studs for 3 s respawns at the last ring (a countdown
+-- first, never a silent snap). The end puts them back on the pad; the server
 -- owns every pass and bounds the reported path.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -13,11 +15,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local RaceFly = {}
 
--- The rail's feel (#1902 R9): input slides the cross-section offset at SLIDE x the
--- tube radius per second, walled at OFF_MAX x radius; BANK rolls the rig into the
--- slide; a swipe nudges the offset by SWIPE x radius.
-RaceFly.SLIDE, RaceFly.OFF_MAX, RaceFly.BANK = 1.2, 0.9, 0.35
-RaceFly.SWIPE, RaceFly.DEADZONE = 0.35, 0.15
+RaceFly.YAW, RaceFly.PITCH = 1.5, 1.0 -- rad/s turn rates on keys/stick
+RaceFly.SWIPE_YAW, RaceFly.SWIPE_PITCH = 0.45, 0.3 -- rad a swipe turns
+RaceFly.BANK, RaceFly.DEADZONE = 0.35, 0.15 -- roll into a turn; stick dead zone
+-- The only assist (#1902 R10): an idle NUDGE rad/s turn toward the next ring, and
+-- only after NUDGE_IDLE s of no input — any input wins at once.
+RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.3, 0.4
+-- The flyover (#1902 R10): INTRO_N shots INTRO_S s over the course, INTRO_LIFT up.
+RaceFly.INTRO_N, RaceFly.INTRO_S, RaceFly.INTRO_LIFT = 6, 7, 26
 
 function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local S = require(ReplicatedStorage.Simulator.RaceTrack)
@@ -37,12 +42,10 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	_env.raceFlying = function()
 		return armed
 	end
-	-- The rail's state (#1902 R9): `u` is the spline parameter, `ox`/`oy` the offset in
-	-- the tube's cross-section (right/up studs). Everything derives from the spline,
-	-- so a new course's control points need no porting.
-	local u, ox, oy = 0, 0, 0
+	local pos: Vector3?, base: CFrame? = nil, nil -- the racer's spot and heading
 	local held = { left = 0, right = 0, up = 0, down = 0 }
 	local stickX, stickY = 0, 0 -- the gamepad's left stick, analog
+	local far, lastInput = 0, 0 -- the stray timer; the last input's clock
 	local trackP = table.clone(RaceTracks[1])
 	trackP.points = {}
 	for i, w in track do
@@ -54,13 +57,34 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		cps[k] = origin * Vector3.new(c.x, c.y, c.z)
 	end
 	local nextI = 1 -- the ring the camera faces (#1902 R7)
-	local lapLen = S.length(trackP)
-	local slide = RaceFly.SLIDE * trackP.radius
-	local maxOff = trackP.radius * RaceFly.OFF_MAX
+	-- The flyover (#1902 R10): a CutscenePath over the course the camera sweeps
+	-- during the lobby and count. Stream the sweep's ground in before it's seen.
+	local CutscenePath = require(ReplicatedStorage.Simulator.CutscenePath)
+	local shots = S.flyover(trackP, RaceFly.INTRO_N, RaceFly.INTRO_LIFT)
+	local intro = { id = "race-intro", keys = {}, hold = 0 }
+	for i, shot in shots do
+		intro.keys[i] = {
+			t = (i - 1) * (RaceFly.INTRO_S / #shots),
+			eye = { x = shot.eye.x, y = shot.eye.y, z = shot.eye.z },
+			look = { x = shot.look.x, y = shot.look.y, z = shot.look.z },
+			ease = "Sine",
+		}
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(
+					origin * Vector3.new(shot.eye.x, shot.eye.y, shot.eye.z)
+				)
+			end)
+		end)
+	end
+	intro.keys[#intro.keys].t = RaceFly.INTRO_S
+	local introT, introSeen, introSkip = 0, false, false
+	local phase = "idle"
 	-- Park at the mouth — set at arm and re-asserted on the first racing sync, so a
 	-- late arm or mid-count respawn can't strand the run off the line (#1902 R5).
 	local function park()
-		u, ox, oy, stickX, stickY = 0, 0, 0, 0, 0
+		pos, base = track[1], CFrame.lookAt(track[1], track[2])
+		far, stickX, stickY = 0, 0, 0
 	end
 	local function rootPart(): BasePart?
 		local character = player.Character
@@ -139,6 +163,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		end
 		armed, live = false, false
 		steer(false)
+		player:SetAttribute("RaceMissed", nil)
+		player:SetAttribute("RaceWrongWay", nil)
+		player:SetAttribute("RaceReturn", nil)
 		local root, character = rootPart(), player.Character
 		if root and character then
 			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
@@ -158,39 +185,63 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		if type(state) ~= "table" or state.id ~= "race" then
 			return
 		end
-		if state.phase == "count" or state.phase == "racing" then
+		if
+			state.phase == "lobby" -- the flyover rides the whole lobby + count (#1902 R10)
+			or state.phase == "count"
+			or state.phase == "racing"
+		then
 			arm()
+			if state.phase == "lobby" and phase ~= "lobby" then
+				introT, introSkip = 0, false -- a fresh race's sweep
+			end
+			phase = state.phase
 			-- The first racing sync re-asserts the park: a late arm or a mid-count
 			-- respawn can't strand the run starting off the line (#1902 round 5).
 			if state.phase == "racing" and not live then
 				park()
+				introSeen = true -- the sweep's done by GO
 			end
 			live = state.phase == "racing" -- frozen at the line until the flag drops
 			nextI = math.clamp(state.next or 1, 1, S.CHECKPOINTS)
 		else
+			phase = "idle"
 			disarm()
 		end
 	end)
 	UserInputService.TouchSwipe:Connect(function(direction)
-		if not armed then
+		if not armed or not base then
 			return
 		end
-		-- A swipe nudges the cross-section offset (the rail clamps it to the wall).
-		local n = RaceFly.SWIPE * trackP.radius
+		-- A swipe turns the heading once, like holding a key for a beat.
+		local b = base :: CFrame
 		if direction == Enum.SwipeDirection.Left then
-			ox -= n
+			b *= CFrame.Angles(0, RaceFly.SWIPE_YAW, 0)
 		elseif direction == Enum.SwipeDirection.Right then
-			ox += n
+			b *= CFrame.Angles(0, -RaceFly.SWIPE_YAW, 0)
 		elseif direction == Enum.SwipeDirection.Up then
-			oy += n
+			b *= CFrame.Angles(RaceFly.SWIPE_PITCH, 0, 0)
 		else
-			oy -= n
+			b *= CFrame.Angles(-RaceFly.SWIPE_PITCH, 0, 0)
 		end
-		ox, oy = S.clampOff(ox, oy, maxOff)
+		base, lastInput = b, os.clock()
 	end)
 	-- The pad's left stick is analog (continuous, not an action): DPad binds cover the
 	-- digital gamepad path; this only feeds the offset's velocity (DefencePlacement
 	-- reads InputChanged the same way).
+	-- After the first full sweep, a tap skips the intro (#1902 R10).
+	local function skipTap()
+		if introSeen and armed and phase ~= "racing" then
+			introSkip = true
+		end
+	end
+	UserInputService.TouchTap:Connect(function()
+		skipTap()
+	end)
+	UserInputService.InputBegan:Connect(function(io: InputObject, sunk: boolean)
+		if not sunk and io.UserInputType == Enum.UserInputType.MouseButton1 then
+			skipTap()
+		end
+	end)
 	UserInputService.InputChanged:Connect(function(io: InputObject)
 		if io.KeyCode == Enum.KeyCode.Thumbstick1 then
 			stickX = if math.abs(io.Position.X) > RaceFly.DEADZONE then io.Position.X else 0
@@ -202,41 +253,91 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			arm() -- the rig or camera may have streamed in since the count sync (#1902 R5)
 		end
 		local root, character = rootPart(), player.Character
-		if armed and root and character then
+		if armed and root and character and pos and base then
+			local at, face, anchor, rig = pos, base, root, character
 			local speed = S.SPEED * (player:GetAttribute("RaceSpeed") or 1)
-			-- Keys and the stick are the offset's velocity; combined inputs cap at the
-			-- slide rate so diagonals don't outrun it.
-			local ix = held.right - held.left + stickX
-			local iy = held.up - held.down + stickY
-			local il = math.sqrt(ix * ix + iy * iy)
-			if il > 1 then
-				ix, iy = ix / il, iy / il
+			-- Input rotates the heading itself (#1902 R10): releasing the key stops the
+			-- turn — R8's fixed-offset steering is what fought the player.
+			local turn = held.left - held.right - stickX
+			local tilt = held.up - held.down + stickY
+			if turn ~= 0 or tilt ~= 0 then
+				lastInput = os.clock()
+				face = face
+					* CFrame.Angles(0, turn * RaceFly.YAW * dt, 0)
+					* CFrame.Angles(tilt * RaceFly.PITCH * dt, 0, 0)
+				base = face
+			elseif live and os.clock() - lastInput > RaceFly.NUDGE_IDLE then
+				-- The only assist: an idle nudge toward the NEXT ring. Any input wins.
+				local ring = cps[nextI]
+				local d0 = face.LookVector
+				local d1 = S.steer(
+					{ x = d0.X, y = d0.Y, z = d0.Z },
+					{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z },
+					RaceFly.NUDGE * dt
+				)
+				face = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
+				base = face
 			end
+			local d = face.LookVector
 			if live then -- frozen at the line until the flag drops
-				u = S.advance(u, speed, dt, lapLen)
-				ox, oy = S.clampOff(ox + ix * slide * dt, oy + iy * slide * dt, maxOff)
+				at += d * speed * dt
+				pos = at
+				-- The return rule: past 6 radii or 250 studs from the next ring for
+				-- 3 s, respawn at the last ring — a countdown first, never silent.
+				local ring = cps[nextI]
+				local far2 = S.stray(
+					trackP,
+					{ x = at.X, y = at.Y, z = at.Z },
+					{ x = ring.X, y = ring.Y, z = ring.Z }
+				)
+				local snap
+				snap, far = S.returnIn(far2, far, dt)
+				if snap then
+					local lastCp = ((nextI - 2) % S.CHECKPOINTS) + 1
+					local cp = cps[lastCp]
+					pos, far = cp, 0
+					at = cp
+					base = CFrame.lookAt(cp, ring)
+					face = base :: CFrame
+					d = face.LookVector -- face down-course to the ring to pass
+				end
+				-- Attributes the race HUD reads (names agreed with the R-HUD lane).
+				local pp = { x = at.X, y = at.Y, z = at.Z }
+				player:SetAttribute("RaceMissed", S.missed(trackP, nextI, pp) or nil)
+				player:SetAttribute("RaceReturn", if far2 then math.max(0, 3 - far) else nil)
+				player:SetAttribute(
+					"RaceWrongWay",
+					S.wrongWay(
+						{ x = d.X, y = d.Y, z = d.Z },
+						{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z }
+					) or nil
+				)
 			end
-			local f = S.frame(trackP, u)
-			local right = Vector3.new(f.right.x, f.right.y, f.right.z)
-			local up = Vector3.new(f.up.x, f.up.y, f.up.z)
-			local d = Vector3.new(f.tan.x, f.tan.y, f.tan.z)
-			local at = Vector3.new(f.at.x, f.at.y, f.at.z) + right * ox + up * oy
-			-- Face the tangent, rolled a touch into the slide; velocity matches the
-			-- path so the client-owned sim replicates it.
-			character:PivotTo(CFrame.lookAt(at, at + d) * CFrame.Angles(0, 0, -ix * RaceFly.BANK))
-			root.AssemblyAngularVelocity = Vector3.zero
-			root.AssemblyLinearVelocity = if live
-				then d * speed + right * (ix * slide) + up * (iy * slide)
-				else Vector3.zero
-			-- The camera frames the NEXT ring (#1902 R7): Scriptable while armed,
-			-- behind the racer looking at the checkpoint ahead; the follow rig
-			-- takes it back on disarm.
+			-- A slight visual bank into the turn; the heading itself never rolls.
+			rig:PivotTo(CFrame.lookAt(at, at + d) * CFrame.Angles(0, 0, turn * RaceFly.BANK))
+			anchor.AssemblyAngularVelocity = Vector3.zero
+			anchor.AssemblyLinearVelocity = if live then d * speed else Vector3.zero
+			-- The camera: the flyover while the lobby and count run (skippable once
+			-- seen), then a smooth chase framing the next ring (#1902 R7+R10).
 			local cam = workspace.CurrentCamera
 			if cam then
 				if cam.CameraType ~= Enum.CameraType.Scriptable then
 					cam.CameraType = Enum.CameraType.Scriptable
 				end
-				cam.CFrame = CFrame.lookAt(at - d * 9 + Vector3.new(0, 4, 0), cps[nextI])
+				introT += dt
+				local sweep = not introSkip
+					and phase ~= "racing"
+					and introT < CutscenePath.duration(intro)
+				if sweep then
+					local pose = CutscenePath.sample(intro, introT)
+					local eye = origin * Vector3.new(pose.eye.x, pose.eye.y, pose.eye.z)
+					local look = origin * Vector3.new(pose.look.x, pose.look.y, pose.look.z)
+					cam.CFrame = CFrame.lookAt(eye, look)
+					introSeen = introSeen or pose.done
+				else
+					local want = CFrame.lookAt(at - d * 9 + Vector3.new(0, 4, 0), cps[nextI])
+					cam.CFrame = cam.CFrame:Lerp(want, math.min(1, dt * 8))
+				end
 			end
 		end
 	end)

@@ -1,7 +1,8 @@
--- RaceFly (#1862 R2b, #1902 R8-R9): init mounts it with the view inside the race gate;
--- the mover rides the UNANCHORED, client-owned rig on the rail — PlatformStand plus a
--- matching linear velocity so physics replicates — u advancing the spline while input
--- slides a walled cross-section offset, at RaceTrack.SPEED times the RaceSpeed attr.
+-- RaceFly (#1862 R2b, #1902 R8-R10): init mounts it with the view inside the race
+-- gate; the mover flies the UNANCHORED, client-owned rig free — PlatformStand plus a
+-- matching velocity so physics replicates — input rotating the heading itself, with
+-- only an idle nudge toward the next ring, a countdown-gated respawn for strays, and
+-- the lobby flyover before GO.
 local fs = require("@lune/fs")
 
 return function(t)
@@ -17,7 +18,7 @@ return function(t)
 			"PlatformStand arms and restores"
 		)
 		t.expect(
-			fly:find("AssemblyLinearVelocity = if live", 1, true)
+			fly:find("AssemblyLinearVelocity = if live then d * speed", 1, true)
 				and fly:find("AssemblyAngularVelocity = Vector3.zero", 1, true),
 			"velocity matches the path so the owned sim replicates"
 		)

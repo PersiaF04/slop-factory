@@ -145,24 +145,102 @@ function RaceTrack.frame(track: Track, u: number): Frame
 	return { at = RaceTrack.at(track, u), tan = tan, right = right, up = up }
 end
 
-function RaceTrack.advance(u: number, speed: number, dt: number, len: number): number
-	return (u + speed * dt / len) % 1
-end
-
-function RaceTrack.clampOff(x: number, y: number, maxR: number): (number, number)
-	local d = math.sqrt(x * x + y * y)
-	if d <= maxR then
-		return x, y
+-- How far `p` sits off the centreline (a coarse spline scan): the return rule's
+-- "more than 6 radii off the tube" leg. Back for R9's stray check.
+function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
+	local n, best = steps or RaceTrack.CHECKPOINTS * 4, math.huge
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best = d
+		end
 	end
-	return x / d * maxR, y / d * maxR
+	return math.sqrt(best)
 end
 
+-- Turn `dir` at most `max` radians toward `goal` in their shared plane — the idle
+-- nudge toward the next ring (#1902 R9): it only runs while there's no input.
+function RaceTrack.steer(dir: P, goal: P, max: number): P
+	local function unit(v: P): P
+		local l = math.sqrt(v.x ^ 2 + v.y ^ 2 + v.z ^ 2)
+		return if l < 1e-9
+			then { x = 0, y = 0, z = -1 }
+			else { x = v.x / l, y = v.y / l, z = v.z / l }
+	end
+	local d, g = unit(dir), unit(goal)
+	local cos = math.clamp(d.x * g.x + d.y * g.y + d.z * g.z, -1, 1)
+	if math.acos(cos) <= max then
+		return g
+	end
+	-- Rotate `max` radians in the dir-goal plane (any perpendicular when antipodal).
+	local perp = { x = g.x - d.x * cos, y = g.y - d.y * cos, z = g.z - d.z * cos }
+	local pl = math.sqrt(perp.x ^ 2 + perp.y ^ 2 + perp.z ^ 2)
+	if pl < 1e-6 then
+		local a = if math.abs(d.x) < 0.9 then { x = 1, y = 0, z = 0 } else { x = 0, y = 1, z = 0 }
+		perp = { x = d.y * a.z - d.z * a.y, y = d.z * a.x - d.x * a.z, z = d.x * a.y - d.y * a.x }
+		pl = math.sqrt(perp.x ^ 2 + perp.y ^ 2 + perp.z ^ 2)
+	end
+	local sn, cs = math.sin(max), math.cos(max)
+	return {
+		x = d.x * cs + perp.x / pl * sn,
+		y = d.y * cs + perp.y / pl * sn,
+		z = d.z * cs + perp.z / pl * sn,
+	}
+end
+
+-- The free-flight rules (#1902 R9): `stray` is "far off" — more than 6 radii off the
+-- tube OR more than 250 studs from the next ring; held by `returnIn` for 3 s it
+-- respawns at the last ring (the countdown is 3 - for_). `wrongWay` is heading more
+-- than ~110 degrees away from the next ring; `missed` is down-course of ring `k`'s
+-- gate without having passed it.
+function RaceTrack.stray(track: Track, p: P, ring: P): boolean
+	local d2 = (p.x - ring.x) ^ 2 + (p.y - ring.y) ^ 2 + (p.z - ring.z) ^ 2
+	return RaceTrack.offSpline(track, p) > track.radius * 6 or d2 > 250 * 250
+end
+
+function RaceTrack.returnIn(far: boolean, for_: number, dt: number): (boolean, number)
+	if not far then
+		return false, 0
+	end
+	for_ += dt
+	return for_ > 3, for_
+end
+
+function RaceTrack.wrongWay(d: P, toRing: P): boolean
+	local l = math.sqrt(toRing.x ^ 2 + toRing.y ^ 2 + toRing.z ^ 2)
+	if l < 1e-6 then
+		return false
+	end
+	return (d.x * toRing.x + d.y * toRing.y + d.z * toRing.z) / l < -0.3
+end
+
+function RaceTrack.missed(track: Track, k: number, p: P): boolean
+	local c, f = RaceTrack.ring(track, k), RaceTrack.frame(track, (k - 1) / RaceTrack.CHECKPOINTS)
+	local past = (p.x - c.x) * f.tan.x + (p.y - c.y) * f.tan.y + (p.z - c.z) * f.tan.z
+	return past > track.radius
+end
+
+-- The intro flyover (#1902 R9): `n` shots `lift` studs above the spline, each
+-- looking down-course — the camera's sweep of the course before GO.
+function RaceTrack.flyover(track: Track, n: number, lift: number): { { eye: P, look: P } }
+	local shots = {}
+	for i = 0, n - 1 do
+		local u = i / n
+		local a, b = RaceTrack.frame(track, u), RaceTrack.at(track, u + 1.5 / n)
+		shots[i + 1] = {
+			eye = { x = a.at.x, y = a.at.y + lift, z = a.at.z },
+			look = { x = b.x, y = b.y, z = b.z },
+		}
+	end
+	return shots
+end
 function RaceTrack.ring(track: Track, k: number): P
 	local f = RaceTrack.frame(track, (k - 1) / RaceTrack.CHECKPOINTS)
-	-- Under 0.4x radius, so a centreline run still reaches every gate — steering
-	-- away from the ring is what a miss costs.
-	local ox = 0.3 * track.radius * math.sin(k * 2.4)
-	local oy = 0.25 * track.radius * math.cos(k * 1.7)
+	-- ~0.64x radius at the widest, so a gate asks for real steering — a miss
+	-- is flying past it, which RaceTrack.missed and the HUD's arrow answer.
+	local ox = 0.5 * track.radius * math.sin(k * 2.4)
+	local oy = 0.4 * track.radius * math.cos(k * 1.7)
 	return {
 		x = f.at.x + f.right.x * ox + f.up.x * oy,
 		y = f.at.y + f.right.y * ox + f.up.y * oy,

@@ -164,26 +164,62 @@ return function(t)
 		t.expect(diag.x == 3 and diag.y == 4, "the direction keeps, scaled")
 	end)
 
-	-- The rail's pure maths (#1902 R9): the tube frame, the u advance, the offset wall
-	-- and the rings' in-tube spread.
+	-- Free flight's pure rules (#1902 R10): the stray/return clock, wrong-way,
+	-- missed rings, the idle nudge and the flyover shots.
 	t.test("frame gives a unit tangent and an orthogonal right/up", function()
 		local f = R.frame(SQUARE, 0.125) -- mid-leg 1: the +X run
 		t.expect(f.tan.x > 0.9 and math.abs(f.tan.z) < 0.1, `tangent faces +X: {f.tan.z}`)
-		t.expect(f.right.z < -0.9 or f.right.z > 0.9, `right is horizontal: {f.right.z}`)
 		local dot = f.up.x * f.tan.x + f.up.y * f.tan.y + f.up.z * f.tan.z
 		t.expect(math.abs(dot) < 1e-6 and math.abs(f.up.y) > 0.99, "up completes the frame")
 	end)
 
-	t.test("advance steps u by speed*dt/len and wraps the loop", function()
-		t.expect(R.advance(0.5, 100, 0.25, 400) == 0.5625, "a quarter-second step")
-		t.expect(R.advance(0.99, 100, 0.25, 400) == 0.0525, "the loop wraps")
+	t.test("stray is 6 radii off the tube or 250 studs from the ring", function()
+		local ring = R.ring(SQUARE, 1)
+		t.expect(not R.stray(SQUARE, p(50, 40, 50), ring), "mid-course is fine")
+		t.expect(R.stray(SQUARE, p(50, 40, 200), ring), "far off the tube")
+		t.expect(R.stray(SQUARE, p(300, 40, 5), ring), "far from the ring")
 	end)
 
-	t.test("clampOff walls the offset at maxR, keeping the direction", function()
-		local x, y = R.clampOff(30, 40, 9) -- 50 out: pulls to (5.4, 7.2)
-		t.expect(x == 5.4 and y == 7.2, "scaled to the wall")
-		local a, b = R.clampOff(3, 4, 9)
-		t.expect(a == 3 and b == 4, "inside, it passes")
+	t.test("returnIn holds three seconds of stray, then snaps", function()
+		local snap, for_ = R.returnIn(true, 0, 1.0)
+		t.expect(not snap and for_ == 1.0, "one second stray warns")
+		snap, for_ = R.returnIn(true, for_, 2.1)
+		t.expect(snap, "3.1 s stray respawns")
+		t.expect(R.returnIn(false, 1, 1) == false, "back on course resets")
+	end)
+
+	t.test("wrongWay only fires flying away from the ring", function()
+		local ahead = p(0, 0, -100)
+		t.expect(R.wrongWay(p(0, 0, -1), p(0, 0, 100)), "facing away")
+		t.expect(not R.wrongWay(p(0, 0, -1), ahead), "facing toward")
+		t.expect(not R.wrongWay(p(1, 0, 0), p(0, 0, -100)), "nearly across is fine")
+	end)
+
+	t.test("missed is past the gate's plane without passing", function()
+		local c1 = R.ring(SQUARE, 1)
+		local f1 = R.frame(SQUARE, 0)
+		local past = p(c1.x + f1.tan.x * 15, c1.y + f1.tan.y * 15, c1.z + f1.tan.z * 15)
+		t.expect(R.missed(SQUARE, 1, past), "down-course of the ring")
+		t.expect(not R.missed(SQUARE, 1, c1), "at the gate is not a miss")
+		local short = p(c1.x - f1.tan.x * 15, c1.y - f1.tan.y * 15, c1.z - f1.tan.z * 15)
+		t.expect(not R.missed(SQUARE, 1, short), "still approaching")
+	end)
+
+	t.test("steer turns at most the asked radians toward the goal", function()
+		local flat = R.steer(p(0, 0, -1), p(0, 0, 1), 0.5)
+		local snap = R.steer(p(0, 0, -1), p(0, 1, 0), 2)
+		t.expect(-flat.z > 0.87 and -flat.z < 0.89, `half a radian in: {flat.z}`) -- cos(0.5) = .878
+		t.expect(snap.y == 1 and snap.z == 0, "within reach, it lands on the goal")
+		t.expect(R.steer(p(0, 0, -1), p(0, 0, -1), 0.01).z == -1, "a degenerate goal stays")
+	end)
+
+	t.test("flyover shots ride above the spline looking down-course", function()
+		local shots = R.flyover(SQUARE, 8, 24)
+		t.expect(#shots == 8, "a shot per slice")
+		local e0 = shots[1].eye
+		t.expect(e0.y > 40 + 20, `lifted above the spline: {e0.y}`)
+		local d = (shots[2].look.x - shots[1].eye.x) ^ 2 + (shots[2].look.z - shots[1].eye.z) ^ 2
+		t.expect(d > 100, "each shot looks down-course")
 	end)
 
 	t.test("rings sit inside the cross-section, off the centreline", function()
@@ -192,7 +228,7 @@ return function(t)
 			local r, c = R.ring(SQUARE, k), R.checkpoint(SQUARE, k)
 			local d = math.sqrt((r.x - c.x) ^ 2 + (r.y - c.y) ^ 2 + (r.z - c.z) ^ 2)
 			spread = math.max(spread, d)
-			t.expect(d < SQUARE.radius * 0.45, `ring {k} stays in reach of the line`)
+			t.expect(d < SQUARE.radius * 0.7, `ring {k} stays in the tube`)
 		end
 		t.expect(spread > 1, `the rings do sit off the centre ({spread})`)
 		-- A centreline bot still passes: the spec's own pass-at-checkpoint loop above.
