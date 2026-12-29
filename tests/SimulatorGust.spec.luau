@@ -180,7 +180,8 @@ return function(t)
 			end
 			t.expect(math.abs(last.width - 0.06) < 1e-9, "widest at the cap, and no wider")
 			t.expect(Gust.edge(5, true) == nil, "reduced motion: no rim")
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- The Perfect burst moved to client/GustView (#1756 split).
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			t.expect(
 				client:find("Gust.edge(combo, not motion.enabled())", 1, true) ~= nil,
 				"wired to the Motion gate: reduced motion or Effects: Lite (#1146)"
@@ -274,7 +275,9 @@ return function(t)
 			t.expect(math.abs(pitch - 2 ^ 0.5) < 1e-9, "half an octave up at the cap")
 			local feedback = fs.readFile("packages/framework/src/Feedback.luau")
 			t.expect(feedback:find("plan.speed * (o.pitch or 1)", 1, true) ~= nil, "Feedback pitch")
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(init:find("require(script.GustView).burst(env)", 1, true) ~= nil, "mounted")
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			for _, text in
 				{
 					'player:GetAttributeChangedSignal("GustCombo"):Connect(function()',
