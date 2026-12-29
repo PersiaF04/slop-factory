@@ -4412,7 +4412,7 @@ require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, function(ac
 	hudGui.Enabled = not active
 	env.menus(not active)
 end)
--- Shop and Index by key and pad too (the press only).
+require(script.ui.MinigameResult).mount(env, remotes)
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
 	Actions.bind(ContextActionService, `Menu_{menu}`, {

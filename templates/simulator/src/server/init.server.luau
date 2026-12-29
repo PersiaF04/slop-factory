@@ -2124,6 +2124,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			task.spawn(fn)
 		end,
 		now = os.time,
+		exit = function(player) -- leaving a run also leaves its unfinished tutorial attempt
+			tutorials.leave(player)
+		end,
 	})
 	remote("MinigameIntent", { "string(1,8)" }, function(player, _, what)
 		hub.intent(player, what)
