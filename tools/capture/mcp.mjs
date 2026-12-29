@@ -1,5 +1,8 @@
-// Studio MCP calls: the tools a capture uses, and their arguments fitted to the schemas the server
-// reports in tools/list at runtime from a few aliases, never assumed.
+// The Studio MCP client: the SDK's stdio transport to Studio's built-in server (`cmd.exe /c mcp.bat`).
+// Tool argument names are read from tools/list at runtime and fitted from a few aliases, never assumed.
+import { spawnSync } from "node:child_process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 export const TOOLS = {
 	list: ["list_roblox_studios"],
@@ -58,4 +61,71 @@ export function findStudio(text, file) {
 	}
 	const line = String(text).split(/\r?\n/).find((l) => l.includes(file));
 	return line?.match(/\b(?:studio_?id|id)\W+([\w-]+)/i)?.[1] ?? null;
+}
+
+export const text = (res) => (res.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+
+export class Studio {
+	constructor(client, tools, timeout = 180000, transport = null) {
+		this.client = client;
+		this.transport = transport;
+		this.timeout = timeout;
+		this.tools = Object.fromEntries(tools.map((t) => [t.name, t]));
+		this.studio = undefined;
+	}
+	tool(kind) {
+		const name = TOOLS[kind].find((n) => this.tools[n]);
+		if (!name) throw new Error(`Studio MCP has no ${TOOLS[kind].join("/")} (has ${Object.keys(this.tools).join(", ")})`);
+		return this.tools[name];
+	}
+	has(kind) {
+		return TOOLS[kind].some((n) => this.tools[n]);
+	}
+	async call(kind, wanted = {}) {
+		const tool = this.tool(kind);
+		const args = fit(tool, { studio: this.studio, ...wanted });
+		const res = await this.client.callTool({ name: tool.name, arguments: args }, undefined, { timeout: this.timeout });
+		if (res.isError) throw new Error(`${tool.name}: ${text(res).slice(0, 500)}`);
+		return res;
+	}
+	// Waits for the Studio window that opened `file` to register, then targets it on every call.
+	async select(file, { tries = 60, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+		for (let i = 0; i < tries; i++) {
+			const id = findStudio(text(await this.call("list")), file);
+			if (id) {
+				this.studio = id;
+				if (this.has("select")) await this.call("select");
+				return id;
+			}
+			await sleep(3000);
+		}
+		throw new Error(`no Studio window with ${file} registered with the MCP server`);
+	}
+	exec(datamodel, code) {
+		return this.call("exec", { datamodel, code }).then(text);
+	}
+	play(on) {
+		return this.call("play", { play: on });
+	}
+	console() {
+		return this.call("console").then(text);
+	}
+	// Ends the session and, on Windows, the whole mcp.bat process tree it started.
+	async close() {
+		const pid = this.transport?.pid;
+		if (pid && process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+		await this.client.close();
+	}
+	async capture() {
+		const img = ((await this.call("shot")).content || []).find((c) => c.type === "image");
+		if (!img) throw new Error("screen_capture returned no image");
+		return Buffer.from(img.data, "base64");
+	}
+}
+
+export async function connect({ command, args, env }) {
+	const client = new Client({ name: "slop-capture", version: "1.0.0" });
+	const transport = new StdioClientTransport({ command, args, env, stderr: "ignore" });
+	await client.connect(transport);
+	return new Studio(client, (await client.listTools()).tools, 180000, transport);
 }
