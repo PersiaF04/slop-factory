@@ -32,6 +32,47 @@ local ISLANDS = {
 	{ at = v(0, 160, -800), name = "Spaghetti Reef" },
 }
 
+-- The shipped hand map: each zone's spawn (with the server's stamped box) and its bounds.
+local function handMap()
+	local shipped = roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+	-- Lune reads the saved pivot by this name; it has no GetBoundingBox, so each
+	-- zone model's bounds come from its parts (matching the server's stamp)
+	local boxes, ats = {}, {}
+	for _, zone in shipped.Zones:GetChildren() do
+		zone.WorldPivot = zone.WorldPivotData
+		local n = tonumber(zone.Name:match("^(%d+)_"))
+		if n then
+			local lo, hi = v(1e9, 1e9, 1e9), v(-1e9, -1e9, -1e9)
+			for _, part in zone:GetDescendants() do
+				if part:IsA("BasePart") then
+					local p, s = part.CFrame.Position, part.Size / 2
+					lo.x = math.min(lo.x, p.X - s.X)
+					lo.y = math.min(lo.y, p.Y - s.Y)
+					lo.z = math.min(lo.z, p.Z - s.Z)
+					hi.x = math.max(hi.x, p.X + s.X)
+					hi.y = math.max(hi.y, p.Y + s.Y)
+					hi.z = math.max(hi.z, p.Z + s.Z)
+				end
+			end
+			boxes[n] = { lo = lo, hi = hi }
+		end
+	end
+	for _, part in shipped:GetDescendants() do
+		if part:IsA("BasePart") and part:HasTag("ZoneSpawn") then
+			local n, p = part:GetAttribute("zone"), part.CFrame.Position
+			local lo, hi = boxes[n].lo, boxes[n].hi
+			ats[n] = v(p.X, p.Y, p.Z)
+			-- what the server's CutsceneCentre_/Size_/Top_ stamps hand the client
+			ats[n].box = {
+				centre = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2),
+				size = v(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z),
+				top = hi.y,
+			}
+		end
+	end
+	return ats, boxes
+end
+
 return function(t)
 	t.test("eases start at 0, end at 1 and Cut holds until the leg ends", function()
 		for _, name in CutscenePath.EASES do
@@ -98,9 +139,7 @@ return function(t)
 		t.expect(CutscenePath.validate(path))
 		t.expect(path.id == "intro")
 		t.expect(#path.keys == 1 + CutscenePath.ISLANDS + 1, "hub, next island, one tease, home")
-		local T = CutscenePath.TIMING
-		local legs = T.open + T.leg + T.tease
-		t.expect(math.abs(CutscenePath.duration(path) - (legs + CutscenePath.HOLD.intro)) < 1e-9)
+		t.expect(path.spline and path.keys[2].t > path.keys[1].t, "one timed flight")
 		t.expect(path.keys[1].caption == CutscenePath.TEXT.welcome, "the hub opens it")
 		local last = path.keys[#path.keys]
 		t.expect(last.eye == HOME.eye and last.look == HOME.look, "hands back where the camera is")
@@ -195,43 +234,7 @@ return function(t)
 	end)
 
 	t.test("parked key eyes keep CLEAR studs off each island's bounding box (hand map)", function()
-		local shipped =
-			roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
-		-- Lune reads the saved pivot by this name; it has no GetBoundingBox, so each
-		-- zone model's bounds come from its parts (matching the server's stamp)
-		local boxes, ats = {}, {}
-		for _, zone in shipped.Zones:GetChildren() do
-			zone.WorldPivot = zone.WorldPivotData
-			local n = tonumber(zone.Name:match("^(%d+)_"))
-			if n then
-				local lo, hi = v(1e9, 1e9, 1e9), v(-1e9, -1e9, -1e9)
-				for _, part in zone:GetDescendants() do
-					if part:IsA("BasePart") then
-						local p, s = part.CFrame.Position, part.Size / 2
-						lo.x = math.min(lo.x, p.X - s.X)
-						lo.y = math.min(lo.y, p.Y - s.Y)
-						lo.z = math.min(lo.z, p.Z - s.Z)
-						hi.x = math.max(hi.x, p.X + s.X)
-						hi.y = math.max(hi.y, p.Y + s.Y)
-						hi.z = math.max(hi.z, p.Z + s.Z)
-					end
-				end
-				boxes[n] = { lo = lo, hi = hi }
-			end
-		end
-		for _, part in shipped:GetDescendants() do
-			if part:IsA("BasePart") and part:HasTag("ZoneSpawn") then
-				local n, p = part:GetAttribute("zone"), part.CFrame.Position
-				local lo, hi = boxes[n].lo, boxes[n].hi
-				ats[n] = v(p.X, p.Y, p.Z)
-				-- what the server's CutsceneCentre_/Size_/Top_ stamps hand the client
-				ats[n].box = {
-					centre = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2),
-					size = v(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z),
-					top = hi.y,
-				}
-			end
-		end
+		local ats, boxes = handMap()
 		local function gap(p, box)
 			local dx = math.max(box.lo.x - p.x, 0, p.x - box.hi.x)
 			local dy = math.max(box.lo.y - p.y, 0, p.y - box.hi.y)
@@ -304,5 +307,82 @@ return function(t)
 		)
 		local still = CutscenePath.sample(CutscenePath.reduced(path), 0.5)
 		t.expect(still.eye.x == 0 and still.eye.z == 10, "reduced: no orbit")
+	end)
+
+	-- The intro over the shipped map, sampled at 60 fps like the render step (#2028).
+	local function flight()
+		local ats = handMap()
+		local hub = v(0, 100, 300)
+		local islands = {}
+		for n = 2, 8 do -- Config's unlock order
+			table.insert(islands, { at = ats[n], name = `z{n}` })
+		end
+		return CutscenePath.intro(hub, islands, { eye = v(0, 120, 340), look = hub })
+	end
+	local DT = 1 / 60
+	local function frames(path, from, to, each)
+		local last = CutscenePath.sample(path, from)
+		for at = from + DT, to, DT do
+			local pose = CutscenePath.sample(path, at)
+			each(pose, last)
+			last = pose
+		end
+	end
+	local function len(a, b)
+		return ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) ^ 0.5
+	end
+	local function turn(p, q) -- degrees between two poses' view directions
+		local a, b = len(p.look, p.eye), len(q.look, q.eye)
+		local dot = (p.look.x - p.eye.x) * (q.look.x - q.eye.x)
+			+ (p.look.y - p.eye.y) * (q.look.y - q.eye.y)
+			+ (p.look.z - p.eye.z) * (q.look.z - q.eye.z)
+		return math.deg(math.acos(math.clamp(dot / (a * b), -1, 1)))
+	end
+
+	t.test("the intro flies one smooth path: no cut, no snap turn, 13-15 s (#2028)", function()
+		local path = flight()
+		for _, p in { path, CutscenePath.reduced(path) } do
+			local length = CutscenePath.duration(p)
+			t.expect(length >= 13 and length <= 15, `{length} s end to end`)
+			local move, spin = 0, 0
+			frames(p, 0, length, function(pose, last)
+				for _, q in { pose.eye, pose.look } do
+					t.expect(q.x == q.x and math.abs(q.x + q.y + q.z) < 1e7, "finite")
+				end
+				move, spin =
+					math.max(move, len(pose.eye, last.eye)), math.max(spin, turn(pose, last))
+			end)
+			t.expect(move <= 30, `a frame moves {move} studs`)
+			t.expect(spin <= 3, `a frame turns {spin} deg`)
+			local home = CutscenePath.sample(p, length)
+			t.expect(home.done and len(home.eye, p.keys[#p.keys].eye) < 1e-3, "lands home")
+		end
+	end)
+
+	t.test("holds orbit and each flight keeps an even speed (#2028)", function()
+		local path, F = flight(), CutscenePath.FLY
+		local key = path.keys[2]
+		frames(path, key.t + F.ramp, key.t + key.hold - F.ramp, function(pose, last)
+			t.expect(len(pose.eye, last.eye) / DT >= 1, "the hold orbits")
+		end)
+		for i = 1, #path.keys - 1 do
+			local a, b = path.keys[i], path.keys[i + 1]
+			local lo, hi = math.huge, 0
+			frames(path, a.t + a.hold + F.ramp, b.t - F.ramp, function(pose, last)
+				local speed = len(pose.eye, last.eye) / DT
+				lo, hi = math.min(lo, speed), math.max(hi, speed)
+			end)
+			t.expect((hi - lo) / hi < 0.15, `flight {i} speed {lo}..{hi}`)
+		end
+	end)
+
+	t.test("a key re-parked mid-flight eases in, never jumps (#2028)", function()
+		local path = flight()
+		CutscenePath.sample(path, 1)
+		local key = path.keys[2]
+		key.eye = CutscenePath.park(key.look, key.eye, 60) -- the prefetch's spherecast hit
+		frames(path, 1, 6, function(pose, last)
+			t.expect(len(pose.eye, last.eye) <= 30, "no snap to the new park")
+		end)
 	end)
 end

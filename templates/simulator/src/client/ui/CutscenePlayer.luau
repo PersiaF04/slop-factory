@@ -3,9 +3,10 @@
 -- CutsceneBars (two ink letterbox bars, the caption, a 44 pt Skip), which is built once and reused.
 -- The HUD, panels and FX layers hide and the character's controls pause while it plays. Skip
 -- takes a tap or click, Enter or Backspace, or gamepad B. One render step after CameraFx runs
--- only while a path plays and is unbound at its end. Under reduced motion or Effects: Lite the
--- same beats play as hard cuts (CutscenePath.reduced) and the bars snap. Camera type, layers and
--- controls come back after every path, skipped or not. Client-only: the server owns nothing here.
+-- only while a path plays and is unbound at its end; it only samples the path, never waits.
+-- Under reduced motion or Effects: Lite the same beats play as hard cuts (CutscenePath.reduced;
+-- the intro's spline still glides, without its orbit) and the bars snap. Camera type, subject,
+-- FOV, layers and controls come back after every path, skipped or not. Client-only: the server owns nothing here.
 --
 --   local cutscenes = require(script.ui.CutscenePlayer).new(env)
 --   cutscenes.play(path, function(skipped) ... end) -- false when one is already playing
@@ -24,6 +25,7 @@ local CutscenePlayer = {}
 
 CutscenePlayer.STEP = "SimulatorCutscenePath"
 CutscenePlayer.ACTION = "CutscenePathSkip"
+CutscenePlayer.FOV = 70 -- held while a path plays
 CutscenePlayer.HIDE = table.freeze({ "HUD", "Panels", "FX" }) -- layers off while it plays
 CutscenePlayer.SKIP = table.freeze({
 	title = Cutscene.TEXT.skip,
@@ -65,7 +67,8 @@ function CutscenePlayer.new(env: any)
 		bars.show(false)
 		local camera = workspace.CurrentCamera
 		if camera then
-			camera.CameraType = p.cameraType
+			camera.CameraType, camera.CameraSubject = p.cameraType, p.subject
+			camera.FieldOfView = p.fov
 		end
 		for name, was in p.layers do
 			local layer = layers.get(name)
@@ -130,9 +133,12 @@ function CutscenePlayer.new(env: any)
 			t = 0,
 			done = done,
 			cameraType = camera.CameraType,
+			subject = camera.CameraSubject,
+			fov = camera.FieldOfView,
 			layers = was,
 		}
 		camera.CameraType = Enum.CameraType.Scriptable
+		camera.FieldOfView = CutscenePlayer.FOV
 		local c = controls()
 		if c then
 			c:Disable()
