@@ -80,4 +80,15 @@ return function(t)
 			"the streak juice's camera and whoosh are wired"
 		)
 	end)
+
+	-- Persia, 12-29: "get rid of the train soundeffect ... only just show the number".
+	t.test("Train taps are silent and show only the rising +N", function()
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local at = init:find("env.tapWind = require(script.ui.TapWind).mount(env, {", 1, true)
+		t.expect(at ~= nil, "Train mounts TapWind")
+		local opts = init:sub(at, (init:find("})", at, true)))
+		t.expect(opts:find("sfx", 1, true) == nil, "no sound cue")
+		t.expect(opts:find("camera", 1, true) == nil, "no camera wobble")
+		t.expect(opts:find("numberOnly = true", 1, true) ~= nil, "no swoosh or kite tug")
+	end)
 end
