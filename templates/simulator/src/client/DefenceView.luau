@@ -36,16 +36,19 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		slots = {
 			lives = Slots.defenceLives,
 			wave = Slots.defenceWave,
+			go = Slots.defenceGo,
 			next = Slots.defenceNext,
 			pace = Slots.defencePace,
 			boss = Slots.defenceBoss,
 		},
+		tweens = env.tweens,
+		rules = require(Sim.ComboMeter), -- the countdown ring's two-half math
+		buildFor = Defence.BUILD_BREAK,
 		bonus = Defence.NEXT_WAVE_BONUS,
 		preview = Defence.spawnList,
 		tutorial = Defence.TUTORIAL.waves, -- a guided run's scripted waves (state.step set)
 		isBoss = Defence.isBoss,
 		enemies = Defence.ENEMIES,
-		stacked = Device.read().preset == "phonePortrait", -- a 89 px wave card stacks
 		-- A drone's mini icon: the paper-cut piece art for its typeId (Icons.DRONE).
 		icon = function(typeId: string): any
 			return IconArt.new(

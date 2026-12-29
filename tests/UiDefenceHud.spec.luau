@@ -4,6 +4,7 @@
 local roblox = require("@lune/roblox")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Defence = require("../templates/simulator/src/shared/Defence")
+local ComboMeter = require("../templates/simulator/src/shared/ComboMeter")
 
 return function(t)
 	t.test(
@@ -19,7 +20,9 @@ return function(t)
 				motion = nil,
 				phone = true,
 				Fit = { apply = function() end },
-				slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
+				slots = { lives = {}, wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+				rules = ComboMeter,
+				buildFor = Defence.BUILD_BREAK,
 				bonus = Defence.NEXT_WAVE_BONUS,
 				preview = Defence.spawnList,
 				isBoss = Defence.isBoss,
@@ -69,10 +72,40 @@ return function(t)
 			local banked = (lives:FindFirstChild("Breeze", true) :: any).Text
 			t.expect(anchor == "Anchor ♥ 20" and banked == "120 Breeze", `{anchor} / {banked}`)
 			local waveText = (wave:FindFirstChild("Wave", true) :: any).Text
-			local go = wave:FindFirstChild("Go", true) :: any
+			local go = layer:FindFirstChild("Go", true) :: any -- the disc left the card (#1893)
 			local early = (wave:FindFirstChild("Early", true) :: any).Text
 			t.expect(waveText == "Wave 1", `the chip names the wave: {waveText}`)
-			t.expect(go.Visible and go.Text == "GO! 10", `GO counts the build clock: {go.Text}`)
+			t.expect(
+				wave:FindFirstChild("Wave", true).TextSize == Theme.size("number", true),
+				"the phone wave chip rides the number role"
+			)
+			t.expect(go.Visible and go.Text == "GO!", `the disc reads just GO: {go.Text}`)
+			t.expect(
+				go:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil
+					and (go:FindFirstChildOfClass("UISizeConstraint") :: any).MinSize
+						== roblox.Vector2.new(44, 44),
+				"GO is a disc on the 44 pt touch floor"
+			)
+			-- The countdown is the ring, not digits: 9.4 s of the 15 s break left.
+			local halves = {}
+			for _, g in go:GetDescendants() do
+				if g:IsA("UIGradient") then
+					table.insert(halves, g.Rotation)
+				end
+			end
+			local r1, r2 = ComboMeter.ring(9.4 / Defence.BUILD_BREAK)
+			local function near(want: number): boolean -- Rotation stores a float32
+				for _, rot in halves do
+					if math.abs(rot - want) < 0.01 then
+						return true
+					end
+				end
+				return false
+			end
+			t.expect(
+				#halves == 2 and near(r1) and near(r2),
+				`the ring drains the build clock: {r1}/{r2}`
+			)
 			t.expect(early == "+25 Breeze", `the bonus sits under GO: {early}`)
 			-- The preview reads the shared wave table: wave 1's march is four Scouts,
 			-- one icon-and-count chip.
@@ -161,7 +194,9 @@ return function(t)
 			},
 			phone = true,
 			Fit = { apply = function() end },
-			slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
+			slots = { lives = {}, wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+			rules = ComboMeter,
+			buildFor = Defence.BUILD_BREAK,
 			bonus = Defence.NEXT_WAVE_BONUS,
 			preview = Defence.spawnList,
 			tutorial = Defence.TUTORIAL.waves,
