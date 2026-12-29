@@ -213,9 +213,8 @@ function RaidServer.start(ctx: any)
 		if joined[player] < total then
 			return
 		end
-		local coached = tut.active(player, "raid")
-		tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
-		local payout = if coached then rewards else {}
+		local finished = tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
+		local payout = if finished then rewards else {}
 		local result = { score = joined[player], outcome = "win", rewards = payout }
 		ctx.hub.finish(player, "raid", result)
 		joined[player] = nil
