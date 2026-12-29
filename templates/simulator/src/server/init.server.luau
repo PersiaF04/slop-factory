@@ -2283,6 +2283,7 @@ if Rules.minigames(Config).obby then
 	local obbySync = Instance.new("RemoteEvent")
 	obbySync.Name, obbySync.Parent = "ObbySync", remotes
 	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local MinigameStats = require(ReplicatedStorage.Simulator.MinigameStats)
 	local function courseOf(zone: string): any?
 		local chest = world.chests[zone]
 		return chest and chest.Parent
@@ -2309,6 +2310,11 @@ if Rules.minigames(Config).obby then
 				end
 			end
 			return n
+		end,
+		tutorial = tutorials,
+		record = function(player, result)
+			local data = saves.get(player)
+			return data and MinigameStats.record(data, result, os.time())
 		end,
 	})
 	for zone, chest in world.chests do

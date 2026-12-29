@@ -173,6 +173,7 @@ function TutorOverlay.mount(d: any)
 				return { x = x - lp.X - HALF, y = y - lp.Y - HALF, w = HALF * 2, h = HALF * 2 },
 					true
 			end
+			return nil, true -- still a world target: the frame watch waits for it to turn visible
 		end
 		return nil
 	end
