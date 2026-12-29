@@ -431,7 +431,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		local root, character = rootPart(), player.Character
 		if armed and root and character and pos and base then
 			local at, face, anchor, rig = pos, base, root, character
-			local speed = S.SPEED * (player:GetAttribute("RaceSpeed") or 1)
+			local speed = S.speedOf(trackP) * (player:GetAttribute("RaceSpeed") or 1)
 			local cam = workspace.CurrentCamera
 			-- Screen-relative steering (#1902 R12/R13): keys, the stick and the
 			-- mouse's springy virtual stick all feed ONE -1..1 offset per axis
@@ -495,6 +495,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				)
 				local snap
 				snap, far = S.returnIn(far2, far, dt)
+				-- While the tutorial teaches, no return can fire (#1902 R13): the
+				-- banner only hushed the flags before and a stray clock still
+				-- respawned the racer mid-lesson.
+				local tutoring = player:GetAttribute("RaceTutorial") == true
+				if tutoring then
+					snap, far = false, 0
+				end
 				if snap then
 					-- Seat before the required gate, never on it — the old
 					-- at-the-ring respawn was the ~6 s wrong-way loop (#1902 R11).
@@ -514,9 +521,14 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				local pp = { x = at.X, y = at.Y, z = at.Z }
 				player:SetAttribute(
 					"RaceMissed",
-					if grace <= 0 then (S.missed(trackP, nextI, pp) or nil) else nil
+					if grace <= 0 and not tutoring
+						then (S.missed(trackP, nextI, pp) or nil)
+						else nil
 				)
-				player:SetAttribute("RaceReturn", if far2 then math.max(0, 3 - far) else nil)
+				player:SetAttribute(
+					"RaceReturn",
+					if far2 and not tutoring then math.max(0, 3 - far) else nil
+				)
 				-- Wrong-way is forgiving (#1902 R12): >110 deg off the ring AND held
 				-- for 2 s — a glance aside or a wide banked turn never flags.
 				local whit
@@ -529,7 +541,10 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					dt,
 					2
 				)
-				player:SetAttribute("RaceWrongWay", if grace <= 0 and whit then true else nil)
+				player:SetAttribute(
+					"RaceWrongWay",
+					if grace <= 0 and whit and not tutoring then true else nil
+				)
 			else
 				wrongT = 0
 			end

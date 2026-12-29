@@ -7,8 +7,8 @@ RaceTutor.TEXT = table.freeze({
 	boost = "Tap BOOST when charged",
 	skip = "Skip",
 })
-RaceTutor.STEP_SECS = 12 -- a step that never gets its signal advances anyway:
--- the banner suppresses off-course flags while it shows, so it can't sit forever
+RaceTutor.TUTOR_SECS = 12 -- the whole tutorial caps out: it suppresses
+-- off-course flags while it shows, so it can't sit forever (#1902 R13)
 RaceTutor.STEPS = table.freeze({
 	{ id = "steer", text = RaceTutor.TEXT.steer, aim = "nextRing", ["until"] = "steer" },
 	{ id = "ring", text = RaceTutor.TEXT.ring, aim = "nextRing", ["until"] = "ring" },
@@ -40,12 +40,11 @@ function RaceTutor.advance(st: any, sig: string): boolean
 	end
 	return false
 end
--- The STEP_SECS escape: advance whatever step is showing, signal or not.
+-- The TUTOR_SECS escape: end the tutorial, signal or not — it suppresses the
+-- missed/wrong-way attributes while it shows, so a stuck step can't run on.
 function RaceTutor.timeout(st: any): boolean
-	local s = not (st.done or st.skipped) and RaceTutor.STEPS[st.index] or nil
-	if s then
-		st.index += 1
-		st.done = st.index > #RaceTutor.STEPS
+	if not (st.done or st.skipped) then
+		st.done = true
 		return true
 	end
 	return false
@@ -128,8 +127,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	end
 	env.onRaceTutor = function(ev: string)
 		if eligible and racing and RaceTutor.advance(run, ev) then
-			run.t = os.clock()
-			syncUi()
+			syncUi() -- run.t is the tutorial's birth, not the step's: the cap is total
 		end
 	end
 	skip.Activated:Connect(function()
@@ -158,14 +156,13 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	Run.RenderStepped:Connect(function(dt: number)
 		if eligible and racing then
 			local step = RaceTutor.current(run)
-			if step and os.clock() - (run.t or 0) > RaceTutor.STEP_SECS then
+			if step and os.clock() - (run.t or 0) > RaceTutor.TUTOR_SECS then
 				if RaceTutor.timeout(run) then
-					run.t = os.clock()
 					syncUi()
 				end
 			end
 			if RaceTutor.current(run) ~= nil then
-				ghostU = (ghostU + S.SPEED * 0.95 * dt / lapLen) % 1
+				ghostU = (ghostU + S.speedOf(track) * 0.95 * dt / lapLen) % 1
 				local a, b =
 					RaceTutor.ghostAt(S, track, ghostU), RaceTutor.ghostAt(S, track, ghostU + 0.01)
 				ghost.CFrame = CFrame.lookAt(toW(a), toW(b))

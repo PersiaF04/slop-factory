@@ -2426,7 +2426,7 @@ end
 				local bound = RaceTrack.bound(
 					lastPos[id],
 					{ x = at.X, y = at.Y, z = at.Z },
-					RaceTrack.SPEED * 2 * math.max(dt, 0.05)
+					RaceTrack.speedOf(track) * 2 * math.max(dt, 0.05)
 				)
 				lastPos[id] = bound
 				return bound

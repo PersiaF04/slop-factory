@@ -262,6 +262,37 @@ return function(t)
 		t.expect(x == 0 and y == 0, "zero input stays zero: no sustained turn")
 	end)
 
+	t.test("every circuit is steerable at its own speed (#1902 R13)", function()
+		-- >= 1.2 s between consecutive gates and the worst inter-ring turn needs
+		-- <= 0.8 x the 2 rad/s yaw cap. At a flat 130 the hand-made ~900-stud lap
+		-- failed both (60-90-stud gaps, 60-90 deg turns — the ~5 s hands-off
+		-- loop); vast generated laps set their own `speed`.
+		local tracks = require("../templates/simulator/src/shared/RaceTracks")
+		for _, tr in tracks do
+			local speed = tr.speed or R.SPEED_DEFAULT
+			local gap = R.length(tr) / R.CHECKPOINTS
+			local secs = gap / speed
+			t.expect(secs >= 1.2, `{tr.id}: {secs} s between rings at {speed}`)
+			local worst = 0
+			for k = 1, R.CHECKPOINTS do
+				local a = R.frame(tr, (k - 1) / R.CHECKPOINTS).tan
+				local b = R.frame(tr, k / R.CHECKPOINTS).tan
+				local dot = math.clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)
+				worst = math.max(worst, math.acos(dot))
+			end
+			t.expect(
+				worst / secs <= 0.8 * 2.0,
+				`{tr.id}: needs {worst / secs} rad/s of the 2 rad/s cap`
+			)
+			if tr.speed == nil then
+				t.expect(
+					gap / R.SPEED < 1.2,
+					`{tr.id}: fails the gap rule at 130 — why speed is per-track`
+				)
+			end
+		end
+	end)
+
 	t.test("steer turns at most the asked radians toward the goal", function()
 		local flat = R.steer(p(0, 0, -1), p(0, 0, 1), 0.5)
 		local snap = R.steer(p(0, 0, -1), p(0, 1, 0), 2)

@@ -55,7 +55,7 @@ function RaceBot.step(
 		bot.boostUntil = now + S.BOOST.seconds
 		boosting = true
 	end
-	bot.u += S.SPEED * bot.pace * (if boosting then S.BOOST.speed else 1) * dt / len
+	bot.u += S.speedOf(track) * bot.pace * (if boosting then S.BOOST.speed else 1) * dt / len
 	return S.at(track, bot.u % 1)
 end
 

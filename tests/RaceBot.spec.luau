@@ -21,7 +21,7 @@ return function(t)
 		t.expect(p0.x == track.points[1].x, "starts at point one")
 		local before = b.u
 		RaceBot.step(b, RaceTrack, track, len, 0, 1, rng(0.9))
-		local want = RaceTrack.SPEED * 0.95 / len
+		local want = RaceTrack.speedOf(track) * 0.95 / len
 		t.expect(math.abs(b.u - before - want) < 1e-9, "a second of pace")
 	end)
 

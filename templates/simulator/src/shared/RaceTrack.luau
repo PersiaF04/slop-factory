@@ -7,7 +7,9 @@
 local RaceTrack = {}
 
 RaceTrack.LAPS = 3
-RaceTrack.SPEED = 130 -- studs/s cruising (#1902 R12 — hang-glide pace)
+RaceTrack.SPEED = 130 -- studs/s cruising on the Grand Tour / generated laps (#1902 R12)
+RaceTrack.SPEED_DEFAULT = 60 -- hand-made small circuits: ~0.6 s between rings at
+-- 130 is unsteerable at a 2 rad/s cap (the ~5 s hands-off loop, #1902 R13)
 RaceTrack.BOOST = { speed = 1.55, seconds = 1.5, cost = 0.34 } -- ×speed (~200 studs/s), burst, meter spent
 RaceTrack.RING_FILL = 0.12 -- meter a boost ring adds
 RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
@@ -21,7 +23,20 @@ RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
 RaceTrack.RING_SCALE = 2.5 -- gate radius = track.radius × RING_SCALE
 
 export type P = { x: number, y: number, z: number }
-export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
+export type Track = {
+	id: string,
+	name: string,
+	unlock: number,
+	radius: number,
+	points: { P },
+	speed: number?,
+}
+
+-- One source for a circuit's cruise (#1902 R13): vast generated tracks set
+-- `speed` (their rings sit far apart); the small hand-made ones fall back.
+function RaceTrack.speedOf(track: Track): number
+	return track.speed or RaceTrack.SPEED_DEFAULT
+end
 
 -- The course's world frame off the pad: yawed 180° so the loop runs away from the plaza
 -- (its east-edge obby stairs clipped leg 1, #1902 R3), then 140 studs out so the loop
@@ -36,7 +51,7 @@ end
 -- The time a fair run can't exceed: three laps at cruising doubled, floored at a minute
 -- (RaceRound DNFs stragglers past it; #1902 round 5 — no cap meant racing ran forever).
 function RaceTrack.cap(track: Track): number
-	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
+	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.speedOf(track))
 end
 -- Distance from p to the tube's centreline, sampled along the closed spline — the client
 -- leash's per-frame check, so callers can trade steps for speed (#1902 round 5).

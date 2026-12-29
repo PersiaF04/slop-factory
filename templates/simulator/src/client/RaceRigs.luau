@@ -209,7 +209,7 @@ function RaceRigs.mount(_env: any, remotes: any, pad: BasePart)
 				if b then
 					-- Free-run at cruising and ease toward the synced u, so the
 					-- glider moves smoothly between the ~1 s roster updates.
-					local target = b.u + (now - b.at) * S.SPEED / len
+					local target = b.u + (now - b.at) * S.speedOf(trackP) / len
 					b.u += (target - b.u) * math.min(1, dt * 3)
 					local f = S.frame(trackP, b.u % 1)
 					local lane = (hashHue(e.name) * 7 % 3 - 1) * 3 -- -3, 0 or +3 studs off-centre

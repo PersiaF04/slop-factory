@@ -24,16 +24,12 @@ return function(t)
 		t.expect(RT.advance(st, "steer") and RT.current(st).id == "ring" and RT.advance(st, "ring"))
 		t.expect(RT.current(st).id == "boost" and RT.advance(st, "boost") and not RT.current(st))
 		t.expect(RT.advance(sk, "skip") and RT.current(sk) == nil)
-		-- #1902 R13: a step that never gets its signal times out — the banner
-		-- suppresses off-course flags while it shows, so it can't sit forever.
+		-- #1902 R13: the tutorial caps at TUTOR_SECS in total — it suppresses
+		-- off-course flags while it shows, so it can't sit forever.
 		local tm = RT.new()
 		t.expect(
-			RT.timeout(tm)
-				and RT.current(tm).id == "ring"
-				and RT.timeout(tm)
-				and RT.timeout(tm)
-				and not RT.current(tm),
-			"timeout walks every step and ends the tutorial"
+			RT.timeout(tm) and not RT.current(tm) and tm.done == true,
+			"the cap ends the whole tutorial, not one step"
 		)
 		t.expect(not RT.timeout(tm), "a finished tutorial times out nothing")
 	end)
@@ -49,8 +45,8 @@ return function(t)
 		t.expect(view:find("TutorialSync", 1, true) and view:find('"RaceBoost"', 1, true))
 		t.expect(fly:find("onRaceTutor", 1, true) and rv:find("onRaceTutor", 1, true))
 		t.expect(
-			view:find("STEP_SECS", 1, true) and view:find("RaceTutor.timeout(", 1, true),
-			"steps time out instead of sitting forever"
+			view:find("TUTOR_SECS", 1, true) and view:find("RaceTutor.timeout(", 1, true),
+			"the tutorial times out instead of sitting forever"
 		)
 	end)
 end
