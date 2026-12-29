@@ -607,6 +607,7 @@ local SPECS = {
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
+	ZoneKit = require("./ZoneKit.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
