@@ -82,5 +82,6 @@ return function(env: any, host: Host)
 	end
 	deps.feel, deps.rings, deps.button = make("DiveFeel"), make("DiveRings"), make("DiveFlare")
 	deps.flight = make("DiveFlight")
+	require(script.Parent.DiveTutor).mount(deps)
 	return (require(script.Parent.DiveHud) :: any).start(deps)
 end

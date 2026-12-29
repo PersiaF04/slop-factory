@@ -9,7 +9,7 @@ return function(t)
 		local meadow = TRACKS[1]
 		local len = R.length(meadow)
 		t.expect(len > 6000 and len < 9000, `a cross-map lap ({math.floor(len)})`)
-		local race = R.LAPS * len / R.SPEED
+		local race = R.LAPS * len / R.speedOf(meadow)
 		t.expect(race >= 90 and race <= 150, `the race at cruising ({math.floor(race)} s)`)
 		-- It weaves past the hub, Windy Cliffs, Storm Peak and Crystal Canopy (map centres).
 		for _, c in { { -224, 207 }, { 833, -232 }, { 2168, 73 }, { 1974, 1412 } } do

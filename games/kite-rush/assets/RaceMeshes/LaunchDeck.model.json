@@ -1,0 +1,43 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Deck",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [60, 15.8, 40],
+        "CFrame": {
+          "CFrame": {
+            "position": [0, -7.9, 0],
+            "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": true,
+        "CollisionFidelity": "Hull"
+      }
+    },
+    {
+      "name": "Trim",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [58.2, 21.178, 39.13],
+        "CFrame": {
+          "CFrame": {
+            "position": [0, 8.867, 0.665],
+            "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+          }
+        },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

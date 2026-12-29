@@ -15,8 +15,10 @@ return function(t)
 			t.expect(#steps >= 2, `{id} has at least two steps`)
 			local seen = {}
 			for _, s in steps do
-				local words = select(2, string.gsub(s.text, "%S+", ""))
-				t.expect(words <= 8, `{id}.{s.id}: {words} words`)
+				for _, copy in { s.text, s.touch, s.gamepad } do
+					local words = select(2, string.gsub(copy or "", "%S+", ""))
+					t.expect(not copy or words <= 8, `{id}.{s.id}: {words} words`)
+				end
 				t.expect(not seen[s.id] and type(s["until"]) == "string", `{id}.{s.id}`)
 				seen[s.id] = true
 			end
@@ -24,6 +26,13 @@ return function(t)
 		end
 	end)
 
+	t.test("input copy picks touch or gamepad, with keys as the default", function()
+		local first = (TutorialScript.steps("obby") :: any)[1]
+		local picked = TutorialScript.text(first, "touch") == first.touch
+			and TutorialScript.text(first, "gamepad") == first.gamepad
+		local keys = TutorialScript.text(first, nil) == first.text
+		t.expect(picked and keys, "input wording")
+	end)
 	t.test("advance only moves on the current step's event", function()
 		t.expect(select(1, TutorialScript.advance("rings", 1, "finish")) == 1, "wrong event")
 		local i, done = TutorialScript.advance("rings", 1, "ring")
