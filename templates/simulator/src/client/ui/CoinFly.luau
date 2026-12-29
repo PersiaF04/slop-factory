@@ -19,6 +19,7 @@ export type Env = {
 	rules: any, -- shared/CoinBurst
 	from: () -> any, -- Vector2 screen px a reward bursts from (the FX layer's centre)
 	disc: (currency: string) -> string, -- the coins' paper colour (the medallion's chit hex)
+	inRun: (() -> boolean)?, -- a minigame session holds fly-ins for its close (#1917)
 }
 
 export type Opts = {
@@ -28,6 +29,7 @@ export type Opts = {
 
 function CoinFly.new(env: Env, o: Opts)
 	local flights: { [string]: any } = {}
+	local waiting: { [string]: number } = {} -- session-held grants (#1917)
 	local fly = {}
 
 	-- True while `currency`'s coins are up: the counter's number is CoinFly's to settle.
@@ -38,6 +40,12 @@ function CoinFly.new(env: Env, o: Opts)
 
 	-- The server granted `amount` of `currency` (a balance rise that isn't a Train tap).
 	function fly.gain(currency: string, amount: number)
+		-- A session's HUD is hidden — the counter's anchor reads top-left and the
+		-- flight flashes there (#1917). Hold the grant; flush() on "closed" flies it.
+		if env.inRun and env.inRun() then
+			waiting[currency] = (waiting[currency] or 0) + amount
+			return
+		end
 		local counter, n = o.counters[currency], env.rules.count(amount)
 		if not counter or n == 0 or not counter.frame.Visible or not env.motion.enabled() then
 			return -- no burst: the HUD's refresh sets the number in place
@@ -60,6 +68,14 @@ function CoinFly.new(env: Env, o: Opts)
 			done = land,
 		})
 		env.delay(env.rules.HOLD, land) -- a lost tween never strands the number
+	end
+
+	-- The session closed: held grants fly now that the counters show again.
+	function fly.flush()
+		for currency, amount in waiting do
+			waiting[currency] = nil
+			fly.gain(currency, amount)
+		end
 	end
 
 	return table.freeze(fly)

@@ -1114,7 +1114,17 @@ env.coinFly = require(script.ui.CoinFly).new({
 		local Tokens = require(ReplicatedStorage.Simulator.Theme)
 		return Tokens.base[require(ReplicatedStorage.Simulator.Icons).currency(currency).chit]
 	end,
+	-- A session's counters sit on the hidden HUD: their fly-ins wait for closed
+	-- (#1917 — the Gems prize arc read as a pale diamond at the top left).
+	inRun = function()
+		return player:GetAttribute(MinigameSession.ATTR) ~= nil
+	end,
 }, { counters = pills, have = have })
+player:GetAttributeChangedSignal(MinigameSession.ATTR):Connect(function()
+	if player:GetAttribute(MinigameSession.ATTR) == nil then
+		env.coinFly.flush() -- the session closed: held fly-ins land on the plaza HUD
+	end
+end)
 local refreshPrices: () -> () = function() end
 local function refreshBar()
 	for currency, counter in pills do

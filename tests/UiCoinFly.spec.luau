@@ -7,6 +7,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig(enabled: boolean)
 	local bursts, sets, waits, balance = {}, {}, {}, { Gems = 0 }
+	local st = { running = false } -- the session attribute's stand-in
 	local fly = CoinFly.new({
 		fx = {
 			coins = function(from, to, o)
@@ -29,6 +30,9 @@ local function rig(enabled: boolean)
 		disc = function(currency)
 			return Theme.base[Icons.currency(currency).chit]
 		end,
+		inRun = function()
+			return st.running
+		end,
 	}, {
 		counters = {
 			Gems = {
@@ -46,7 +50,7 @@ local function rig(enabled: boolean)
 			return balance[currency]
 		end,
 	})
-	return fly, bursts, sets, waits, balance
+	return fly, bursts, sets, waits, balance, st
 end
 
 return function(t)
@@ -85,5 +89,20 @@ return function(t)
 		on.gain("Shards", 50) -- no counter on this HUD
 		on.gain("Gems", 0)
 		t.expect(#flown == 0 and not on.held("Static") and not on.held("Gems"), "no burst")
+	end)
+
+	t.test("a session holds fly-ins; the close flies them merged (#1917)", function()
+		local fly, bursts, _, _, balance, st = rig(true)
+		st.running = true -- the result card's phase: the HUD is hidden
+		fly.gain("Gems", 15)
+		fly.gain("Gems", 10)
+		t.expect(#bursts == 0, "no flash at the hidden counter's anchor")
+		st.running = false -- "closed": the attribute cleared, the plaza HUD is back
+		fly.flush()
+		balance.Gems = 25
+		t.expect(#bursts == 1 and bursts[1].o.count == CoinBurst.count(25), "one merged flight")
+		bursts[1].o.done()
+		fly.flush() -- empty now: nothing double-flies
+		t.expect(#bursts == 1, "the queue drained once")
 	end)
 end
