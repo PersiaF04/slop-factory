@@ -618,6 +618,7 @@ local SPECS = {
 	ClientSplit = require("./ClientSplit.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
 	RacePodium = require("./RacePodium.spec"),
+	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
 }
 
 local passed, failed = 0, 0

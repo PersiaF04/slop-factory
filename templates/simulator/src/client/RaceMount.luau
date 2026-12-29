@@ -15,6 +15,7 @@ function RaceMount.mount(env: any, remotes: any)
 	require(script.Parent.RaceCourse).mount(env, remotes, pad, require(script.Parent.RingBodies)) -- the tube
 	require(script.Parent.RaceTutor).mount(env, remotes, pad) -- first-run ghost guide + overlay
 	require(script.Parent.RacePodium).mount(env, remotes, pad) -- finish podium & camera beat
+	require(script.Parent.ui.RaceLobbyCard).mount(env) -- pre-race lobby seats + countdown card
 end
 
 return RaceMount
