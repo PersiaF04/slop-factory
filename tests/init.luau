@@ -624,6 +624,7 @@ local SPECS = {
 	DailyPick = require("./DailyPick.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
 	ZonePath = require("./ZonePath.spec"),
+	ZoneRules = require("./ZoneRules.spec"),
 }
 
 local passed, failed = 0, 0
