@@ -4,6 +4,7 @@ local Pinata = require("../templates/simulator/src/server/Pinata")
 
 local function make(hits: number?)
 	local bursts, sent, attr, left = {}, {}, {}, {}
+	local results = {} -- player -> { score, won } from the record/send card deps (#1756 bug 5)
 	local pinata = Pinata.new(
 		{
 			minigames = {
@@ -30,9 +31,15 @@ local function make(hits: number?)
 					left[player] = id -- the guarded leave takes the game's id (#1939)
 				end,
 			},
+			record = function(_, score)
+				return { id = "pinata", score = score }
+			end,
+			send = function(player, result)
+				results[player] = result
+			end,
 		}
 	)
-	return pinata, bursts, sent, attr, left
+	return pinata, bursts, sent, attr, left, results
 end
 
 return function(t)
@@ -110,5 +117,16 @@ return function(t)
 		t.expect(attr[ana] == "pinata", "a new round marks fresh")
 		pinata.tick(160) -- 60 s in: the window shut with the round unspent
 		t.expect(not attr[ana] and #pinata.hitters() == 0, "the first off-tick unmarks and forgets")
+	end)
+
+	-- #1756 bug 5: the burst cards every hitter with their own click count, once.
+	t.test("the burst cards every hitter with their own clicks", function()
+		local pinata, _, _, _, _, results = make(3)
+		local ana, bo = { Name = "ana" }, { Name = "bo" }
+		pinata.click(ana, 10)
+		pinata.click(ana, 11)
+		pinata.click(bo, 12) -- the third hit bursts it
+		t.expect(results[ana] and results[ana].score == 2, "ana's card scores her two clicks")
+		t.expect(results[bo] and results[bo].score == 1, "bo's card scores his one click")
 	end)
 end

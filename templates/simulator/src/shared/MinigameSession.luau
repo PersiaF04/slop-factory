@@ -28,6 +28,7 @@ export type Result = {
 	level: number,
 	rank: number?,
 	card: boolean?,
+	go: string?, -- a windowed event's MinigameList id: the card's Again travels via GoMinigame
 }
 
 MinigameSession.PHASES = table.freeze({ "closed", "lobby", "intro", "tutorial", "play", "result" })

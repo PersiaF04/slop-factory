@@ -126,6 +126,7 @@ function StarfallRound.new(deps: Deps)
 	end
 	hub.register(StarfallRound.ID, {
 		stars = S.STARS,
+		card = true, -- the round ends on the shared ResultCard (#1756 bug 5)
 		again = function(player)
 			runs[player] = nil
 			api.start(player, if deps.now then deps.now() else os.time())

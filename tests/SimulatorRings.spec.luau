@@ -114,4 +114,21 @@ return function(t)
 		t.expect(RingsTutor.line(step, "gamepad") == "Tilt the right stick toward the ring")
 		t.expect(RingsTutor.line(step, "keyboard") == "Right-drag toward the ring")
 	end)
+
+	-- #1756 bug 5: a veteran's run ends on the card too, not only the guided first trail.
+	t.test("a non-guided run's settle still sends the result card", function()
+		local rings, _, under = make()
+		local ana = { Name = "ana" }
+		local sent = {}
+		rings.wire(nil, function(_, score)
+			return { id = "rings", score = score, rewards = {} }
+		end, function(player, result)
+			sent[player] = result
+		end)
+		under(ana, 1, 1, 0)
+		rings.pass(ana, 61, 1)
+		rings.tick(81) -- the trail closed with ring 1 passed
+		t.expect(sent[ana] and sent[ana].score == 1, "the closing settle sends the card")
+		t.expect(sent[ana].rewards[1].currency == "Breeze", "the paid shower rides the card")
+	end)
 end
