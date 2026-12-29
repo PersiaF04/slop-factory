@@ -59,13 +59,18 @@ function RaceLobbyCard.new(d: any)
 	end
 	local api = { root = root }
 	function api.render(state: any)
-		if not state or (state.phase ~= "lobby" and state.phase ~= "count") then
+		local go = state and state.phase == "racing" and (state.left or -1) > -0.9
+		if not state or (state.phase ~= "lobby" and state.phase ~= "count" and not go) then
 			root.Visible = false
 			return
 		end
 		root.Visible = true
 		track.Text = d.trackName(state.track) or RaceLobbyCard.TEXT.fallback
 		count.Text = RaceLobbyCard.clock(state.phase, state.left or 0)
+		if go then
+			count.Text = RaceLobbyCard.TEXT.go
+		end
+		grid.Visible = not go
 		local seats = RaceLobbyCard.seats(state.ready, state.of)
 		for i = 1, RaceLobbyCard.SEATS do
 			local cell, seat = grid[`Seat{i}`], seats[i]
@@ -89,7 +94,7 @@ function RaceLobbyCard.mount(env: any)
 		rbx = env.rbx,
 		theme = require(Sim.Theme),
 		phone = require(Framework.device.Device).read().smallScreen,
-		layer = env.layers.get("Game"),
+		layer = env.layers.get("Panels"),
 		fit = require(Framework.device.Fit).apply,
 		slots = require(Sim.Slots),
 		trackName = function(id: string?)
@@ -98,7 +103,7 @@ function RaceLobbyCard.mount(env: any)
 	})
 	local phase, ready, trackId, endsAt, racerCount = nil, 0, nil, 0, 0
 	local function paint()
-		local left = math.max(0, endsAt - os.clock())
+		local left = endsAt - os.clock()
 		card.render({ phase = phase, left = left, ready = ready, of = racerCount, track = trackId })
 	end
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
