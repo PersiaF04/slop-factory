@@ -1,0 +1,10 @@
+{
+	"title": "Sovereign Raid entry",
+	"setup": [
+		{"name": "Go raid", "datamodel": "Client", "luau": "return go(\"raid\")"}
+	],
+	"assert": [
+		{"name": "server root near RaidDeck", "datamodel": "Server", "luau": "return near(\"RaidDeck\", 40)"}
+	],
+	"wait": 3
+}
