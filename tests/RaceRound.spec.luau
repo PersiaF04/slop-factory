@@ -91,8 +91,9 @@ return function(t)
 		t.expect(round.boost("a", 0) == false, "no race, no boost")
 		t.expect(round.ready("a", 0) and round.ready("b", 1), "both ready")
 		t.expect(pushes[1].countdown == RaceRound.FILL, "fill countdown")
-		round.tick(15, 0.1)
-		round.tick(18, 0.1) -- fill → count → racing
+		local go = RaceRound.FILL + RaceRound.COUNT
+		round.tick(RaceRound.FILL, 0.1)
+		round.tick(go, 0.1) -- fill → count → racing
 		t.expect(
 			pushes[#pushes].phase == "racing"
 				and pushes[#pushes].of == RaceRound.RACERS
@@ -102,7 +103,7 @@ return function(t)
 		local RaceBot = require("../templates/simulator/src/shared/RaceBot")
 		t.expect(#RaceBot.NAMES >= RaceRound.RACERS - 1, "every bot seat has a name")
 		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
-			round.tick(18 + i * 0.1, 0.1)
+			round.tick(go + i * 0.1, 0.1)
 		end
 		t.expect(finishes.a and finishes.b, "both finish")
 		t.expect(pushes[#pushes].result and speeds.a == 1, "the card, the speed reset")
