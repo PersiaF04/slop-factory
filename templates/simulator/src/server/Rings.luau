@@ -9,17 +9,29 @@ export type Deps = {
 	anchor: () -> { x: number, y: number, z: number }?, -- the train pad, once the map is up
 	at: (player: Player) -> { x: number, y: number, z: number }?, -- the character's root
 	gain: (player: Player) -> number, -- one Train at the player's current gain
-	pay: (player: Player, breeze: number, rare: boolean) -> (),
+	pay: (player: Player, breeze: number, rare: boolean) -> { any }?,
 	roll: () -> number,
+	tutorial: any?, -- shared/Tutorials' server API, wired after init.server builds it
+	record: ((player: Player, score: number) -> any?)?, -- MinigameStats.record for the card
+	send: ((player: Player, result: any) -> ())?, -- MinigameResult to that client
 }
 
 function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 	local self, runs = {}, {} :: { [Player]: any }
 
 	local function settle(player: Player)
-		local breeze, rare = SkyRings.settle(spec, runs[player], deps.gain(player), deps.roll())
-		if breeze > 0 then
-			deps.pay(player, breeze, rare)
+		local run = runs[player]
+		local guided = deps.tutorial and deps.tutorial.active(player, "rings")
+		local breeze, rare = SkyRings.settle(spec, run, deps.gain(player), deps.roll())
+		local rewards = if breeze > 0 then deps.pay(player, breeze, rare) else nil
+		if not (guided and run.passed >= spec.count) then
+			return
+		end
+		deps.tutorial.finish(player, "rings")
+		local result = deps.record and deps.record(player, run.passed)
+		if result and deps.send then
+			result.rewards = rewards or {}
+			deps.send(player, result)
 		end
 	end
 
@@ -31,11 +43,19 @@ function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 		elseif not n then
 			return false, "no trail is open"
 		end
+		local guided = deps.tutorial and not deps.tutorial.done(player, "rings")
 		local spot = SkyRings.spot(spec, anchor, n, i, seed)
 		local dx, dy, dz = root.x - spot.x, root.y - spot.y, root.z - spot.z
 		local away = math.max(math.sqrt(dx * dx + dy * dy + dz * dz) - SkyRings.SKY.reach, 0)
+		away /= if guided then SkyRings.PRACTICE_SCALE else 1
 		runs[player] = runs[player] or { trail = -1, passed = 0 }
 		local ok, why = SkyRings.pass(spec, runs[player], now, i, away)
+		if ok and guided and not deps.tutorial.active(player, "rings") then -- a first pass without a Go still enters the run
+			guided = deps.tutorial.enter(player, "rings")
+		end
+		if ok and guided then
+			deps.tutorial.advance(player, "rings", "ring")
+		end
 		if ok and i == spec.count then
 			settle(player)
 		end
@@ -55,6 +75,11 @@ function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 	function self.leave(player: Player)
 		runs[player] = nil
 	end
+
+	function self.wire(api: any, record: any, send: any)
+		deps.tutorial, deps.record, deps.send = api, record, send
+	end
+
 	return self
 end
 

@@ -91,14 +91,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	-- during the lobby and count. Stream the sweep's ground in before it's seen.
 	local CutscenePath = require(ReplicatedStorage.Simulator.CutscenePath)
 	local shots = S.flyover(trackP, RaceFly.INTRO_N, RaceFly.INTRO_LIFT)
-	local intro = { id = "race-intro", keys = {}, hold = 0 }
+	local introKeys, introDwells = {}, {}
 	for i, shot in shots do
-		intro.keys[i] = {
-			t = (i - 1) * (RaceFly.INTRO_S / #shots),
+		introKeys[i] = {
 			eye = { x = shot.eye.x, y = shot.eye.y, z = shot.eye.z },
 			look = { x = shot.look.x, y = shot.look.y, z = shot.look.z },
-			ease = "Sine",
 		}
+		introDwells[i] = 0 -- a continuous sweep: no holds, one spline fills INTRO_S
 		task.spawn(function()
 			pcall(function()
 				player:RequestStreamAroundAsync(
@@ -107,7 +106,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			end)
 		end)
 	end
-	intro.keys[#intro.keys].t = RaceFly.INTRO_S
+	local intro = CutscenePath.path("race-intro", introKeys, introDwells, RaceFly.INTRO_S)
 	local introT, introSeen, introSkip = 0, false, false
 	local phase = "idle"
 	-- Park at the mouth — set at arm and re-asserted on the first racing sync, so a
