@@ -14,6 +14,8 @@ RaceCard.TEXT = table.freeze({
 	reward = "+%d %s",
 	again = "Again",
 	leave = "Leave",
+	row = "%s %s",
+	bot = "%s (Bot)",
 })
 local SUFFIX = table.freeze({ "st", "nd", "rd" })
 
@@ -49,7 +51,7 @@ function RaceCard.new(d: any)
 	local card, body, close = PaperPanel.new(d, { title = text.title, image = d.paper })
 	card.Name, card.Visible = "RaceCard", false
 	d.fit(card, d.slots.raceCard)
-	card.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
+	card.Parent = d.layer("Game") -- never the plaza HUD (#1756 R-PODIUM)
 	close.Activated:Connect(function()
 		d.leave()
 	end)
@@ -130,6 +132,27 @@ function RaceCard.new(d: any)
 		floor.MinSize, floor.Parent = Vector2.new(44, 44), b
 	end
 
+	local left = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, body)
+	for _, el in { medal, time, gap, reward, tip, again, leave } do
+		el.Parent = left
+	end
+	local standings = new("Frame", {
+		Size = UDim2.fromScale(0.47, 0.94),
+		Position = UDim2.fromScale(0.51, 0.02), -- device-check: ignore (right column inside the card)
+	}, body)
+	standings.Name, standings.Visible, standings.BackgroundTransparency = "Standings", false, 1
+	new("UIListLayout", { SortOrder = rbx.Enum.SortOrder.LayoutOrder }, standings)
+	local rows = {}
+	for i = 1, 8 do
+		rows[i] = label("TextLabel", standings, {
+			Name = `Racer{i}`,
+			Visible = false,
+			LayoutOrder = i,
+			Size = UDim2.fromScale(1, 0.12),
+			TextXAlignment = rbx.Enum.TextXAlignment.Left,
+		})
+	end
+
 	local api = {}
 	function api.hide()
 		card.Visible = false
@@ -156,6 +179,26 @@ function RaceCard.new(d: any)
 			reward.Text = string.format(text.reward, o.reward.amount, o.reward.currency)
 		end
 		tip.Text = o.tip or ""
+		local list: { any }? = o.standings and table.clone(o.standings :: any)
+		local show = list ~= nil and #list > 0
+		left.Size = UDim2.fromScale(if show then 0.49 else 1, 1)
+		standings.Visible = show
+		if show and list then
+			table.sort(list, function(a: any, b: any)
+				return (a.place or 9) < (b.place or 9)
+			end)
+			for i, r in rows do
+				local e = list[i]
+				r.Visible = e ~= nil
+				if e then
+					local who = if e.bot then string.format(text.bot, e.name) else e.name
+					r.Text, r.TextSize =
+						string.format(text.row, ordinal(e.place or i), who), sz.label
+					r.BackgroundColor3 = hex(if e.you then "premium" else "sky")
+					r.BackgroundTransparency = if e.you then 0 else 0.85
+				end
+			end
+		end
 		card.Visible = true
 		d.motion.scale(card, "open")
 	end

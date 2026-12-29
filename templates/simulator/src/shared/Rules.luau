@@ -1630,7 +1630,7 @@ function Rules.pinataHits(config: any): number
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
-	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+	return math.max(1, math.floor((pinata.pot or 90) / (pinata.orbs or 30))) -- spec defaults
 end
 -- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
 function Rules.obbyReward(config: any): number
@@ -1888,10 +1888,10 @@ function Rules.gustCatch(config: any, now: number): (boolean, number)
 	return into < gust.window, gust.every - into
 end
 function Rules.starPay(config: any): number
-	return (Rules.minigames(config).gust or {}).pay or 15
+	return (Rules.minigames(config).gust or {}).pay or 8
 end
 function Rules.starCount(config: any): number
-	return (Rules.minigames(config).gust or {}).stars or 30
+	return (Rules.minigames(config).gust or {}).stars or 120
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
