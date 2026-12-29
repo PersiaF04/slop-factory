@@ -4,10 +4,6 @@
 -- init.server.luau, which every lane touches; init only calls `start` when the spec has a raid.
 local Raid = require("./Raid")
 local RaidWorld = require("./RaidWorld")
-local RaidPhases = if game
-	then require(game:GetService("ReplicatedStorage").Simulator.RaidPhases)
-	else require("../shared/RaidPhases")
-
 local RaidServer = {}
 RaidServer.PAD = 8 -- studs from a pad's centre that count as standing on it
 
@@ -188,23 +184,22 @@ function RaidServer.start(ctx: any)
 			sync:FireClient(player, state)
 		end,
 	})
-	-- The practice shield: half health, a first-run quarter reward, and no hourly wait.
 	local practicePad = nil
-	local total = math.max(1, math.floor(Config.event.raid.taps * RaidPhases.PRACTICE.hp))
-	local amount = math.max(1, math.floor(Config.event.raid.win * RaidPhases.PRACTICE.reward + 0.5))
-	local rewards = { { currency = Config.event.currency, amount = amount } }
+	local total = math.max(1, math.floor(Config.event.raid.taps * ctx.phases.PRACTICE.hp))
 	local tut = ctx.tutorials
-	local joined = {} :: { [Player]: number }
+	local joined: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 	local function joinPractice(player: Player)
 		local free = ctx.hub.game(player) == nil
 		if free and (tut.active(player, "raid") or tut.enter(player, "raid")) then
 			ctx.hub.begin(player, "raid", "tutorial")
 		end
-		tut.advance(player, "raid", "join") -- only an active first run moves
 	end
 	local function hitPractice(player: Player)
 		joinPractice(player)
 		if ctx.hub.game(player) ~= "raid" and not ctx.hub.begin(player, "raid", "play") then
+			return
+		end
+		if ctx.hub.current(player) == "result" then -- only Again re-arms practice
 			return
 		end
 		joined[player] = joined[player] or 0
@@ -213,9 +208,10 @@ function RaidServer.start(ctx: any)
 		if joined[player] < total then
 			return
 		end
-		local finished = tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
-		local payout = if finished then rewards else {}
-		local result = { score = joined[player], outcome = "win", rewards = payout }
+		tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
+		local breeze = math.floor(total * ctx.gainOf(player, ctx.saves.get(player) or {}))
+		local reward = { currency = Config.train.currency, amount = breeze }
+		local result = { score = joined[player], outcome = "win", rewards = { reward } }
 		ctx.hub.finish(player, "raid", result)
 		joined[player] = nil
 		local dome = practicePad.Dome -- a broken dome fades, then reforms for the next round
@@ -255,10 +251,7 @@ function RaidServer.start(ctx: any)
 	Players.PlayerAdded:Connect(function(player) -- a late joiner's HUD shows the live raid
 		raid.sync(player, os.time())
 	end)
-	Players.PlayerRemoving:Connect(function(player)
-		raid.forget(player)
-		joined[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(raid.forget)
 
 	local hazard = hazards(rbx, site, centre, Players, CollectionService)
 	task.spawn(function()
@@ -274,6 +267,9 @@ function RaidServer.start(ctx: any)
 					or math.abs(d.Y) > 20
 				if not away and not tut.active(player, "raid") and not tut.done(player, "raid") then
 					joinPractice(player) -- fortress entry starts the locked first run
+				end
+				if part and RaidServer.padAt({ practicePad }, part.Position) then
+					tut.advance(player, "raid", "join") -- the plate itself moves step 1
 				end
 				if away and tut.active(player, "raid") then
 					tut.leave(player)

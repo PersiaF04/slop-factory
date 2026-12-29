@@ -1,6 +1,5 @@
 --!strict
--- Sovereign Raid's first-hit tutor (#1756): the shared TutorOverlay points at the practice
--- plate, input appears beside the plate, and the ResultCard finishes the locked run.
+-- Sovereign Raid's first-hit tutor (#1756): shared overlay, pad input and result card.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -17,6 +17,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	local rbx = { Instance = Instance, UDim2 = UDim2, UDim = UDim, Vector2 = Vector2 }
 	rbx.Color3, rbx.Enum, rbx.Font = Color3, Enum, Font
 	rbx.NumberSequence, rbx.NumberSequenceKeypoint = NumberSequence, NumberSequenceKeypoint
+	rbx.Rect, rbx.ColorSequence = Rect, ColorSequence -- PaperPanel's slice rect and gradient
 	local d: any = { rbx = rbx, Theme = Theme, tokens = Theme.base, Hud = require(Sim.RaidHud) }
 	d.motion, d.fx, d.Fit = env.motion, env.fx, require(Framework.device.Fit)
 	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("Game"), Slots.raidBoss
