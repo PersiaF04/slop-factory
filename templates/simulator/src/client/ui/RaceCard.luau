@@ -1,13 +1,17 @@
 --!strict
--- RaceCard (#1756 R3, #1853): the placement card at the finish — the place huge,
--- your time and the gap to your ghost (negative in `accent`, positive in `close`),
--- a tip line ("2 boost rings missed"), and Again / Leave chips.
+-- RaceCard (#1756 R3, #1853, #1862): the placement card at the finish — the place
+-- inside a podium-ringed medal disc (the hero), your time, the ghost gap beside
+-- the paid prize, a tip line ("2 boost rings missed"), and Again / Leave chips.
+local PaperPanel = require("./PaperPanel")
+
 local RaceCard = {}
 
 RaceCard.TEXT = table.freeze({
+	title = "Race",
 	place = "%s",
 	time = "%d:%05.2f",
 	gap = "%+.1f s",
+	reward = "+%d %s",
 	again = "Again",
 	leave = "Leave",
 })
@@ -41,48 +45,79 @@ function RaceCard.new(d: any)
 		return l
 	end
 
-	local card = new("Frame", {
-		Name = "RaceCard",
-		Visible = false,
+	-- The card rides the torn-paper PaperPanel (#1902 R7); its X is a second Leave.
+	local card, body, close = PaperPanel.new(d, { title = text.title, image = d.paper })
+	card.Name, card.Visible = "RaceCard", false
+	d.fit(card, d.slots.raceCard)
+	card.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
+	close.Activated:Connect(function()
+		d.leave()
+	end)
+	-- TB-3 (#1862): the text rides the device scale — a tablet's 1.7 lands the place
+	-- at ~51 px, the time ~28 px and every label ≥ ~19 px (the 17 px median bar).
+	-- Re-read per render: at mount the emulated device's viewport hasn't settled,
+	-- so a scale captured once here floors every device at the phone sizes (#1914).
+	local function resize()
+		local s = if d.scale then math.max(1, d.scale()) else 1
+		return {
+			place = math.floor(30 * s),
+			time = math.floor(17 * s),
+			label = math.max(14, math.floor(11 * s)),
+		}
+	end
+	-- The medal: a paper disc ringed in the podium colour; the ordinal is the hero.
+	local medal = new("Frame", {
+		Name = "Medal",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.new(0, 0, 0.32, 0), -- aspect 1: a disc of the body's height
+		Position = UDim2.fromScale(0.5, 0.02), -- device-check: ignore (rows inside the card)
 		BackgroundColor3 = hex("paper"),
 		BackgroundTransparency = 0,
-	})
-	d.fit(card, d.slots.raceCard)
-	card.Parent = d.layer("HUD")
-	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.large) }, card)
-	local place = label("TextLabel", card, {
+	}, body)
+	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, medal)
+	local medalEdge =
+		new("UIStroke", { Color = hex("premium"), Thickness = Theme.stroke.regular }, medal)
+	new("UIAspectRatioConstraint", { AspectRatio = 1 }, medal)
+	local place = label("TextLabel", medal, {
 		Name = "Place",
-		Size = UDim2.fromScale(0.6, 0.34),
-		Position = UDim2.fromScale(0.2, 0.04), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(1, 1),
 	}, "heading")
-	local time = label("TextLabel", card, {
+	local time = label("TextLabel", body, {
 		Name = "Time",
-		Size = UDim2.fromScale(0.5, 0.14),
-		Position = UDim2.fromScale(0.25, 0.42), -- device-check: ignore (rows inside the card)
-	}, "number")
-	local gap = label("TextLabel", card, {
-		Name = "Gap",
 		Size = UDim2.fromScale(0.5, 0.12),
-		Position = UDim2.fromScale(0.25, 0.57), -- device-check: ignore (rows inside the card)
+		Position = UDim2.fromScale(0.25, 0.36), -- device-check: ignore (rows inside the card)
+	}, "number")
+	local gap = label("TextLabel", body, {
+		Name = "Gap",
+		Size = UDim2.fromScale(0.44, 0.11),
+		Position = UDim2.fromScale(0.04, 0.50), -- device-check: ignore (rows inside the card)
 	})
-	local tip = label("TextLabel", card, {
+	-- The paid podium prize fills the body's middle row beside the gap (#1862).
+	local reward = label("TextLabel", body, {
+		Name = "Reward",
+		Visible = false,
+		Size = UDim2.fromScale(0.44, 0.11),
+		Position = UDim2.fromScale(0.52, 0.50), -- device-check: ignore (rows inside the card)
+		TextColor3 = hex("premium"),
+	})
+	local tip = label("TextLabel", body, {
 		Name = "Tip",
-		Size = UDim2.fromScale(0.9, 0.12),
-		Position = UDim2.fromScale(0.05, 0.71), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(0.9, 0.11),
+		Position = UDim2.fromScale(0.05, 0.64), -- device-check: ignore (rows inside the card)
 	}, "body")
-	local again = label("TextButton", card, {
+	local again = label("TextButton", body, {
 		Name = "Again",
-		Size = UDim2.fromScale(0.44, 0.13),
-		Position = UDim2.fromScale(0.04, 0.83), -- device-check: ignore (the chips inside the card)
+		Size = UDim2.fromScale(0.44, 0.15),
+		Position = UDim2.fromScale(0.04, 0.80), -- device-check: ignore (the chips inside the card)
 		Text = text.again,
 		AutoButtonColor = false,
 		BackgroundColor3 = hex("accent"),
 		BackgroundTransparency = 0,
 	})
-	local leave = label("TextButton", card, {
+	local leave = label("TextButton", body, {
 		Name = "Leave",
-		Size = UDim2.fromScale(0.44, 0.13),
-		Position = UDim2.fromScale(0.52, 0.83), -- device-check: ignore (the chips inside the card)
+		Size = UDim2.fromScale(0.44, 0.15),
+		Position = UDim2.fromScale(0.52, 0.80), -- device-check: ignore (the chips inside the card)
 		Text = text.leave,
 		AutoButtonColor = false,
 		BackgroundColor3 = hex("skyDeep"),
@@ -99,13 +134,27 @@ function RaceCard.new(d: any)
 	function api.hide()
 		card.Visible = false
 	end
-	-- result({ place, time, gap, tip }): the podium line, your time, the ghost gap.
+	-- The podium ring: gold, sky, accent — off the podium a plain ink edge.
+	local MEDAL = table.freeze({ [1] = "premium", [2] = "sky", [3] = "accent" })
+	-- result({ place, time, gap, reward, tip }): medal, time, gap and the paid prize.
 	function api.result(o: any)
+		local sz = resize()
+		place.TextSize, time.TextSize = sz.place, sz.time
+		gap.TextSize, reward.TextSize, tip.TextSize = sz.label, sz.label, sz.label
+		again.TextSize, leave.TextSize = sz.label, sz.label
 		place.Text = ordinal(o.place or 1)
+		medalEdge.Color = hex(MEDAL[o.place or 0] or "ink")
 		time.Text = string.format(text.time, math.floor((o.time or 0) / 60), (o.time or 0) % 60)
-		local g = o.gap or 0
-		gap.Text = string.format(text.gap, g)
-		gap.TextColor3 = hex(if g < 0 then "accent" else "close")
+		-- A DNF has no ghost gap — no "+0.0 s" line (#1902 R7).
+		gap.Visible = o.gap ~= nil
+		if o.gap then
+			gap.Text = string.format(text.gap, o.gap)
+			gap.TextColor3 = hex(if o.gap < 0 then "accent" else "close")
+		end
+		reward.Visible = o.reward ~= nil
+		if o.reward then
+			reward.Text = string.format(text.reward, o.reward.amount, o.reward.currency)
+		end
 		tip.Text = o.tip or ""
 		card.Visible = true
 		d.motion.scale(card, "open")

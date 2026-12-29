@@ -19,6 +19,37 @@ RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
 
+-- The course's world frame off the pad: yawed 180° so the loop runs away from the plaza
+-- (its east-edge obby stairs clipped leg 1, #1902 R3), then 140 studs out so the loop
+-- clears NextIsland, which sat inside the course volume (#1902 R6). RaceFly flies it,
+-- RaceCourse draws it and the server scores it — one helper so the three can never
+-- disagree. `cf` is CFrame (injected: global in game, roblox in specs).
+function RaceTrack.origin(pad: any, cf: any): any
+	-- 140 out, 200 up into open sky — at 60 the tube clipped the hub decor (#1902 R7).
+	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(140, 200, 0)
+end
+
+-- The time a fair run can't exceed: three laps at cruising doubled, floored at a minute
+-- (RaceRound DNFs stragglers past it; #1902 round 5 — no cap meant racing ran forever).
+function RaceTrack.cap(track: Track): number
+	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
+end
+
+-- Distance from p to the tube's centreline, sampled along the closed spline — the client
+-- leash's per-frame check, so callers can trade steps for speed (#1902 round 5).
+function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
+	local n = steps or RaceTrack.CHECKPOINTS * 8
+	local best = math.huge
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best = d
+		end
+	end
+	return math.sqrt(best)
+end
+
 -- The tracks a race level has opened, from a track list (shared/RaceTracks holds the six).
 function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
 	local out = {}

@@ -24,7 +24,10 @@ local function fakeRbx()
 				return new()
 			end,
 		},
-		Enum = { PartType = { Cylinder = "Cylinder" } },
+		Enum = {
+			PartType = { Cylinder = "Cylinder" },
+			ModelStreamingMode = { Persistent = "Persistent" },
+		},
 		Instance = {
 			new = function(class)
 				local i = { ClassName = class, attrs = {} }

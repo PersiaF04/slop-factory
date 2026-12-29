@@ -1,13 +1,17 @@
 --!strict
--- RaceHud (#1756 R3, #1853): the top-centre race line — the lobby countdown, then
--- "Lap 2/3 · 2nd of 4" over the lap's pips; overtakes light a brief ▲/▼.
+-- RaceHud (#1756 R3, #1853, relayout #1862): the race line lives in the Roblox top
+-- bar's strip — Persia's call: nothing may obscure the centre of the view. Right of
+-- Roblox's buttons a ~34 px row holds the place badge, the Lap chip and the lap's
+-- pips; the lobby countdown and the "Overtake!" toast sit on it too. The 3-2-1 is
+-- the only centre-screen element, flagged KitTransient, and pops off at GO.
 local RaceHud = {}
 
 RaceHud.TEXT = table.freeze({
 	lobby = "Race in 0:%02d · %d ready",
 	lap = "Lap %d/%d",
-	place = "%s of %d",
 	go = "GO!",
+	up = "▲ Overtake!",
+	down = "▼ Overtaken!",
 })
 local SUFFIX = table.freeze({ "st", "nd", "rd" })
 
@@ -17,7 +21,7 @@ end
 
 function RaceHud.new(d: any)
 	local rbx, Theme, S, text = d.rbx, d.theme, d.S, RaceHud.TEXT
-	local t, UDim2 = Theme.base, rbx.UDim2 -- device-check: ignore (art inside the slot)
+	local t, UDim2 = Theme.base, rbx.UDim2 -- device-check: ignore (the row is px art in the strip)
 	local function hex(k: string): any
 		return rbx.Color3.fromHex(t[k])
 	end
@@ -35,81 +39,150 @@ function RaceHud.new(d: any)
 		l.TextStrokeTransparency, l.TextColor3 = 1, props.TextColor3 or hex("ink")
 		l.FontFace = Theme.font(role or "label", rbx.Font, rbx.Enum)
 		l.TextSize = Theme.size(role or "label", d.phone)
-		new("UITextSizeConstraint", { MinTextSize = 14 }, l)
+		new("UITextSizeConstraint", { MinTextSize = 12 }, l)
 		return l
 	end
+	local function plate(o: any, thick: number?)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, o)
+		new("UIStroke", { Color = hex("ink"), Thickness = thick or Theme.stroke.regular }, o)
+	end
 
-	local strip = new("Frame", {
-		Name = "RaceHud",
+	-- The strip row: 16 px in from the TopbarSafeInsets edge, centred in the 58 px bar.
+	-- Content sizes are Offset px — phone px are device-independent (the layout standard).
+	local row = new("Frame", {
+		Name = "RaceRow",
 		Visible = false,
+		Size = UDim2.fromOffset(268, 34), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Position = UDim2.fromOffset(16, 12), -- device-check: ignore (the strip row, px per the standard)
+		BackgroundTransparency = 1,
+	})
+	row.Parent = d.layer("Topbar")
+	-- iPad (#1902 R7): the strip row takes the device scale — tablet 1.7.
+	local rowScale = new("UIScale", { Name = "Scale", Scale = 1 }, row)
+	local badge = label(row, {
+		Name = "Place",
+		Size = UDim2.fromOffset(46, 34), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Text = "",
+		BackgroundColor3 = hex("accent"),
+		BackgroundTransparency = 0,
+		TextColor3 = hex("chalk"),
+	}, "heading")
+	plate(badge)
+	local lap = label(row, {
+		Name = "Lap",
+		Size = UDim2.fromOffset(64, 26), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Position = UDim2.fromOffset(52, 4), -- device-check: ignore (the lap chip)
+		BackgroundColor3 = hex("kraft"),
+		BackgroundTransparency = 0,
+		TextColor3 = hex("chalk"),
+	})
+	plate(lap, Theme.stroke.hairline)
+	-- The lobby chip hangs BELOW the strip like the toast: in the strip it hid
+	-- under the TopbarPlus menu icons, which show through the lobby phase (#1902
+	-- R8). The toast only fires while racing, so the two never share the spot.
+	local lobby = label(d.layer("Topbar"), {
+		Name = "RaceLobby",
+		Visible = false,
+		Size = UDim2.fromOffset(230, 26), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Position = UDim2.fromOffset(16, 54), -- device-check: ignore (under the strip, clear of the menu)
 		BackgroundColor3 = hex("paper"),
 		BackgroundTransparency = 0,
 	})
-	d.fit(strip, d.slots.raceHud)
-	strip.Parent = d.layer("HUD")
-	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, strip)
-	local lap = label(strip, {
-		Name = "Lap",
-		Size = UDim2.fromScale(0.5, 0.42),
-		Position = UDim2.fromScale(0.03, 0.06), -- device-check: ignore (rows inside the slot strip)
+	plate(lobby, Theme.stroke.hairline)
+	local lobbyScale = new("UIScale", { Name = "Scale", Scale = 1 }, lobby)
+	local pips = d.pips(rbx, Theme, S, row) -- RacePips.build: the lap's 8 px dots
+	pips.row.Position = UDim2.fromOffset(122, 13) -- device-check: ignore (the pips after the chips)
+	-- The toast hangs below the 58 px strip (children draw past it), short and fading.
+	local toast = label(d.layer("Topbar"), {
+		Name = "RaceToast",
+		Visible = false,
+		Size = UDim2.fromOffset(200, 22), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Position = UDim2.fromOffset(16, 54), -- device-check: ignore (under the strip row)
+		TextColor3 = hex("chalk"),
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 	}, "number")
-	local pos = label(strip, {
-		Name = "Place",
-		Size = UDim2.fromScale(0.36, 0.42),
-		Position = UDim2.fromScale(0.52, 0.06), -- device-check: ignore (rows inside the slot strip)
-		TextXAlignment = rbx.Enum.TextXAlignment.Right,
-	}, "number")
-	local arrow = label(strip, {
-		Name = "Arrow",
-		Size = UDim2.fromScale(0.08, 0.42),
-		Position = UDim2.fromScale(0.9, 0.06), -- device-check: ignore (rows inside the slot strip)
-	})
-	local pips = d.pips(rbx, Theme, S, strip) -- RacePips.build: the lap's dot row
-	local go = label(strip, {
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, toast)
+	local toastScale = new("UIScale", { Name = "Scale", Scale = 1 }, toast)
+
+	-- The 3-2-1 is the only centre-screen element; KitTransient marks it for the sweep,
+	-- and it pops off about a second after GO.
+	local go = label(d.layer("Panels"), {
 		Name = "Go",
 		Visible = false,
-		Size = UDim2.fromScale(0.5, 0.8),
-		Position = UDim2.fromScale(0.25, 0.1), -- device-check: ignore (the countdown centre)
+		TextScaled = true,
 		TextColor3 = hex("accent"),
 	}, "heading")
+	go:SetAttribute("KitTransient", true)
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.bold }, go)
+	local cap = go:FindFirstChildOfClass("UITextSizeConstraint")
+	if cap then
+		cap.MaxTextSize = Theme.size("heading", d.phone) * 3
+	end
+	d.fit(go, d.slots.raceCount)
 
-	local lastPlace, arrowGen = 0, 0
+	local lastPlace, toastGen, goGen = 0, 0, 0
 	local api = {}
 	function api.hide()
-		strip.Visible, lastPlace = false, 0
+		row.Visible, go.Visible, toast.Visible, lobby.Visible, lastPlace =
+			false, false, false, false, 0
+	end
+	function api.step(clock: number)
+		pips.step(clock) -- the next checkpoint's dot pulses
 	end
 	function api.render(state: any)
+		if d.scale then -- the device scale can change on a rotate mid-race (#1902 R7)
+			local s = math.max(1, d.scale())
+			rowScale.Scale, toastScale.Scale, lobbyScale.Scale = s, s, s
+		end
 		if state == nil then
 			return api.hide()
 		end
-		strip.Visible = true
 		local racing = state.phase == "racing"
-		go.Visible = state.phase == "count"
+		row.Visible = racing
+		lobby.Visible, badge.Visible, lap.Visible, pips.row.Visible =
+			state.phase == "lobby", racing, racing, racing
 		if state.phase == "lobby" then
-			lap.Text = string.format(text.lobby, state.left or 0, state.ready or 0)
+			lobby.Text = string.format(text.lobby, state.left or 0, state.ready or 0)
+			return
 		elseif state.phase == "count" then
 			local left = state.left or 0
-			go.Text = if left > 0 then tostring(math.ceil(left)) else text.go
-		end
-		lap.Visible, pos.Visible, arrow.Visible, pips.row.Visible =
-			state.phase == "lobby" or racing, racing, racing and arrow.Visible, racing
-		if not racing then
+			go.Text, go.Visible = if left > 0 then tostring(math.ceil(left)) else text.go, true
+			if left <= 0 then -- GO pops off ~0.9 s into the run
+				goGen += 1
+				local gen = goGen
+				d.delay(0.9, function()
+					if goGen == gen then
+						go.Visible = false
+					end
+				end)
+			end
+			return
+		elseif not racing then
 			return
 		end
+		-- Racing can land between the last count tick and GO, stranding a digit (#1902):
+		-- flip it to GO and let the same pop-off clear it.
+		if go.Visible and go.Text ~= text.go then
+			go.Text = text.go
+			goGen += 1
+			local gen = goGen
+			d.delay(0.9, function()
+				if goGen == gen then
+					go.Visible = false
+				end
+			end)
+		end
+		badge.Text = ordinal(state.place or 1)
 		lap.Text = string.format(text.lap, math.min(state.lap or 1, S.LAPS), S.LAPS)
-		pos.Text = string.format(text.place, ordinal(state.place or 1), state.of or 1)
 		local p = state.place or 1
-		if lastPlace ~= 0 and p ~= lastPlace then -- an overtake lights the arrow briefly
-			local up = p < lastPlace
-			arrow.Text, arrow.TextColor3 =
-				if up then "▲" else "▼", hex(if up then "accent" else "close")
-			arrow.Visible = true
-			arrowGen += 1
-			local gen = arrowGen
+		if lastPlace ~= 0 and p ~= lastPlace then -- an overtake toasts under the row
+			toast.Text = if p < lastPlace then text.up else text.down
+			toast.Visible = true
+			toastGen += 1
+			local gen = toastGen
 			d.delay(1.2, function()
-				if arrowGen == gen then
-					arrow.Visible = false
+				if toastGen == gen then
+					toast.Visible = false
 				end
 			end)
 		end

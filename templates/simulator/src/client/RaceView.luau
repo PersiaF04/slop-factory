@@ -6,6 +6,7 @@
 -- the character's jump); Again / Leave ride MinigameIntent. The 3-2-1 and the lobby's
 -- "Race in …" tick locally between the server's one-a-second pushes.
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -29,7 +30,37 @@ function RaceView.mount(env: any, remotes: any)
 	local Actions = require(Framework.device.Actions)
 	local ui = script.Parent.ui
 	d.pips = require(ui.RacePips).build
-	d.meter = require(ui.RaceMeter).build
+	local read = require(Framework.device.Device).read()
+	d.touch, d.gamepad = read.touch, read.gamepad
+	-- The key glyph shows off touch, read LIVE (#1902 round 6): PreferredInput
+	-- remembers the last-used input at boot — a mount-time read can still say
+	-- keyboard on a phone. RaceBoost re-reads at render and on the changed signal.
+	local Device = require(Framework.device.Device)
+	local input = game:GetService("UserInputService")
+	d.glyphShown = function()
+		return Device.read().preferred ~= "touch"
+	end
+	d.onGlyph = (input :: any):GetPropertyChangedSignal("PreferredInput")
+	-- #1902 R7: BOOST places off the LIVE jump button (70-120 px by device), the
+	-- strip row takes the device scale (tablet 1.7 over a 500 px short side, the
+	-- layout standard's exception), and the card rides PaperPanel.
+	local ThumbPad = require(Sim.ThumbPad)
+	local playerGui = (Players.LocalPlayer :: any):WaitForChild("PlayerGui")
+	d.jump = function()
+		return ThumbPad.find(playerGui, ThumbPad.JUMP)
+	end
+	local Layout = require(Framework.device.Layout)
+	d.scale = function()
+		local cam = workspace.CurrentCamera
+		local v = if cam then cam.ViewportSize else Vector2.new(720, 720)
+		if d.touch and math.min(v.X, v.Y) > 500 then
+			return 1.7
+		end
+		return math.max(1, Layout.scale(v))
+	end
+	d.close = require(Sim.Rules).HUD_TEXT.close
+	local assets = (require(Sim.Config) :: any).assets
+	d.paper = assets and assets.paperPanel
 	local boost = remotes:WaitForChild("RaceBoost")
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()
@@ -71,11 +102,23 @@ function RaceView.mount(env: any, remotes: any)
 	-- The sync pushes at most once a second; the lobby and the 3-2-1 tick locally.
 	local phase, ready, countTo = nil, 0, 0
 	local lap, nextCp = 1, 1
+	-- While the run is on, the main HUD's ScreenGui hides — the race UI lives on Panels,
+	-- so the counters, menu rail and Journey column stop fighting it (#1881 capture).
+	local hudGui = (env.layers.get("HUD") :: any).Parent -- the stage box's ScreenGui
+	-- The TopbarPlus menu icons (Shop/Index/Spin/Play/Codes/Settings) share the strip
+	-- with the race row — they hide for the run too (#1902 round 3). RaceView's own
+	-- Topbar-layer row is a different ScreenGui and survives.
+	local menus = env.menus
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
 		if type(state) ~= "table" or state.id ~= "race" then
 			return
 		end
 		phase = state.phase
+		local hub = phase == "lobby" or phase == "closed" or phase == nil
+		hudGui.Enabled = hub
+		if menus then
+			menus(hub)
+		end
 		bind(phase == "racing")
 		if state.countdown then
 			ready, countTo = state.ready or 0, os.clock() + state.countdown
@@ -95,12 +138,18 @@ function RaceView.mount(env: any, remotes: any)
 			hud.render(nil)
 			meter.render(nil)
 			card.result(state.result)
-		elseif phase == "closed" or phase == "result" then
-			hud.render(nil)
-			meter.render(nil)
+		else
+			-- The card lives ONLY in the result phase (#1902 R7): left up it covered
+			-- BOOST through the next race.
+			card.hide()
+			if phase == "closed" or phase == "result" then
+				hud.render(nil)
+				meter.render(nil)
+			end
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
+		hud.step(os.clock()) -- the next checkpoint's pip pulses
 		meter.step(os.clock())
 		if (phase == "lobby" or phase == "count") and countTo > os.clock() then
 			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })
