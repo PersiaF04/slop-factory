@@ -1,0 +1,20 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "BannerPoleB",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [6.273, 13.525, 3.2],
+        "CFrame": { "CFrame": { "position": [1.537, 6.763, 0.0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

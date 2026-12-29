@@ -1,0 +1,101 @@
+{
+ "className": "Model",
+ "properties": {
+  "WorldPivotData": {
+   "OptionalCFrame": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "orientation": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ]
+    ]
+   }
+  }
+ },
+ "children": [
+  {
+   "name": "SwingingKiteTailRope",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     3.88,
+     14.742,
+     0.892
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       -7.011,
+       0.012
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CollisionFidelity": "Box",
+    "PivotOffset": {
+     "CFrame": {
+      "position": [
+       -0.0,
+       7.011,
+       -0.012
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

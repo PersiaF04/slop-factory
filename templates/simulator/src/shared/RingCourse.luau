@@ -8,11 +8,14 @@ local rng = require("./Seeded")
 
 local RingCourse = {}
 
-RingCourse.RINGS = 20
-RingCourse.START = 15 -- seconds at the start hoop: a slow line runs dry by ring ~20, so time can win
-RingCourse.BONUS = 1.25 -- seconds a ring adds (a clean ring takes ~1.05 s)
-RingCourse.PERFECT = 0.5 -- more seconds for the inner circle
-RingCourse.GAP = 38 -- studs between rings
+-- #1756 upscale: 40 rings 50 apart in a 20..200 band (was 20, 38, 20..120): ~2,000 studs of
+-- course, 2.6x the length and 4x+ the sky box. The clock keeps its old shape (tests/RingCourse):
+RingCourse.RINGS = 40
+RingCourse.START = 37 -- seconds at the start hoop: a 2x-slow line runs dry by ring ~30, so time can win
+RingCourse.BONUS = 1.65 -- seconds a ring adds (a clean ring takes ~1.4 s; the old 1.25 for 1.05)
+RingCourse.PERFECT = 0.65 -- more seconds for the inner circle (scaled with BONUS)
+RingCourse.GAP = 50 -- studs between rings
+RingCourse.BAND = { 20, 200 } -- the sky band the rings climb in, studs above the start hoop
 RingCourse.SPEED = 36 -- the starter kite's glide (Rules): star times come from it
 RingCourse.INNER = 0.35 -- the perfect circle, as a share of the radius
 RingCourse.STARS = { 1.15, 1.4 } -- 3 and 2 stars: within this many times the clean line
@@ -25,16 +28,16 @@ export type Run = { next: number, combo: number, perfect: number, left: number }
 function RingCourse.course(seed: number, difficulty: number): Course
 	local d = math.clamp(difficulty, 1, 10)
 	local r = rng(seed + d * 7919)
-	local turn, climb = math.rad(8 + 5 * d), 3 + 2 * d -- the most a ring can bend, in yaw and studs
+	local turn, climb = math.rad(8 + 5 * d), 4 + 3 * d -- the most a ring can bend, in yaw and studs
 	local heading, x, y, z, length = 0, 0, 40, 0, 0
 	local rings = {}
 	for i = 1, RingCourse.RINGS do
 		heading += (r() * 2 - 1) * turn
 		local px, py, pz = x, y, z
 		x, z = x + math.sin(heading) * RingCourse.GAP, z + math.cos(heading) * RingCourse.GAP
-		y = math.clamp(y + (r() * 2 - 1) * climb, 20, 120)
+		y = math.clamp(y + (r() * 2 - 1) * climb, RingCourse.BAND[1], RingCourse.BAND[2])
 		length += math.sqrt((x - px) ^ 2 + (y - py) ^ 2 + (z - pz) ^ 2)
-		local ring: Ring = { x = x, y = y, z = z, r = math.max(6, 15 - 0.8 * d - 0.15 * i) }
+		local ring: Ring = { x = x, y = y, z = z, r = math.max(6, 15 - 0.8 * d - 0.075 * i) }
 		if d >= 3 and i % 4 == 0 then -- a swaying ring every fourth, from difficulty 3
 			ring.sway, ring.period = 4 + d, 3 + r() * 2
 		end

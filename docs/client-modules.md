@@ -86,9 +86,9 @@ local it mirrors):
 | 4322-4386 | Workshop | WorkshopView |
 | 4387-4514 | panel fx, PadNav, Notify Me, titles, top bar, PlazaHide, menu keys | TopbarView |
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
-| 4526-4538 | Kite Race | RaceView (exists) |
+| 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
 | 4540-4549 | Patchwork Climb | ObbyView |
-| 4551-4637 | Tangle duel bar | TangleView |
+| 4551-4637 | Tangle duel bar | TangleView (bar moved) |
 | 4639-4649 | Kite Dive | ui/DiveMount (exists) |
 | 4651-4654 | Critter Defence | DefenceView (exists) |
 | 4656-4711 | onboarding hint, tour, goal hints | TourView |
