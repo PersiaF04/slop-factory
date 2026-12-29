@@ -61,6 +61,19 @@ return function(t)
 		end
 	end)
 
+	t.test("the Defence tutor pill never shares the tray's band (#1893)", function()
+		for name in Fit.SCREENS do
+			local a = area(name)
+			local tutor, tray = Fit.rect(Slots.defenceTutor, a), Fit.rect(Slots.defenceTray, a)
+			-- TutorOverlay fixes the pill's height in px off the slot's anchor edge; the
+			-- bottom-anchored slot keeps that edge above the tray's top on every screen.
+			t.expect(
+				tutor.y + tutor.height <= tray.y,
+				`{name}: the tutor's bottom edge sits above the tray`
+			)
+		end
+	end)
+
 	t.test("Train sits at the bottom centre, clear of the jump button", function()
 		for _, screen in TOUCH do
 			local a, j = area(screen), jump(Fit.SCREENS[screen].viewport)

@@ -14,8 +14,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
+	local Config = require(Sim.Config)
 	local Icons = require(Sim.Icons)
 	local IconArt = require(script.Parent.ui.IconArt)
+	local Upgrade = require(script.Parent.ui.DefenceUpgrade)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local DeviceLayout = require(Framework.device.Layout)
 	local Tour = require(Sim.Tour)
@@ -193,6 +195,101 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		end,
 		adornee = drones.body,
 	})
+	-- The upgrade sheet (#1812): a `DefenceTower_<uid>` tap opens the bottom sheet for that
+	-- stand; every DefenceSync re-renders it while the tower row lives (a sell slides away).
+	local upRemote = remotes:WaitForChild("DefenceUpgrade") :: RemoteEvent
+	local forkRemote = remotes:WaitForChild("DefenceFork") :: RemoteEvent
+	local modeRemote = remotes:WaitForChild("DefenceMode") :: RemoteEvent
+	local sellRemote = remotes:WaitForChild("DefenceSell") :: RemoteEvent
+	local invRemote = remotes:WaitForChild("InventorySync") :: RemoteEvent
+	local openUid: string?, openSeq: number? = nil, nil
+	local inventory: any, lastState: any = {}, nil
+	local sheet = Upgrade.mount({
+		rbx = env.rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		motion = env.motion,
+		Fit = Fit,
+		layer = env.layers.get("Game"),
+		slot = Slots.defenceUpgrade,
+		defence = Defence,
+		forks = require(Sim.DefenceForks),
+		name = function(id: string): string
+			return Rules.petName(Config, id)
+		end,
+		icon = function(speciesId: string): any -- the medallion's paper-cut critter art
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = Theme },
+				Icons.tower(speciesId)
+			).frame
+		end,
+		tap = function(button: any, fn: () -> ())
+			button.Activated:Connect(fn)
+		end,
+		-- The deps get the species id; the open stand's seq is what the server keys by.
+		upgrade = function()
+			if openSeq then
+				upRemote:FireServer(openSeq)
+			end
+		end,
+		fork = function(_id: string, forkId: string)
+			if openSeq then
+				forkRemote:FireServer(openSeq, forkId)
+			end
+		end,
+		mode = function()
+			if openSeq then
+				modeRemote:FireServer(openSeq)
+			end
+		end,
+		sell = function()
+			if openSeq then
+				sellRemote:FireServer(openSeq)
+			end
+		end,
+	})
+	local function renderSheet(state: any)
+		local tower
+		for _, t in (state and state.towers) or {} do
+			if t.uid == openUid then
+				tower = t
+			end
+		end
+		if not tower then
+			openUid, openSeq = nil, nil
+			sheet.render(nil)
+			return
+		end
+		openSeq = tower.seq
+		local item = inventory[openUid]
+		local pet = item and Rules.pet(Config, item.id)
+		local bonus = (item and item.power) or (pet and pet.bonus) or 0
+		sheet.render(
+			Upgrade.stateOf(
+				tower,
+				(state.breeze or {})[me] or 0,
+				bonus,
+				me:GetAttribute("DefenceWarden") or 1
+			)
+		)
+	end
+	local function openTower(uid: string)
+		if not session.inRun() then
+			return
+		end
+		for _, t in (lastState and lastState.towers) or {} do
+			if t.uid == uid then
+				if t.owner == me then -- others' stands still show; only mine open for edits
+					openUid, openSeq = uid, t.seq
+					renderSheet(lastState)
+				end
+				return
+			end
+		end
+	end
+	invRemote.OnClientEvent:Connect(function(items: any)
+		inventory = items or {}
+	end)
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == "DefenceJoin" then
@@ -220,19 +317,23 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	end
 	sync.OnClientEvent:Connect(function(wire)
 		local state = require(Sim.DefenceKeys).decode(wire, me)
+		lastState = state
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		drones.render(state)
 		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
 		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
+		renderSheet(state)
 	end)
 	me.CharacterAdded:Connect(function()
 		session.reset()
+		openUid, openSeq, lastState = nil, nil, nil
 		hud.render(nil)
 		tutor.render(nil)
+		sheet.render(nil)
 	end)
-	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
+	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot, openTower) -- the pad/tray flow
 	require(script.Parent.DefenceCamera).mount(me, workspaceRoot) -- the run's board shot
 	return hud
 end
