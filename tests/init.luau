@@ -213,6 +213,7 @@ local SPECS = {
 	StarfallView = require("./StarfallView.spec"),
 	RaceRound = require("./RaceRound.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
+	ObbyRun = require("./ObbyRun.spec"),
 	Juice = require("./Juice.spec"),
 	MinigameHub = require("./MinigameHub.spec"),
 	CritterClips = require("./CritterClips.spec"),
