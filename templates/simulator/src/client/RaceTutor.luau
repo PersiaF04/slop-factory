@@ -1,19 +1,21 @@
 --!strict
 -- RaceTutor (#1756 R-TUTOR): first-run ghost guide + TutorOverlay for the Sky Race.
 local RaceTutor = {}
+-- The slim pill fits ~13 chars at the phone's 14 px floor (#1902 R15).
 RaceTutor.TEXT = table.freeze({
-	steer = "Turn toward the glowing ring",
-	ring = "Fly through rings in order",
-	boost = "Tap BOOST when charged",
+	steer = "Steer to ring",
+	ring = "Fly the rings",
+	boost = "Tap BOOST",
 	skip = "Skip",
 })
 RaceTutor.TUTOR_SECS = 12 -- the whole tutorial caps out: it suppresses
 -- off-course flags while it shows, so it can't sit forever (#1902 R13)
+-- No aims anywhere: the screen reticle covered mid-screen / keep zones — the next
+-- ring's glow and the 3D RaceGuide point at the gate instead (#1902 R15).
 RaceTutor.STEPS = table.freeze({
-	{ id = "steer", text = RaceTutor.TEXT.steer, aim = "nextRing", ["until"] = "steer" },
-	{ id = "ring", text = RaceTutor.TEXT.ring, aim = "nextRing", ["until"] = "ring" },
-	{ id = "boost", text = RaceTutor.TEXT.boost, ["until"] = "boost" }, -- no aim: the
-	-- arrow/ring over BOOST covered the keep zone in the #1902 R13 capture
+	{ id = "steer", text = RaceTutor.TEXT.steer, ["until"] = "steer" },
+	{ id = "ring", text = RaceTutor.TEXT.ring, ["until"] = "ring" },
+	{ id = "boost", text = RaceTutor.TEXT.boost, ["until"] = "boost" },
 } :: { any })
 function RaceTutor.shouldRun(sync: any): boolean
 	local done = type(sync) == "table" and type(sync.done) == "table" and sync.done.race == true
@@ -66,8 +68,8 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	local Players = game:GetService("Players")
 	local Sim, Fw = RS.Simulator, RS.Framework
 	local S, track, Theme = require(Sim.RaceTrack), require(Sim.RaceTracks)[1], require(Sim.Theme)
-	local layer, panels = env.layers.get("Game"), env.layers.get("Panels")
-	local origin, lapLen, nextI = S.origin(pad, CFrame), S.length(track), 1
+	local layer = env.layers.get("Game")
+	local origin, lapLen = S.origin(pad, CFrame), S.length(track)
 	local function toW(p: any)
 		return origin * Vector3.new(p.x, p.y, p.z)
 	end
@@ -76,40 +78,25 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		name = "RaceTutor",
 		Theme = Theme,
 		tokens = Theme.base,
-		motion = env.motion,
 		phone = require(Fw.device.Device).read().smallScreen,
 		Fit = require(Fw.device.Fit),
-		slot = require(Sim.Slots).raceTutor, -- the narrow pill: clear of the boost zone
+		slot = require(Sim.Slots).raceTutor, -- the slim pill: clear of the boost zone
 		layer = layer,
-		place = require(Sim.Tour).place,
-		idle = env.idle,
-		aim = function(n: string)
-			return if n == "raceBoost" then panels:FindFirstChild("RaceBoost", true) else nil
-		end,
-		world = function(n: string)
-			return if n == "nextRing" then toW(S.ring(track, nextI)) else nil
-		end,
-		project = function(pos: Vector3): (number, number, boolean)
-			local cam = workspace.CurrentCamera
-			if not cam then
-				return 0, 0, false
-			end
-			local p, on = cam:WorldToViewportPoint(pos)
-			return p.X, p.Y, on
-		end,
-		onFrame = function(fn: () -> ())
-			return Run.RenderStepped:Connect(fn)
-		end,
+		slim = true, -- one dark line, no dots, no reticle deps (#1902 R15)
 	})
+	-- A kit-styled chip beside the pill: dark face, chalk rim, rounded corner.
 	local skip = Instance.new("TextButton")
 	skip.Name, skip.Visible = "RaceTutorSkip", false
 	skip.Text = RaceTutor.TEXT.skip
-	skip.AnchorPoint = Vector2.new(0.5, 0)
-	skip.Position = UDim2.fromScale(0.51, 0.19) -- device-check: ignore (skip chip beside the raceTutor pill)
-	skip.Size, skip.TextScaled = UDim2.fromScale(0.14, 0.06), true
-	skip.BackgroundColor3 = Color3.fromHex(Theme.base.paper)
-	skip.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "paper"))
+	skip.Position = UDim2.fromScale(0.355, 0.2) -- device-check: ignore (skip chip beside the raceTutor pill)
+	skip.Size, skip.TextScaled = UDim2.fromScale(0.075, 0.05), true
+	skip.BackgroundColor3 = Color3.fromHex(Theme.base.ink)
+	skip.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "ink"))
 	skip.FontFace, skip.Parent = Theme.font("label", Font, Enum), layer
+	Instance.new("UICorner", skip).CornerRadius = UDim.new(0, Theme.radius.small)
+	local edge = Instance.new("UIStroke")
+	edge.Color, edge.Thickness = Color3.fromHex(Theme.base.chalk), Theme.stroke.regular
+	edge.Parent = skip
 	Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(44, 44)
 	Instance.new("UITextSizeConstraint", skip).MinTextSize = 14
 	local ghost = Instance.new("Part")
@@ -140,7 +127,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(st: any)
 		if type(st) == "table" and st.id == "race" then
 			local was, nxt = racing, math.clamp(st.next or 1, 1, S.CHECKPOINTS)
-			racing, nextI = st.phase == "racing", nxt
+			racing = st.phase == "racing"
 			if racing ~= was then
 				if racing then
 					run, ghostU, lap, nextCp = RaceTutor.new(), 0, st.lap or 1, nxt

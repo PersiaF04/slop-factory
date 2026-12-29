@@ -189,11 +189,9 @@ local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the c
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
--- Sky Race's tutor pill (#1902 R13): a slim top-LEFT pill under the minimap —
--- the 0.7w bottom bar read as the old wide white bar over the bottom 70% and
--- its aim ring sat on BOOST. Two wrapped lines cover the 28-char longest step.
-local raceTutor = slot(0.4, 0.12, 0.02, 0.17, 0, 0, 15) -- "Turn toward the"
-raceTutor.text[2] = 2 -- wraps a second line inside the fixed pill height
+-- Sky Race's tutor pill (#1902 R15): a slim dark one-liner under the minimap,
+-- max 0.32 of the width — 13 chars is what a phone's 14 px floor fits there.
+local raceTutor = slot(0.32, 0.06, 0.02, 0.085, 0, 0, 13) -- "Steer to ring"
 -- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
 -- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
 local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"

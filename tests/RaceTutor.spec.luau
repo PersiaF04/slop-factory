@@ -42,7 +42,13 @@ return function(t)
 		local g = view:find("TutorOverlay", 1, true)
 			and view:find('env.layers.get("Game")', 1, true)
 		t.expect(m and g and not view:find('"HUD"', 1, true))
-		t.expect(view:find("TutorialSync", 1, true) and view:find('"RaceBoost"', 1, true))
+		t.expect(view:find("TutorialSync", 1, true))
+		t.expect(
+			view:find("slim = true", 1, true)
+				and not view:find("aim = function", 1, true)
+				and not view:find("project = function", 1, true),
+			"the slim pill mounts with no screen reticle deps"
+		)
 		t.expect(fly:find("onRaceTutor", 1, true) and rv:find("onRaceTutor", 1, true))
 		t.expect(
 			view:find("TUTOR_SECS", 1, true) and view:find("RaceTutor.timeout(", 1, true),

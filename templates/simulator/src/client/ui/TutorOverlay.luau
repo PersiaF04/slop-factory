@@ -32,32 +32,43 @@ function TutorOverlay.mount(d: any)
 	)
 	d.Fit.apply(root, d.slot)
 	-- The slot's height fits one line; the pill keeps the slot's width but takes a
-	-- fixed height for two wrapped lines, re-asserted on every render.
-	local pill = if d.phone then 62 else 72
+	-- fixed height for two wrapped lines (a single slim line when d.slim),
+	-- re-asserted on every render.
+	local pill = if d.slim then 34 elseif d.phone then 62 else 72
 	root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, pill) -- device-check: ignore (two lines of tutorial text)
 	local face
-	for i, tone in { "kraft", "paper" } do
+	if d.slim then -- the slim variant: one dark line, no dots row (#1902 R15)
 		face = new("Frame", {
-			Name = if i == 1 then "Kraft" else "Paper",
+			Name = "Dark",
 			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromOffset(0, if i == 1 then 3 else 0), -- device-check: ignore (the sheet's drop)
-			BackgroundColor3 = hex(tokens[tone]),
+			BackgroundColor3 = hex(tokens.ink),
 		}, root)
-		round(face, Theme.radius.small, if i == 2 then Theme.stroke.regular else nil)
+		round(face, Theme.radius.small)
+		new("UIStroke", { Color = hex(tokens.chalk), Thickness = Theme.stroke.hairline }, face)
+	else
+		for i, tone in { "kraft", "paper" } do
+			face = new("Frame", {
+				Name = if i == 1 then "Kraft" else "Paper",
+				Size = UDim2.fromScale(1, 1),
+				Position = UDim2.fromOffset(0, if i == 1 then 3 else 0), -- device-check: ignore (the sheet's drop)
+				BackgroundColor3 = hex(tokens[tone]),
+			}, root)
+			round(face, Theme.radius.small, if i == 2 then Theme.stroke.regular else nil)
+		end
 	end
 	local line = new("TextLabel", {
 		Name = "Line",
-		Size = UDim2.fromScale(0.94, 0.74),
-		Position = UDim2.fromScale(0.03, 0.02), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.94, if d.slim then 1 else 0.74),
+		Position = UDim2.fromScale(0.03, if d.slim then 0 else 0.02), -- device-check: ignore (inside the pill)
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-		TextScaled = true, -- wraps to a second line rather than truncating
-		TextWrapped = true,
-		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		TextScaled = true, -- wraps to a second line rather than truncating (slim: one line)
+		TextWrapped = not d.slim,
+		TextColor3 = hex(Theme.textOn(tokens, if d.slim then "ink" else "paper")),
 	}, face)
 	new("UITextSizeConstraint", {
 		MinTextSize = 14,
-		MaxTextSize = Theme.size("heading", d.phone),
+		MaxTextSize = if d.slim then 14 else Theme.size("heading", d.phone),
 	}, line)
 	local dots = {} :: { any }
 	for i = 1, 8 do -- the longest scripted run so far has four steps
@@ -179,7 +190,7 @@ function TutorOverlay.mount(d: any)
 		line.Text = step.text or ""
 		-- The row centres on `of`, dot 1 leftmost, so progress lights left to right.
 		for i, dot in dots do
-			local on = step.of ~= nil and i <= step.of
+			local on = not d.slim and step.of ~= nil and i <= step.of
 			dot.Visible = on
 			if on then
 				dot.Position = UDim2.fromScale(0.5 + (i - (step.of + 1) / 2) * 0.09, 0.86) -- device-check: ignore (centred row in the pill)
