@@ -229,6 +229,20 @@ return function(t)
 		t.expect(d > 100, "each shot looks down-course")
 	end)
 
+	t.test(
+		"chaseLook rides the heading; the ring nudges only inside its cone (#1902 R11)",
+		function()
+			local at, d = p(0, 40, 0), p(0, 0, -1)
+			local straight = R.chaseLook(at, d, p(0, 40, -60)) -- dead ahead
+			t.expect(straight.z == -40 and straight.y == 40, "40 studs along the heading")
+			local biased = R.chaseLook(at, d, p(0, 50, -60)) -- inside the cone, above
+			t.expect(biased.y > 40 and biased.y < 42, `a ~15% lift: {biased.y}`)
+			t.expect(biased.z < -39.9 and biased.z > -40.1, `still ~40 ahead: {biased.z}`)
+			local behind = R.chaseLook(at, d, p(0, 40, 60)) -- outside the cone
+			t.expect(behind.z == -40 and behind.y == 40, "a ring off the cone pulls nothing")
+		end
+	)
+
 	t.test("rings sit inside the cross-section, off the centreline", function()
 		local spread = 0
 		for k = 1, R.CHECKPOINTS do

@@ -233,6 +233,23 @@ function RaceTrack.returnTo(track: Track, k: number): P
 	return RaceTrack.ring(track, k - 1)
 end
 
+-- The chase camera's look target (#1902 R11): 40 studs along the heading, the
+-- direction blended at most 15% toward the next ring — and only while the ring
+-- stays within ~±35 degrees of the heading, so a turn never drags the kite
+-- off-frame (`d` is the unit heading).
+function RaceTrack.chaseLook(at: P, d: P, ring: P): P
+	local ux, uy, uz = d.x, d.y, d.z
+	local rx, ry, rz = ring.x - at.x, ring.y - at.y, ring.z - at.z
+	local l = math.sqrt(rx * rx + ry * ry + rz * rz)
+	if l >= 1e-6 and (d.x * rx + d.y * ry + d.z * rz) / l >= 0.819 then -- cos(35 deg)
+		local wx, wy, wz =
+			ux * 0.85 + rx / l * 0.15, uy * 0.85 + ry / l * 0.15, uz * 0.85 + rz / l * 0.15
+		local wl = math.sqrt(wx * wx + wy * wy + wz * wz)
+		ux, uy, uz = wx / wl, wy / wl, wz / wl
+	end
+	return { x = at.x + ux * 40, y = at.y + uy * 40, z = at.z + uz * 40 }
+end
+
 -- The intro flyover (#1902 R9): `n` shots `lift` studs above the spline, each
 -- looking down-course — the camera's sweep of the course before GO.
 function RaceTrack.flyover(track: Track, n: number, lift: number): { { eye: P, look: P } }

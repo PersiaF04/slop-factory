@@ -50,6 +50,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local held = { left = 0, right = 0, up = 0, down = 0 }
 	local stickX, stickY = 0, 0 -- the gamepad's left stick, analog
 	local far, lastInput, grace = 0, 0, 0 -- stray clock; input clock; post-respawn grace
+	-- The chase cam's smoothed eye/look, a hard-snap flag, and the last frame's
+	-- spot for the teleport check (#1902 R11).
+	local camPos: Vector3?, camLook: Vector3?, snapCam, lastAt: Vector3? = nil, nil, false, nil
 	local trackP = table.clone(RaceTracks[1])
 	trackP.points = {}
 	for i, w in track do
@@ -91,6 +94,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		-- racer on it, not on the bare spline (#1902 R11).
 		pos, base = track[1], CFrame.lookAt(track[1], cps[nextI])
 		far, stickX, stickY, grace = 0, 0, 0, RaceFly.GRACE
+		snapCam = true -- GO / a re-park re-seats the camera hard, no lerp (#1902 R11)
 	end
 	local function rootPart(): BasePart?
 		local character = player.Character
@@ -185,7 +189,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		if cam then
 			cam.CameraType = Enum.CameraType.Custom
 			cam.CameraSubject = character and character:FindFirstChildOfClass("Humanoid")
+			cam.FieldOfView = 70
 		end
+		camPos, camLook, lastAt = nil, nil, nil -- the next arm snaps fresh (#1902 R11)
 	end
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
 		if type(state) ~= "table" or state.id ~= "race" then
@@ -317,6 +323,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					face = base :: CFrame
 					d = face.LookVector
 					grace = RaceFly.GRACE
+					snapCam = true -- a respawn re-seats the camera hard (#1902 R11)
 				end
 				-- Attributes the race HUD reads (names agreed with the R-HUD lane):
 				-- grace keeps wrong-way/missed quiet right after a seat (#1902 R11).
@@ -364,8 +371,30 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					cam.CFrame = CFrame.lookAt(eye, look)
 					introSeen = introSeen or pose.done
 				else
-					local want = CFrame.lookAt(at - d * 9 + Vector3.new(0, 4, 0), cps[nextI])
-					cam.CFrame = cam.CFrame:Lerp(want, math.min(1, dt * 8))
+					-- The chase (#1902 R11): behind the flight and looking ALONG it —
+					-- the old aim-at-the-ring swung sideways the moment the heading
+					-- left the ring line ("camera angle is fucked"). chaseLook only
+					-- biases toward the ring inside its cone; position and rotation
+					-- lerp apart so turns stay smooth but never lose the kite.
+					local eye = at - d * 12 + Vector3.new(0, 4, 0)
+					local lk = S.chaseLook(
+						{ x = at.X, y = at.Y, z = at.Z },
+						{ x = d.X, y = d.Y, z = d.Z },
+						{ x = cps[nextI].X, y = cps[nextI].Y, z = cps[nextI].Z }
+					)
+					local look = Vector3.new(lk.x, lk.y + 3, lk.z) -- the kite sits a touch low
+					local jumped = lastAt ~= nil and (at - (lastAt :: Vector3)).Magnitude > 100
+					if snapCam or jumped or camPos == nil or camLook == nil then
+						camPos, camLook, snapCam = eye, look, false
+					else
+						local cp, cl = camPos :: Vector3, camLook :: Vector3
+						camPos = cp + (eye - cp) * math.min(1, dt * 10)
+						camLook = cl + (look - cl) * math.min(1, dt * 6)
+					end
+					cam.CFrame = CFrame.lookAt(camPos :: Vector3, camLook :: Vector3)
+					cam.FieldOfView = 70
+						+ math.max(0, (player:GetAttribute("RaceSpeed") or 1) - 1) * 24
+					lastAt = at
 				end
 			end
 		end
