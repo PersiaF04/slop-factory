@@ -2,8 +2,10 @@
 -- server's own samples, a teleport ends the run unpaid, the flare is graded by the server's
 -- height, and the landing pays once and posts to the board.
 local DiveScore = require("../templates/simulator/src/shared/DiveScore")
+local DiveTutor = require("../templates/simulator/src/client/ui/DiveTutor")
 local KiteDive = require("../templates/simulator/src/server/KiteDive")
 local Skydive = require("../templates/simulator/src/shared/Skydive")
+local Tutorials = require("../templates/simulator/src/shared/Tutorials")
 
 local SPEC = {
 	from = "peak",
@@ -169,6 +171,43 @@ return function(t)
 		local done = w.last("end")
 		t.expect(done and not done.landed and done.rings == 0 and done.grade == "late", "out")
 		t.expect(w.paid.ana == 10 * 1 * 2 * 0.25, "the miss rate")
+	end)
+
+	t.test("a first dive is guided, saved and carded through the hub", function()
+		local w, finished = world(), nil
+		local save = { tutorials = {} }
+		local api = Tutorials.new({
+			save = function()
+				return save
+			end,
+			push = function() end,
+		})
+		local hub = {
+			begin = function()
+				return true
+			end,
+			finish = function(_, _, run)
+				finished = run
+			end,
+		}
+		w.dive.wire(api, hub, "Breeze")
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		t.expect(w.dive.start("ana"), "the prompt entry locks the guided run")
+		local start = w.last("start")
+		t.expect(start.seed == Skydive.PRACTICE_SEED, "the easy fixed seed")
+		local ring = Skydive.path(SPEC, w.where.ana, LAND, start.seed)[1]
+		w.fly("ana", ring, 2)
+		w.fly("ana", { x = 0, y = 160, z = 300 }, 2)
+		w.dive.flare("ana")
+		w.fly("ana", { x = 2, y = 103, z = 301 }, 4)
+		w.fly("ana", { x = 2, y = 103, z = 301 }, 1)
+		t.expect(save.tutorials.dive == true, "Tutorials.finish saved the guided run")
+		t.expect(finished and finished.rewards[1].currency == "Breeze", "the result card's reward")
+		t.expect(w.paid.ana == nil and w.last("end").tutorial == true, "hub-paid")
+		local step = { id = "flare", text = "Hold jump to flare before landing" }
+		t.expect(DiveTutor.line(step, "touch") == "Tap Open kite before landing")
+		t.expect(DiveTutor.line(step, "gamepad") == "Press A or R2 before landing")
+		t.expect(DiveTutor.line(step, "keyboard") == "Press Space or F before landing")
 	end)
 
 	t.test("the server wires the pad's prompt, the flare intent and a per-frame sample", function()

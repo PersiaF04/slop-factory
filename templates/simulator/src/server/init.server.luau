@@ -1793,6 +1793,7 @@ remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, 
 end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and (root :: BasePart).Position
@@ -1902,7 +1903,7 @@ if (Config :: any).dive then
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
 	end
-	local dive = require(script.KiteDive).new(
+	dive = require(script.KiteDive).new(
 		diveSpec,
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
@@ -2115,6 +2116,13 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
+if dive then -- the guided first dive's result card; Again is an instant lift back up
+	dive.wire(tutorials, _minigameHub, Config.train.currency)
+	_minigameHub.register("dive", {
+		stars = { 400, 700, 950 },
+		again = dive.retry,
+	})
+end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
 -- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the

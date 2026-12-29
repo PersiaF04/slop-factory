@@ -98,7 +98,9 @@ function DiveHud.start(deps: Deps): any
 		elseif kind == "end" then
 			finish()
 			if not payload.cancelled then
-				card.result(payload)
+				if not payload.tutorial then -- the guided run cards through MinigameResult instead
+					card.result(payload)
+				end
 				deps.cue(if payload.landed then "levelUp" else "needMore")
 				deps.cameraFx.shake(if payload.landed then 0.6 else 0.3) -- the touchdown
 			end

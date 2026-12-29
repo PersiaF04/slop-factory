@@ -21,6 +21,9 @@ export type Deps = {
 	send: (player: Player, kind: string, payload: any) -> (), -- DiveSync to one player
 	broadcast: (kind: string, payload: any) -> (), -- DiveSync to everyone
 	session: any?, -- shared/MinigameSession: marks the diver "in a game" (plaza HUD hides)
+	tutorial: any?, -- shared/Tutorials' server API, wired after init.server builds it
+	hub: any?, -- server/MinigameHub, wired then too
+	currency: string?, -- the currency a guided run's ResultCard reward pays
 }
 
 KiteDive.STAND = 8 -- studs over the pad the character's root stands when on it
@@ -42,6 +45,11 @@ end
 
 function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	local self, runs, ready, dives = {}, {} :: { [Player]: any }, {} :: { [Player]: number }, {}
+	local function report(player: Player, event: string)
+		if deps.tutorial then
+			deps.tutorial.advance(player, "dive", event)
+		end
+	end
 
 	-- The prompt's start, beside the jump pad and off cooldown. Returns ok and why not.
 	function self.start(player: Player): (boolean, string?)
@@ -58,15 +66,24 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		if math.sqrt(dx * dx + dy * dy + dz * dz) > spec.pad + KiteDive.STAND then
 			return false, "not on the jump pad"
 		end
-		local seed = deps.seed()
+		-- A prompt entry locks the guided run too; enter() is true exactly while it is undone.
+		local guided = deps.tutorial ~= nil and deps.tutorial.enter(player, "dive") == true
+		local seed = if guided then Skydive.PRACTICE_SEED else deps.seed()
 		local drop = Skydive.drop(spec, land, jump)
 		local path = Skydive.path(spec, drop, land, seed)
 		runs[player] = { land = land, path = path, passed = {}, count = 0, t0 = now, still = 0 }
+		runs[player].tutorial = guided
+		local hub = guided and deps.hub
+		if hub and not hub.begin(player, "dive", "tutorial") then
+			runs[player] = nil
+			return false, "busy"
+		end
 		if deps.session then
 			deps.session.enter(player, "dive")
 		end
 		deps.place(player, drop, land)
-		deps.send(player, "start", { seed = seed, drop = drop, land = land })
+		deps.send(player, "start", { seed = seed, drop = drop, land = land, tutorial = guided })
+		report(player, "launch")
 		return true, nil
 	end
 
@@ -79,12 +96,14 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		run.flare = at.y - run.land.y
 		local grade = DiveScore.grade(spec, run.flare)
 		deps.send(player, "flare", grade)
+		report(player, "flare")
 		return grade
 	end
 
 	local function finish(player: Player, run: any, landed: boolean)
 		runs[player] = nil
-		if deps.session then
+		local hub = run.tutorial and deps.hub
+		if deps.session and not hub then
 			deps.session.leave(player, "dive")
 		end
 		local now = deps.now()
@@ -92,7 +111,15 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		local result =
 			{ rings = run.count, grade = DiveScore.grade(spec, run.flare), landed = landed }
 		local breeze = DiveScore.payout(spec, result, deps.gain(player))
-		if breeze > 0 then
+		if deps.tutorial then -- landing the guided run flags it even when a step was missed
+			deps.tutorial.finish(player, "dive")
+		end
+		if hub then
+			hub.finish(player, "dive", {
+				score = DiveScore.score(result),
+				rewards = { { currency = deps.currency, amount = breeze } },
+			})
+		elseif breeze > 0 then
 			deps.pay(player, breeze)
 		end
 		local entry = { name = deps.name(player), score = DiveScore.score(result), at = now }
@@ -103,6 +130,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			grade = result.grade,
 			landed = landed,
 			breeze = breeze,
+			tutorial = run.tutorial,
 		})
 		deps.broadcast("board", DiveScore.top(spec, dives))
 	end
@@ -143,6 +171,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 					if not run.passed[i] and Skydive.crosses(last, at, ring, spec.rings.radius) then
 						run.passed[i], run.count = true, run.count + 1
 						deps.send(player, "ring", i)
+						report(player, "ring")
 					end
 				end
 				local dx, dy, dz = at.x - last.x, at.y - last.y, at.z - last.z
@@ -162,6 +191,23 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	function self.board(): { any }
 		dives = DiveScore.recent(spec, dives, nil, deps.now())
 		return DiveScore.top(spec, dives)
+	end
+
+	function self.wire(api: any, hub: any, currency: string)
+		deps.tutorial, deps.hub, deps.currency = api, hub, currency
+	end
+
+	function self.retry(player: Player): boolean
+		local jump, land = deps.jump(), deps.land()
+		if not (jump and land and deps.at(player)) then
+			return false
+		end
+		ready[player] = nil
+		if deps.hub then -- the replay is a normal dive, outside the guided session
+			deps.hub.leave(player)
+		end
+		deps.place(player, jump, land)
+		return self.start(player)
 	end
 
 	function self.leave(player: Player)
