@@ -181,7 +181,9 @@ return function(t)
 			save = function()
 				return save
 			end,
-			push = function() end,
+			push = function(_, p)
+				save.step = (p.step or {}).id or save.step
+			end,
 		})
 		w.dive.wire(api)
 		w.where.ana = { x = 2004, y = 238, z = 300 }
@@ -200,6 +202,7 @@ return function(t)
 		t.expect(save.tutorials.dive == true, "Tutorials.finish saved the guided run")
 		local ended = w.last("end")
 		t.expect(ended.score == 450 and ended.tutorial == true, "the card payload's score")
+		t.expect(save.step == "land", "a flare before the band still reaches the landing cue")
 		t.expect(w.paid.ana ~= nil, "paid")
 		local step = { id = "flare", text = "Hold jump to flare before landing" }
 		t.expect(DiveTutor.line(step, "touch") == "Tap Open kite before landing")

@@ -174,6 +174,9 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			end
 			if at.y - run.land.y <= spec.flare.good[2] then
 				report(player, "band") -- the coach's cue inside the good flare band
+				if run.flare then -- a flare spent before the cue still counts for the coach
+					report(player, "flare")
+				end
 			end
 			local still = run.still + run.gap -- no news counts as rest: a body at rest goes quiet
 			local clock = elapsed - (if run.tutorial then spec.limit * 0.5 else 0)
