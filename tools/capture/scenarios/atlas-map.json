@@ -1,0 +1,17 @@
+{
+	"title": "Sky Atlas map open",
+	"setup": [
+		{"name": "open the Atlas map", "datamodel": "Client", "luau": [
+			"local gui = player():WaitForChild(\"PlayerGui\", 10)",
+			"local map = waitFor(function() return gui:FindFirstChild(\"AtlasMap\", true) end, 5)",
+			"if not map then return false, \"no AtlasMap in PlayerGui (not mounted in this build?)\" end",
+			"if map:IsA(\"GuiObject\") then map.Visible = true elseif map:IsA(\"LayerCollector\") then map.Enabled = true end"
+		]}
+	],
+	"assert": [
+		{"name": "Atlas map visible", "datamodel": "Client", "luau": [
+			"local map = player().PlayerGui:FindFirstChild(\"AtlasMap\", true)",
+			"return map ~= nil and (not map:IsA(\"GuiObject\") or map.Visible), \"AtlasMap shown\""
+		]}
+	]
+}

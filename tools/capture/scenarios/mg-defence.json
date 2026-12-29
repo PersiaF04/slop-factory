@@ -1,0 +1,10 @@
+{
+	"title": "Critter Defence entry",
+	"setup": [
+		{"name": "Go defence", "datamodel": "Client", "luau": "return go(\"defence\")"}
+	],
+	"assert": [
+		{"name": "server root near DefencePad", "datamodel": "Server", "luau": "return near(\"DefencePad\", 40)"}
+	],
+	"wait": 3
+}
