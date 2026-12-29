@@ -40,7 +40,7 @@ return function(t)
 	t.test("parks facing the first ring; respawns seat on course (#1902 R5+R11)", function()
 		local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
 		t.expect(
-			fly:find("CFrame.lookAt(track[1], cps[nextI])", 1, true) ~= nil,
+			fly:find("CFrame.lookAt(at_, cps[nextI])", 1, true) ~= nil,
 			"the park faces the first ring's offset centre, not the bare spline"
 		)
 		t.expect(
@@ -53,14 +53,20 @@ return function(t)
 		)
 		t.expect(fly:find("if wantArm then", 1, true) ~= nil, "the frame loop retries a late rig")
 		t.expect(
-			fly:find("S.returnTo(trackP, nextI)", 1, true) ~= nil,
-			"a stray respawns at the last gate - the line for ring 1, never ring N"
+			fly:find("S.seat(trackP, nextI)", 1, true) ~= nil,
+			"a stray re-seats ~70 studs before the required gate, never on its plane"
 		)
 		t.expect(
 			fly:find("grace = RaceFly.GRACE", 1, true) and fly:find("NUDGE_HOT", 1, true) ~= nil,
 			"a seat gets the grace window with a hot nudge"
 		)
 		t.expect(fly:find("RaceFly.LEAN", 1, true) ~= nil, "the prone glide pose")
+		t.expect(
+			fly:find("KiteMeshes", 1, true) ~= nil
+				and fly:find("WeldConstraint", 1, true) ~= nil
+				and fly:find("KiteLocker.tierIndex", 1, true) ~= nil,
+			"the equipped tier kite welds massless under the rig - a hang-glider"
+		)
 		t.expect(
 			fly:find("Thumbstick1", 1, true) ~= nil and fly:find("RaceFly.BANK", 1, true) ~= nil,
 			"the stick steers; the rig banks into the turn"

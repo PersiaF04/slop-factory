@@ -187,6 +187,10 @@ local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the c
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+-- Sky Race's tutor pill (#1902 R11): left-anchored, right edge 0.72 — the old
+-- centred mgTutor bar ran under the BOOST/jump zone (the right ~200 px on
+-- 800x360) with a white box behind it. 0.7w fits 30 chars at phone minText.
+local raceTutor = slot(0.7, 0.075, 0.02, 0.68, 0, 0, 30) -- "Turn toward the glowing ring"
 -- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
 -- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
 local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
@@ -196,7 +200,7 @@ local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
-for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle, raceTutor } do
 	s.overlay, s.group = true, "front"
 end
 -- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name, Falls chip and live
@@ -334,6 +338,7 @@ return {
 	mgResult = mgResult,
 	mgCatch = mgCatch,
 	mgTutor = mgTutor,
+	raceTutor = raceTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
 	mgTangle = mgTangle,

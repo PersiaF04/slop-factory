@@ -222,15 +222,15 @@ function RaceTrack.missed(track: Track, k: number, p: P): boolean
 	return past > track.radius
 end
 
--- Where a stray respawns: at the last gate's ring — for ring 1 that's the start
--- line, NOT ring N (ring k - 1 wraps to the course's end: a full lap ahead and a
--- chord back across the loop, the ~6 s respawn -> wrong-way -> return cycle
--- captured on #1902 R11).
-function RaceTrack.returnTo(track: Track, k: number): P
-	if k <= 1 then
-		return RaceTrack.at(track, 0)
-	end
-	return RaceTrack.ring(track, k - 1)
+-- The GO / stray-respawn seat (#1902 R11): ~SEAT_BACK studs BEFORE the required
+-- ring along the closed spline — never on or past its gate plane, so a hands-off
+-- racer flies through it and the server counts the pass. Seating ON the gate was
+-- the live ~6 s respawn loop: at the plane facing an offset centre sent the kite
+-- sideways off the tube, and ring 1's pass never scored.
+RaceTrack.SEAT_BACK = 70 -- studs before the gate
+function RaceTrack.seat(track: Track, k: number): P
+	local back = RaceTrack.SEAT_BACK / RaceTrack.length(track)
+	return RaceTrack.at(track, (k - 1) / RaceTrack.CHECKPOINTS - back)
 end
 
 -- The chase camera's look target (#1902 R11): 40 studs along the heading, the

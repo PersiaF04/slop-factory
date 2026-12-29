@@ -133,14 +133,16 @@ function RaceHud.new(d: any)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 	}, d.layer("Game"))
+	-- The racer strip is a slim bar hung under the strip row — it shares the row's
+	-- scale and show/hide, no second dot row floating mid-screen (#1902 R11).
 	local minimap = new("Frame", {
 		Name = "RaceMinimap",
-		AnchorPoint = topC,
-		Position = UDim2.fromScale(0.5, 0.02),
-		Size = UDim2.fromScale(0.42, 0.055),
+		AnchorPoint = V2.new(0, 0),
+		Position = UDim2.fromOffset(0, 36), -- device-check: ignore (px strip art like the row)
+		Size = UDim2.fromOffset(268, 6), -- device-check: ignore (the slim dot bar)
 		BackgroundColor3 = hex("ink"),
 		BackgroundTransparency = 0.35,
-	}, overlay)
+	}, row)
 	plate(minimap, Theme.stroke.hairline)
 	local dots = {}
 	for i = 1, RaceHud.RACERS do
@@ -155,11 +157,13 @@ function RaceHud.new(d: any)
 		new("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
 		dots[i] = dot
 	end
+	-- One small banner at a time in the top band — never the centre of the view
+	-- (#1902 R11: missed + wrong-way stacked mid-screen before).
 	local alerts = new("Frame", {
 		Name = "RaceAlerts",
 		AnchorPoint = topC,
-		Position = UDim2.fromScale(0.5, 0.095),
-		Size = UDim2.fromScale(0.42, 0.3),
+		Position = UDim2.fromScale(0.5, 0.02),
+		Size = UDim2.fromScale(0.34, 0.16),
 		BackgroundTransparency = 1,
 	}, overlay)
 	new("UIListLayout", {
@@ -230,11 +234,16 @@ function RaceHud.new(d: any)
 	function api.step(clock: number)
 		pips.step(clock) -- the next checkpoint's dot pulses
 		local read = if live then d.attr else nil
-		local missed = read ~= nil and read("RaceMissed") == true
-		local wrong = read ~= nil and read("RaceWrongWay") == true
+		-- The tutorial teaches steering into the same frame the flags fire on —
+		-- hush them while it runs; wrong way outranks a miss (#1902 R11).
+		local tut = read ~= nil and read("RaceTutorial") == true
+		local missed = read ~= nil and read("RaceMissed") == true and not tut
+		local wrong = read ~= nil and read("RaceWrongWay") == true and not tut
 		local ret = if read then read("RaceReturn") else nil
 		local hasRet = type(ret) == "number"
-		missedB.Visible, wrongB.Visible, retB.Visible = missed, wrong, hasRet
+		wrongB.Visible = wrong
+		missedB.Visible = missed and not wrong
+		retB.Visible = hasRet
 		if hasRet then
 			retB.Text = string.format(text.returnTo, math.max(1, math.ceil(ret)))
 		end

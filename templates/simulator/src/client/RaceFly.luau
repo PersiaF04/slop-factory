@@ -4,9 +4,9 @@
 -- replicates) flies at RaceTrack.SPEED x the RaceSpeed attribute, steered by held
 -- binds, a stick or swipes: input rotates the heading itself, so the player owns
 -- the race. A tiny idle nudge toward the next ring is the only assist; a stray
--- past 6 radii or 250 studs for 3 s respawns at the last ring (a countdown
--- first, never a silent snap). The end puts them back on the pad; the server
--- owns every pass and bounds the reported path.
+-- past 6 radii or 250 studs for 3 s re-seats ~70 studs before the required ring
+-- (a countdown first, never a silent snap). The end puts them back on the pad;
+-- the server owns every pass and bounds the reported path.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -90,15 +90,67 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	-- Park at the mouth — set at arm and re-asserted on the first racing sync, so a
 	-- late arm or mid-count respawn can't strand the run off the line (#1902 R5).
 	local function park()
-		-- Face the first ring's offset centre — GO and every re-park seat the
-		-- racer on it, not on the bare spline (#1902 R11).
-		pos, base = track[1], CFrame.lookAt(track[1], cps[nextI])
+		-- Seat ~70 studs BEFORE the required ring's gate, facing its offset
+		-- centre — a hands-off GO flies through it and the pass counts (#1902 R11).
+		local s = S.seat(trackP, nextI)
+		local at_ = Vector3.new(s.x, s.y, s.z)
+		pos, base = at_, CFrame.lookAt(at_, cps[nextI])
 		far, stickX, stickY, grace = 0, 0, 0, RaceFly.GRACE
 		snapCam = true -- GO / a re-park re-seats the camera hard, no lerp (#1902 R11)
 	end
 	local function rootPart(): BasePart?
 		local character = player.Character
 		return character and character:FindFirstChild("HumanoidRootPart") :: BasePart
+	end
+	local kiteM: Model? = nil -- the equipped kite slung under the rig (#1902 R11)
+	-- With no KiteRig or glide animation, the read is a hang-glider: the player's
+	-- tier kite welded massless under the root so it rides the prone pose.
+	local function mountKite(root: BasePart, on: boolean)
+		if kiteM then
+			kiteM:Destroy()
+			kiteM = nil
+		end
+		if not on then
+			return
+		end
+		local store = ReplicatedStorage:FindFirstChild("KiteMeshes")
+		local tiersM = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
+		if not (store and tiersM) then
+			return -- a game without kite art flies the bare rig
+		end
+		-- A game's own shared module (games/<slug>/shared) — optional, and the
+		-- checker can't path it: pcall-require like an asset probe (#1146).
+		local ok, KiteTiers = pcall(require, tiersM)
+		if not (ok and type(KiteTiers) == "table" and KiteTiers.TIERS) then
+			return
+		end
+		local list = (KiteTiers :: any).TIERS
+		local KiteLocker = require(ReplicatedStorage.Simulator.KiteLocker)
+		local tier = list[KiteLocker.tierIndex(list, player:GetAttribute("Upgrade") or 0)]
+		local src = tier and tier.mesh and store:FindFirstChild(tier.mesh)
+		if not (src and src:IsA("Model")) then
+			return
+		end
+		local m = src:Clone() :: Model
+		pcall(function() -- cap the wing span ~8 studs whatever the art ships
+			local _, size = m:GetBoundingBox()
+			if math.max(size.X, size.Y, size.Z) > 8 then
+				m:ScaleTo(8 / math.max(size.X, size.Y, size.Z))
+			end
+		end)
+		m:PivotTo(root.CFrame * CFrame.new(0, -2.6, 0))
+		for _, pt in m:GetDescendants() do
+			if pt:IsA("BasePart") then
+				pt.Anchored, pt.CanCollide, pt.Massless = false, false, true
+				pt.CanQuery, pt.CanTouch = false, false
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1, w.Parent = root, pt, pt
+			end
+		end
+		-- Parented inside the rig, not workspace: rig:PivotTo carries the kite
+		-- rigidly every frame; a workspace sibling would trail the weld a step
+		-- behind and stutter.
+		m.Parent, kiteM = root.Parent, m
 	end
 	local STEER = {
 		{
@@ -159,6 +211,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			-- replicate — every real racer read parked at the plaza.
 			humanoid.PlatformStand = true -- the kite carries you; the humanoid doesn't walk
 			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+			mountKite(root, true)
 			armed = true
 			park()
 			steer(true)
@@ -173,6 +226,10 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		end
 		armed, live = false, false
 		steer(false)
+		local root0 = rootPart()
+		if root0 then
+			mountKite(root0, false)
+		end
 		player:SetAttribute("RaceMissed", nil)
 		player:SetAttribute("RaceWrongWay", nil)
 		player:SetAttribute("RaceReturn", nil)
@@ -313,9 +370,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				local snap
 				snap, far = S.returnIn(far2, far, dt)
 				if snap then
-					-- returnTo keeps ring 1's respawn at the line — ring N was a lap
-					-- ahead, and the chord to ring 1 crossed the loop (#1902 R11).
-					local rp = S.returnTo(trackP, nextI)
+					-- Seat before the required gate, never on it — the old
+					-- at-the-ring respawn was the ~6 s wrong-way loop (#1902 R11).
+					local rp = S.seat(trackP, nextI)
 					local cp = Vector3.new(rp.x, rp.y, rp.z)
 					pos, far = cp, 0
 					at = cp

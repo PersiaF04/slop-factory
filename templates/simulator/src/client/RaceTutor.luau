@@ -50,6 +50,7 @@ function RaceTutor.ghostAt(S: any, track: any, u: number)
 end
 function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	local RS, Run = game:GetService("ReplicatedStorage"), game:GetService("RunService")
+	local Players = game:GetService("Players")
 	local Sim, Fw = RS.Simulator, RS.Framework
 	local S, track, Theme = require(Sim.RaceTrack), require(Sim.RaceTracks)[1], require(Sim.Theme)
 	local layer, panels = env.layers.get("Game"), env.layers.get("Panels")
@@ -65,7 +66,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		motion = env.motion,
 		phone = require(Fw.device.Device).read().smallScreen,
 		Fit = require(Fw.device.Fit),
-		slot = require(Sim.Slots).mgTutor,
+		slot = require(Sim.Slots).raceTutor, -- the narrow pill: clear of the boost zone
 		layer = layer,
 		place = require(Sim.Tour).place,
 		idle = env.idle,
@@ -107,6 +108,9 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		local step = if eligible and racing then RaceTutor.current(run) else nil
 		overlay.render(step)
 		skip.Visible, ghost.Parent = step ~= nil, if step then workspace else nil
+		-- While a step shows, the HUD hushes Missed/WrongWay — the tutor itself is
+		-- teaching the turn the flags would nag about (#1902 R11).
+		Players.LocalPlayer:SetAttribute("RaceTutorial", if step then true else nil)
 	end
 	env.onRaceTutor = function(ev: string)
 		if eligible and racing and RaceTutor.advance(run, ev) then

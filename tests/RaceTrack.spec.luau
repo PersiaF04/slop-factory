@@ -180,11 +180,20 @@ return function(t)
 		t.expect(R.stray(SQUARE, p(300, 40, 5), ring), "far from the ring")
 	end)
 
-	t.test("returnTo respawns at the last gate — the line for ring 1 (#1902 R11)", function()
-		local r1, start = R.returnTo(SQUARE, 1), R.at(SQUARE, 0)
-		t.expect(r1.x == start.x and r1.z == start.z, "ring 1's respawn is the line, not ring N")
-		local r3, g2 = R.returnTo(SQUARE, 3), R.ring(SQUARE, 2)
-		t.expect(r3.x == g2.x and r3.y == g2.y and r3.z == g2.z, "else the last gate's ring")
+	t.test("seat parks behind the gate's plane, aimed through it (#1902 R11)", function()
+		-- Hands-off must count the pass: the seat's centre is ahead along the gate
+		-- normal ~SEAT_BACK studs, and the ring sits inside the tube so a straight
+		-- on-course flight crosses the plane inside its capture disc.
+		for k = 1, R.CHECKPOINTS do
+			local s, c = R.seat(SQUARE, k), R.ring(SQUARE, k)
+			local f = R.frame(SQUARE, (k - 1) / R.CHECKPOINTS)
+			local dx, dy, dz = c.x - s.x, c.y - s.y, c.z - s.z
+			local along = dx * f.tan.x + dy * f.tan.y + dz * f.tan.z -- centre ahead on the normal
+			t.expect(along > 20, `seat {k} sits well behind the gate's plane ({along})`)
+			local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+			t.expect(d > 40 and d < 95, `~SEAT_BACK studs before the gate ({d})`)
+			t.expect(R.offSpline(SQUARE, c) < SQUARE.radius, `ring {k} sits inside the tube`)
+		end
 	end)
 
 	t.test("returnIn holds three seconds of stray, then snaps", function()
