@@ -6,8 +6,8 @@
 -- behind a rival) and spends in BOOST bursts. Tracks unlock by race level. Pure.
 local RaceTrack = {}
 
--- One lap (#1756): the Meadow Loop crosses the map (~7,700 studs, ~2 min at its speed);
--- three laps of it ran over six minutes.
+-- One lap (#1756): the Grand Sky Tour circles the whole map (~15,900 studs, ~2 min at the
+-- ~130 studs/s cruise #1958 flies); three laps of a cross-map course ran over six minutes.
 RaceTrack.LAPS = 1
 RaceTrack.SPEED = 130 -- studs/s cruising on the Grand Tour / generated laps (#1902 R12)
 RaceTrack.SPEED_DEFAULT = 60 -- hand-made small circuits: ~0.6 s between rings at
@@ -18,10 +18,10 @@ RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
 RaceTrack.DRAFT_AFTER = 1 -- seconds close behind before the slipstream kicks in
 RaceTrack.DRAFT_REACH = 14 -- studs behind a rival (and within the tube) that count as close
 RaceTrack.DRAFT_FILL = 0.08 -- meter a second of drafting adds
--- Per lap, evenly along the spline. 12, not #1756's 16: that spaced the leash's snap-back,
--- which free flight replaced (#1902 R12; a stray seats at the next gate), and 16 put the
--- hand-made circuits' rings under the 1.2 s steerable gap (#1902 R13).
-RaceTrack.CHECKPOINTS = 12
+-- Per lap, evenly along the spline: 24 on the ~15,900-stud Grand Sky Tour is a ring every
+-- ~660 studs (~5 s at 130 studs/s), ~400 on the 9,000-11,300-stud later circuits (#1756).
+RaceTrack.CHECKPOINTS = 24
+RaceTrack.FLOOR = 16 -- the thinnest tube radius any circuit, made or generated, may have
 -- Rings read big on a hang glider (#1902 R12): the drawn ring radius is the
 -- capture radius — one source so RaceCourse, the client pass flags and the
 -- server's `pass` can never disagree about how wide a gate is.
