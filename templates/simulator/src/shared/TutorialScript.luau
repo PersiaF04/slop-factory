@@ -46,9 +46,12 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Clear every ring", nil, "finish"),
 	},
 	tangle = {
-		S("near", "Fly close to another kite", nil, "challenge"),
-		S("tap", "Tap when the marker hits centre", "jumpButton", "tap"),
-		S("win", "Win the duel to take Breeze", nil, "finish"),
+		S("watch", "Watch Gale Moth's marker", "TangleBar", "swing"),
+		S("tap", "Tap the bar at centre", "TangleBar", "tap", {
+			keyboard = "Press F at centre",
+			gamepad = "Press R2 at centre",
+		}),
+		S("centre", "Closest to centre takes it", nil, "finish"),
 	},
 	race = {
 		S("steer", "Lean to steer", nil, "steer"),
