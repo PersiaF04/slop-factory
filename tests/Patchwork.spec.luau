@@ -439,10 +439,10 @@ return function(t)
 				table.insert(solid, { low, high, part.CanCollide })
 			end
 		end
-		local map = #solid -- the grown keep (#1756) clears every solid map part (the hub's tower)
+		local mapParts = #solid -- the grown keep (#1756) clears every solid map part (the hub's tower)
 		for _, part in world.PatchworkSky.SovereignFortress:GetChildren() do
 			local low, high = box(part)
-			for k = 1, map do
+			for k = 1, mapParts do
 				local o = solid[k]
 				local apart = not o[3] or o[2].X <= low.X or o[1].X >= high.X or o[2].Y <= low.Y
 				apart = apart or o[1].Y >= high.Y or o[2].Z <= low.Z or o[1].Z >= high.Z
