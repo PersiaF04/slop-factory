@@ -101,6 +101,9 @@ return function(t)
 			hub.finish(p, "rings", { score = 5 })
 			hub.intent(p, "again")
 			t.expect(again == 1 and hub.current(p) == "intro", "Again restarts through the game")
+			-- game() names the session's game, so one game's checks skip another's players
+			-- (Starfall's fall rescue was pulling racers out of the race, 12-29).
+			t.expect(hub.game(p) == "rings", "the session's game id")
 			hub.finish(p, "rings", { score = 6 })
 			hub.intent(p, "leave")
 			t.expect(
