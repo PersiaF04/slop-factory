@@ -4529,7 +4529,6 @@ if Rules.minigames(Config).gust then
 		end
 	end)
 end
-
 -- Kite Race (#1756 R2, #1862): the pad is Ready — RaceView mounts the R3 HUD on the
 -- hub's race sync (lap/place, gust meter, card); RaceLobbyCard owns lobby/3-2-1.
 -- BOOST takes the jump inputs while racing. The server owns progress, places, gems.

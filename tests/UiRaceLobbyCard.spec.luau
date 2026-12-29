@@ -34,13 +34,15 @@ return function(t)
 		t.expect(not root.Seats.Visible, "seats hidden on GO")
 		card.render({ phase = "racing", left = -1, of = 8, track = "meadow" })
 		t.expect(not root.Visible, "GO pops into the race")
+		local seats = Card.seats(0, 8)
+		t.expect(#seats == 8 and seats[1].name == "Patchwork Pilot · BOT", "empty seats are bots")
 		local s = Fit.SCREENS.landscape
 		local area = Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)
 		local r = Fit.rect(Slots.raceLobby, area)
 		t.expect(r.y + r.height < area.y + area.height * 0.45, "clear of the thumb zones")
 		t.expect(r.x >= area.x and r.x + r.width <= area.x + area.width, "inside safe area")
-		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
-		local mount = "require(script.ui.RaceLobbyCard).mount(env)"
+		local init = fs.readFile("templates/simulator/src/client/RaceMount.luau")
+		local mount = "require(script.Parent.ui.RaceLobbyCard).mount(env)"
 		t.expect(init:find(mount, 1, true) ~= nil, "mounted")
 	end)
 end

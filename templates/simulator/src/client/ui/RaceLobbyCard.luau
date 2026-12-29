@@ -10,20 +10,20 @@ RaceLobbyCard.TEXT = table.freeze({
 	go = "GO!",
 	racer = "Racer %d",
 })
+local TEXT = RaceLobbyCard.TEXT
 function RaceLobbyCard.clock(phase: string?, left: number): string
 	if phase == "count" then
-		return if left > 0 then tostring(math.ceil(left)) else RaceLobbyCard.TEXT.go
+		return if left > 0 then tostring(math.ceil(left)) else TEXT.go
 	end
-	return string.format(RaceLobbyCard.TEXT.fill, math.max(0, math.ceil(left)))
+	return string.format(TEXT.fill, math.max(0, math.ceil(left)))
 end
 function RaceLobbyCard.seats(ready: number?, of: number?): { any }
 	local cap = if of and of > 0 then math.min(of, RaceLobbyCard.SEATS) else RaceLobbyCard.SEATS
 	local humans = math.clamp(math.floor(ready or 0), 0, cap)
 	local out = {}
-	local bot = RaceLobbyCard.TEXT.bot
 	for i = 1, RaceLobbyCard.SEATS do
 		local real = i <= humans
-		local name = if real then string.format(RaceLobbyCard.TEXT.racer, i) else bot
+		local name = if real then string.format(TEXT.racer, i) else TEXT.bot
 		out[i] = { real = real, name = name }
 	end
 	return out
@@ -65,11 +65,8 @@ function RaceLobbyCard.new(d: any)
 			return
 		end
 		root.Visible = true
-		track.Text = d.trackName(state.track) or RaceLobbyCard.TEXT.fallback
-		count.Text = RaceLobbyCard.clock(state.phase, state.left or 0)
-		if go then
-			count.Text = RaceLobbyCard.TEXT.go
-		end
+		track.Text = d.trackName(state.track) or TEXT.fallback
+		count.Text = if go then TEXT.go else RaceLobbyCard.clock(state.phase, state.left or 0)
 		grid.Visible = not go
 		local seats = RaceLobbyCard.seats(state.ready, state.of)
 		for i = 1, RaceLobbyCard.SEATS do
