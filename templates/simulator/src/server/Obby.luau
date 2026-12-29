@@ -24,7 +24,7 @@ export type Run = {
 	par: number,
 }
 export type Deps = {
-	session: { enter: (player: any, id: string) -> (), leave: (player: any) -> () }?,
+	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
 	send: (player: Player, state: any) -> (), -- the ObbySync push
 	now: () -> number,
 	at: (player: Player) -> any?, -- the root's position, nil without a character
@@ -51,7 +51,7 @@ function Obby.new(deps: Deps)
 	local function finish(player: Player, _run: Run, why: string, result: any?)
 		runs[player] = nil
 		if deps.session then
-			deps.session.leave(player)
+			deps.session.leave(player, "obby")
 		end
 		deps.send(player, { hud = nil, ended = why, result = result })
 	end
