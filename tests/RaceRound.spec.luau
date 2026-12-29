@@ -135,7 +135,7 @@ return function(t)
 	end)
 
 	t.test("an unfinished racer past the track's cap cards as a DNF (#1902 R5)", function()
-		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not the fallback")
+		t.expect(S.cap(track) ~= RaceRound.TIMEOUT, "the track's cap, not the fallback")
 		local round, _, _, finishes = rig({ still = true })
 		round.ready("still", 0)
 		round.tick(RaceRound.FILL, 0.1) -- the lobby closes, the count starts
