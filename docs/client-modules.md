@@ -82,7 +82,7 @@ local it mirrors):
 | 3467-3555 | Critter Index book | IndexView |
 | 3556-3646 | enchant altar | EnchantView |
 | 3647-3744 | fuse machine | FuseView |
-| 3745-3859 | Breeze Rush column and winner aura | RushView |
+| 3745-3859 | Breeze Rush column and winner aura | RushView (pop-up moved) |
 | 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |
