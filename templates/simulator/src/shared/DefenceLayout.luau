@@ -49,7 +49,7 @@ DefenceLayout.PADS = {
 	{ id = 9, x = -68, z = 75 },
 	{ id = 10, x = 0, z = 38 },
 	{ id = 11, x = 100, z = 88 }, -- the last run to the Anchor
-	{ id = 12, x = -138, z = -40 }, -- covers the branch and the west leg
+	{ id = 12, x = -135, z = -40 }, -- straddles the branch (x=-150) and the west leg (x=-120)
 }
 
 -- A route's walking length in studs.
