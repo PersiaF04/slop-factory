@@ -3124,12 +3124,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			else button(text.claim, section(journeyList, 3), function()
 				claimRemote:FireServer()
 			end, HUE.goals)
-		local rows = if kiteModule then nil else section(journeyList, 4)
+		local journeyTrack = require(script.ui.JourneyTrack).new(env, {
+			parent = journeyList,
+			order = 5,
+			total = spec.nodes,
+			theme = Theme,
+			title = text.upcoming,
+			fmt = function(k)
+				return string.format(text.later, k, Rules.questReward(SkyJourney.reward(spec, k)))
+			end,
+		})
 		local journeyState: any = { points = 0, claimed = 0 }
 		local nextRow: Instance? = nil
 		local journeyTile: any = nil -- the stack's Journey tile (#1206), made below
 		local renderJourney = function()
 			local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+			journeyTrack.set(node)
 			if journeyTile then -- "!" while a step's prize waits to be claimed
 				journeyTile.dot(node ~= nil and reached)
 			end
@@ -3142,11 +3152,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 			if nextRow then
 				nextRow:Destroy()
-			end
-			for _, child in rows:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
 			end
 			if not node then
 				nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
@@ -3165,11 +3170,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			nextRow = infoRow(journeyList, 2, "🪁", line, HUE.zone, progress)
 			claim.Text = if reached then text.claim else text.locked
 			paint(claim, if reached then HUE.goals else HUE.locked)
-			heading(rows, 1, text.upcoming)
-			for k = node + 1, math.min(spec.nodes, node + 4) do
-				local reward = Rules.questReward(SkyJourney.reward(spec, k))
-				infoRow(rows, k, "🎁", string.format(text.later, k, reward), HUE.zone)
-			end
 		end
 		journeySync.OnClientEvent:Connect(function(state: any)
 			if type(state) == "table" then

@@ -274,6 +274,7 @@ local SPECS = {
 	HubBoards = require("./HubBoards.spec"),
 	HubLeaderboards = require("./HubLeaderboards.spec"),
 	HubBoardsWorld = require("./HubBoardsWorld.spec"),
+	UiJourneyTrack = require("./UiJourneyTrack.spec"),
 	UiLeaderRows = require("./UiLeaderRows.spec"),
 	UiLeaderPanel = require("./UiLeaderPanel.spec"),
 	UiRaidBar = require("./UiRaidBar.spec"),
