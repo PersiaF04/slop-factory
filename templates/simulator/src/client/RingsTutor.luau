@@ -1,17 +1,14 @@
 --!strict
 -- Sky Rings' first-run tutor (#1756 G4): TutorOverlay, input-worded copy and ResultCard.
 local RingsTutor = {}
-
 local STEER = table.freeze({
 	touch = "Drag to look through the ring",
 	gamepad = "Tilt the right stick toward the ring",
 	keyboard = "Right-drag toward the ring",
 })
-
 function RingsTutor.line(step: any, input: string?): string
 	return if step.id == "first" then STEER[input or "keyboard"] or STEER.keyboard else step.text
 end
-
 function RingsTutor.mount(env: any, remotes: Instance)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
