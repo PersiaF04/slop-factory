@@ -27,18 +27,14 @@ function RacePodium.mount(env: any, remotes: any, pad: BasePart)
 	local Sim = game:GetService("ReplicatedStorage").Simulator
 	local S, Tracks, Theme = require(Sim.RaceTrack), require(Sim.RaceTracks), require(Sim.Theme)
 	local player, rbx = require(script.Parent.ui.CutscenePlayer).new(env), env.rbx
-	local v, U2, hex =
-		rbx.Vector3.new, rbx.UDim2, function(k: string)
-			return rbx.Color3.fromHex(Theme.base[k])
-		end
-	local fin = S.checkpoint(Tracks[1], 1)
+	local v, U2, c3 = rbx.Vector3.new, rbx.UDim2, rbx.Color3.fromHex
+	local fin, folder, labels = S.checkpoint(Tracks[1], 1), rbx.Instance.new("Folder"), {}
 	local base = (S.origin(pad, rbx.CFrame) * v(fin.x, fin.y, fin.z)) + v(0, -10, 28)
-	local folder, labels = rbx.Instance.new("Folder"), {}
 	folder.Name, folder.Parent = "RacePodium", workspace
 	local function part(name: string, size: any, pos: any, color: string)
 		local p = rbx.Instance.new("Part")
 		p.Name, p.Anchored, p.CanCollide, p.Size, p.Position = name, true, false, size, pos
-		p.Color, p.Parent = hex(color), folder
+		p.Color, p.Parent = c3(Theme.base[color]), folder
 		return p
 	end
 	for i, tier in RacePodium.TIERS do
@@ -49,7 +45,7 @@ function RacePodium.mount(env: any, remotes: any, pad: BasePart)
 		tag.Parent = fig
 		local lbl = rbx.Instance.new("TextLabel")
 		lbl.Size, lbl.BackgroundColor3, lbl.TextColor3 =
-			U2.fromScale(1, 1), hex("paper"), hex("ink")
+			U2.fromScale(1, 1), c3(Theme.base.paper), c3(Theme.base.ink)
 		lbl.FontFace = Theme.font("label", rbx.Font, rbx.Enum)
 		lbl.TextSize, lbl.Text, lbl.Parent, labels[i] =
 			Theme.size("label", true), tier.place, tag, lbl
@@ -64,13 +60,19 @@ function RacePodium.mount(env: any, remotes: any, pad: BasePart)
 			return
 		end
 		shown = true
-		local list = state.result and state.result.standings or nil
+		local list, gl = state.result.standings, env.layers.get("Game")
 		for i, tier in RacePodium.TIERS do
 			local e = list and list[i]
 			local who = e and (if e.bot then string.format(T.bot, e.name) else e.name)
 			labels[i].Text = if who then string.format(T.tier, tier.place, who) else tier.place
 		end
-		player.play(RacePodium.path({ x = base.X, y = base.Y, z = base.Z }) :: any, function() end)
+		local p = if gl:IsA("LayerCollector") then "Enabled" else "Visible"
+		local done = function()
+			(gl :: any)[p] = true
+		end
+		if player.play(RacePodium.path({ x = base.X, y = base.Y, z = base.Z }) :: any, done) then
+			(gl :: any)[p] = false
+		end
 	end)
 end
 
