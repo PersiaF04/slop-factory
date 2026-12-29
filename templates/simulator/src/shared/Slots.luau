@@ -186,12 +186,12 @@ local defenceUpgrade = slot(0.56, 0.34, 0.5, 0.985, 0.5, 1, 30) -- "DPS 23.1 →
 defenceUpgrade.overlay, defenceUpgrade.group, defenceUpgrade.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
--- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
+-- The reply pill is wide (0.8), so the longest line fits one row: a 0.5-wide pill
 -- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
 local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
-local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+local mgTutor = slot(0.44, 0.075, 0.5, 0.68, 0.5, 0, 36) -- centred, clear of both thumb zones
 -- Sky Race's tutor pill (#1902 R15): a slim dark one-liner under the minimap,
 -- max 0.32 of the width — 13 chars is what a phone's 14 px floor fits there.
 local raceTutor = slot(0.32, 0.06, 0.02, 0.085, 0, 0, 13) -- "Steer to ring"

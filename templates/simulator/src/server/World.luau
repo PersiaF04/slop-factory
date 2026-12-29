@@ -19,6 +19,7 @@ local RaceTrack = if game
 local RaceMeshes = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
 	else require("../shared/RaceMeshes")
+local ObbyWorld = require("./ObbyWorld") -- each zone's Sky Obby course (#1756 O3)
 
 local World = {}
 
@@ -379,38 +380,11 @@ function World.build(
 			arch,
 			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
 		)
-		if (config.minigames or {}).obby then
-			-- Sky Obby (#888): a floating course per zone, irregular from the map's seed;
-			-- the top step's chest pays on a per-player, per-zone cooldown.
-			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
-			local course = model("SkyObby", area)
-			local px, py, pz = x + half - 6, y + 8, z + (spin() - 0.5) * 20
-			local pastels =
-				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
-			for step = 1, 7 do
-				px += (spin() - 0.3) * 14
-				py += 5 + spin() * 7
-				pz += (spin() - 0.5) * 36
-				local size = 5 + spin() * 5
-				if arcade then
-					-- (#974) pastel cloud discs; flat tops at the old pad height — ball tops slid.
-					local puff = block(
-						course,
-						`Step{step}`,
-						v(1.5, size, size),
-						at(px, py, pz) * rbx.CFrame.Angles(0, 0, math.rad(90)),
-						pastels[(step - 1) % #pastels + 1]
-					)
-					puff.Shape = rbx.Enum.PartType.Cylinder
-				else
-					block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
-				end
-			end
-			local chest =
-				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
-			chest:SetAttribute("Zone", zone.id)
-			label(chest, rules.OBBY.label)
-			chests[zone.id] = chest
+		if (config.minigames or {}).obby then -- Sky Obby (#888): ObbyWorld builds the course
+			local kit = { rbx = rbx, MapKit = MapKit, rules = rules, palette = palette }
+			kit.block, kit.label, kit.model, kit.arcade = block, label, model, arcade
+			kit.slug = config.slug or config.name
+			chests[zone.id] = ObbyWorld.build(kit, area, zone, x, y, z)
 		end
 	end
 	root.Parent = parent
