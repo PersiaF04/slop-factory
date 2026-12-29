@@ -403,6 +403,7 @@ local SPECS = {
 	RpgGoals = require("./RpgGoals.spec"),
 	RpgPanels = require("./RpgPanels.spec"),
 	RpgSlots = require("./RpgSlots.spec"),
+	TemplateSlots = require("./TemplateSlots.spec"),
 	RpgWorld = require("./RpgWorld.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
