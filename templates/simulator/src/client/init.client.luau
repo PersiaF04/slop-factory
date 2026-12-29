@@ -4532,6 +4532,13 @@ if raceSpec then
 	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
 end
 
+-- Patchwork Climb (#1756 O4, #1800): each zone's SkyObby course is a run — ObbyView
+-- mounts the in-run HUD on the Game layer (the plaza HUD yields while the session
+-- attribute is set) and feeds it the server's ObbySync pushes.
+if Rules.minigames(Config).obby then
+	require(script.ObbyView).mount(env, remotes)
+end
+
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
 -- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
 -- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
