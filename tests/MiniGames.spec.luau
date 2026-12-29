@@ -22,7 +22,10 @@ return function(t)
 		t.expect(pinata.hits == 150 and pinata.orbs == 30 and pinata.pot == 90, "the default pot")
 		t.expect(Rules.pinataOrb(config) == 3, "each orb of the wider burst pays 3")
 		local obby = config.minigames.obby
-		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		t.expect(
+			obby.cooldown == 600 and obby.reward == 120,
+			"a 10-minute chest, 3x pay for the 3x climb"
+		)
 		local gust = config.minigames.gust
 		t.expect(
 			-- Vast field (#1756): 4x the stars (density held), 2x the window, ~half pay a star.

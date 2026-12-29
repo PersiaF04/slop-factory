@@ -295,7 +295,7 @@ local function checkMinigames(spec: any, errors: { string })
 	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 30, pinata.pot or 90
 	games.pinata = pinata
 	local obby = games.obby or {}
-	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
+	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 120 -- 3x for the 3x climb (#1756 O3)
 	games.obby = obby
 	local gust = games.gust or {}
 	-- Vast field (#1756, World.STAR_FIELD): 220 studs wide (was 110) takes a 36 studs/s starter
