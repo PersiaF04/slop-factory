@@ -382,39 +382,19 @@ end
 -- LiveConfig events join Gust Hour and the weekend in the `event` source.
 local multipliers: { [string]: { number } } = {}
 
--- Daily challenges and weekly quests (#849): the server refreshes picks per period, owns
--- every progress number, and pays a claim once; the client only shows and asks.
-local questSync = Instance.new("RemoteEvent")
-questSync.Name = "QuestSync"
-questSync.Parent = remotes
-local questsDirty: { [Player]: boolean } = {}
-
--- Sky Journey (#852 lane E): the quest kinds also earn journey points; JourneySync sends the
--- save's { points, claimed } on join and, batched, on the once-a-second tick.
-local journeySync = Instance.new("RemoteEvent")
-journeySync.Name, journeySync.Parent = "JourneySync", remotes
-local journeyDirty: { [Player]: boolean } = {}
-
--- The Tempest questline (#981): the spec's event.quests steps count the same confirmed
--- progress hooks (any kind works — raid shields/raidWin already route here, world lanes
--- call ctx.progress for glideChunk/beacons). EventQuestSync sends the slate on join and,
--- batched, on the once-a-second tick.
-local eventQuestSync = Instance.new("RemoteEvent")
-eventQuestSync.Name, eventQuestSync.Parent = "EventQuestSync", remotes
-local eventQuestsDirty: { [Player]: boolean } = {}
-
-local function questProgress(player: Player, data: any, kind: string, amount: number)
-	if data.quests then -- nil until refresh, or when the spec has no quests block
-		Quests.progress(data, kind, amount)
-		questsDirty[player] = true
-	end
-	if Config.journey and SkyJourney.earn(Config.journey, data, kind, amount) > 0 then
-		journeyDirty[player] = true
-	end
-	if EventQuests.progress(Config, data, kind, amount) > 0 then
-		eventQuestsDirty[player] = true
-	end
-end
+-- Daily/weekly quests, the Sky Journey and the Tempest questline (#849, #852, #981): the
+-- three sync remotes, the dirty flags the tick flushes and the join pushes live in
+-- QuestServer (#1756 — the 200-local-register ceiling); questProgress fans each confirmed
+-- kind out to every slate that counts it.
+local quests = require(script.QuestServer).start({
+	Config = Config,
+	remotes = remotes,
+	quests = Quests,
+	journey = SkyJourney,
+	eventQuests = EventQuests,
+	now = os.time,
+})
+local questProgress = quests.progress
 
 -- Static earned through the economy also feeds the questline's earnEvent steps —
 -- earned currency only: questline, daily and journey payouts don't re-count as earnings.
@@ -440,7 +420,7 @@ economy.apply = function(self, player, data, grant)
 		and not EARN_EVENT_PAYOUT[grant.reason]
 	then
 		if EventQuests.progress(Config, data, "earnEvent", grant.amount) > 0 then
-			eventQuestsDirty[player] = true
+			quests.flag(player, "event")
 		end
 	end
 	return applyEconomy(self, player, data, grant)
@@ -784,18 +764,7 @@ task.spawn(function()
 				if Config.journey then -- counted every second; synced with the next batch
 					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
 				end
-				if journeyDirty[player] then
-					journeyDirty[player] = nil
-					journeySync:FireClient(player, saved.journey)
-				end
-				if questsDirty[player] then
-					questsDirty[player] = nil
-					questSync:FireClient(player, saved.quests)
-				end
-				if eventQuestsDirty[player] then
-					eventQuestsDirty[player] = nil
-					eventQuestSync:FireClient(player, EventQuests.state(Config, saved))
-				end
+				quests.flush(player, saved)
 				local day, last = spinDay(), combos[player]
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
@@ -3101,7 +3070,7 @@ remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 		return
 	end
 	payReward(player, data, reward, "Quest")
-	questsDirty[player] = true
+	quests.flag(player, "quests")
 	-- The quest board's funnel (#1180): how deep into each period's quests players claim.
 	local span, count = require(ReplicatedStorage.Simulator.QuestBoard).claimedIn(data.quests, id)
 	if span == "daily" then
@@ -3117,7 +3086,7 @@ if Config.journey then
 		local node, reward = SkyJourney.claim(Config.journey, data)
 		if node then
 			payReward(player, data, reward, "Journey")
-			journeySync:FireClient(player, data.journey)
+			quests.push(player, data, "journey")
 		end
 	end)
 end
@@ -3155,7 +3124,7 @@ if Config.event then
 		local reward = EventQuests.claim(Config, data, id)
 		if reward then
 			payEventReward(player, data, reward)
-			eventQuestSync:FireClient(player, EventQuests.state(Config, data))
+			quests.push(player, data, "event")
 		end
 	end)
 end
@@ -3285,15 +3254,8 @@ local function onPlayerAdded(player: Player)
 	if Config.workshop then
 		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
 	end
-	if Config.quests then
-		Quests.refresh(data, Config.quests, player.UserId, os.time())
-		questSync:FireClient(player, data.quests)
-	end
-	if Config.journey then -- an older save has no journey yet: node 1, no points
-		journeySync:FireClient(player, data.journey or { points = 0, claimed = 0 })
-	end
+	quests.join(player, data)
 	if Config.event then
-		eventQuestSync:FireClient(player, EventQuests.state(Config, data))
 		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
 		player:SetAttribute("EventHat", data.eventHat)
 		player:SetAttribute("EventKite", data.eventKite)
@@ -3349,9 +3311,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastHatch[player] = nil
 	incomeOf[player] = nil
 	autoEgg[player] = nil
-	questsDirty[player] = nil
-	journeyDirty[player] = nil
-	eventQuestsDirty[player] = nil
+	quests.leave(player)
 	combos[player] = nil
 	pulls[player] = nil
 	autoCarry[player] = nil

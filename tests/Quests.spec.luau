@@ -106,8 +106,6 @@ return function(t)
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		for _, needle in
 			{
-				"Quests.refresh(data, Config.quests",
-				'questSync.Name = "QuestSync"',
 				'remote("ClaimQuest"',
 				'questProgress(player, data, "train"',
 				'questProgress(player, data, "earn"',
@@ -118,6 +116,11 @@ return function(t)
 			}
 		do
 			t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+		end
+		-- QuestServer (#1756): the sync remote and the join refresh moved with the block.
+		local questServer = fs.readFile("templates/simulator/src/server/QuestServer.luau")
+		for _, needle in { "Quests.refresh(data, Config.quests", '"QuestSync"' } do
+			t.expect(string.find(questServer, needle, 1, true) ~= nil, `QuestServer lacks {needle}`)
 		end
 	end)
 end

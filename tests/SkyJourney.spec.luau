@@ -108,14 +108,22 @@ return function(t)
 			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 			for _, needle in
 				{
-					"SkyJourney.earn(Config.journey, data, kind, amount)",
 					'SkyJourney.earn(Config.journey, saved, "playMinutes"',
-					'journeySync.Name, journeySync.Parent = "JourneySync"',
 					'remote("ClaimJourney"',
 					'payReward(player, data, reward, "Journey")',
 				}
 			do
 				t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+			end
+			-- QuestServer (#1756): the earn fan-out and the sync remote moved with the block.
+			local questServer = fs.readFile("templates/simulator/src/server/QuestServer.luau")
+			for _, needle in
+				{ "SkyJourney.earn(Config.journey, data, kind, amount)", '"JourneySync"' }
+			do
+				t.expect(
+					string.find(questServer, needle, 1, true) ~= nil,
+					`QuestServer lacks {needle}`
+				)
 			end
 		end
 	)

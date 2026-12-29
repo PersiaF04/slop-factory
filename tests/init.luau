@@ -618,6 +618,7 @@ local SPECS = {
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ClientSplit = require("./ClientSplit.spec"),
+	ServerSplit = require("./ServerSplit.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
