@@ -36,7 +36,6 @@ local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
-local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -196,6 +195,9 @@ local env = {
 		return not motion.enabled()
 	end,
 	motion = motion,
+	invertY = function() -- the Settings card's invert up/down (#1902 R12)
+		return settings.invertY == true
+	end,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
@@ -271,6 +273,8 @@ local env = {
 		end,
 	}),
 }
+-- The #1756 split: client views read init's shared locals from env (docs/client-modules.md).
+env.remotes, env.player, env.gui = remotes, player, gui -- gui: the HUD layer's Stage box
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
@@ -480,6 +484,7 @@ local function make(
 	return instance
 end
 
+env.make = make -- the slot-placing builder for the views (#1756)
 -- A coloured Ui button at a slot, or a 44 pt row in a panel's list.
 require(script.ui.CloseStyle).watch(Players.LocalPlayer:WaitForChild("PlayerGui")) -- one X style everywhere
 
@@ -1016,7 +1021,7 @@ end
 do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
 	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
 	roots.play = card
-	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body })
+	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body }) -- + the Daily card
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -2565,6 +2570,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 	end
 end
+env.note, env.shade = note, shade -- the toast queue and the dark panel shade (#1756 split)
 -- The AFK Cloud banner (#888): while the server flags OnAfk, a pill under the goal line
 -- counts down to the next gift and shows the banked pot, refreshing each heartbeat tick.
 do -- scoped: frees top-level local registers (Luau allows 200)
@@ -4522,119 +4528,26 @@ if Rules.minigames(Config).gust then
 		end
 	end)
 end
-
 -- Kite Race (#1756 R2, #1862): the pad is Ready — RaceView mounts the R3 HUD on the
--- hub's race sync (lobby, 3-2-1, lap/place, the gust meter and the placement card);
+-- hub's race sync (lap/place, gust meter, card); RaceLobbyCard owns lobby/3-2-1.
 -- BOOST takes the jump inputs while racing. The server owns progress, places, gems.
-local raceSpec = Rules.minigames(Config).race
-if raceSpec then
-	require(script.RaceView).mount(env, remotes)
-	-- The course streams Persistent (#1630): wait on it before layers.mount and hand
-	-- RaceFly the pad — its CFrame aims the tube the mover flies.
-	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
-	local pad = course:WaitForChild("RacePad") :: BasePart
-	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
-	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
+if Rules.minigames(Config).race then
+	require(script.RaceMount).mount(env, remotes)
 end
 
 -- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
 -- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
 if Rules.minigames(Config).obby then
-	local ObbyHud = require(script.ui.ObbyHud)
-	local obbyHud = ObbyHud.mount(ObbyHud.roblox(env))
+	local obbyHud = require(script.ui.ObbyHud).mount(require(script.ui.ObbyHud).roblox(env))
 	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
 	obbySync.OnClientEvent:Connect(function(state: any)
 		obbyHud.render(if state then state.hud else nil)
 	end)
+	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
 end
 
--- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
--- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
--- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
-if Config.tangle then
-	local tangleSync = remotes:WaitForChild("TangleSync") :: RemoteEvent
-	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
-	local text = Rules.TANGLE_TEXT
-	local duelBar = make(
-		"TextButton",
-		{ Text = "", AutoButtonColor = false, Visible = false },
-		gui,
-		Slots.tangleBar
-	)
-	duelBar.BackgroundColor3 = shade
-	make("UICorner", { CornerRadius = UDim.new(0, 16) }, duelBar)
-	make("UIStroke", { Thickness = 4 }, duelBar)
-	local centre = make("Frame", { BackgroundColor3 = Color3.fromHex(env.theme.accent) }, duelBar)
-	centre.AnchorPoint, centre.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- device-check: ignore (inside the bar)
-	centre.Size = UDim2.fromScale(0.16, 0.8) -- device-check: ignore (inside a slot-placed bar)
-	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
-	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
-	local started: number?, tapped = nil, false
-	local function tap()
-		if started and not tapped then
-			tapped = true
-			tapRemote:FireServer()
-		end
-	end
-	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
-	-- the rest of the time. The bar itself is the touch target.
-	local function tapKeys(on: boolean)
-		if not on then
-			Actions.unbind(ContextActionService, "TangleTap")
-			return
-		end
-		Actions.bind(ContextActionService, "TangleTap", {
-			title = text.tap,
-			keyboard = { Enum.KeyCode.F },
-			gamepad = { Enum.KeyCode.ButtonR2 },
-			menu = true,
-		}, function(state)
-			if state == Enum.UserInputState.Begin then
-				tap()
-			end
-		end)
-	end
-	local function close()
-		started, duelBar.Visible = nil, false
-		tapKeys(false)
-		note("tangle", nil)
-	end
-	duelBar.Activated:Connect(tap)
-	game:GetService("RunService").RenderStepped:Connect(function()
-		if started and not tapped then
-			local t = workspace:GetServerTimeNow() - started
-			if t > Config.tangle.window then
-				close()
-				return
-			end
-			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
-		end
-	end)
-	tangleSync.OnClientEvent:Connect(function(state)
-		if state.state == "start" then
-			local rival = Players:GetPlayerByUserId(state.with)
-			started, tapped, duelBar.Visible = state.start, false, true
-			tapKeys(true)
-			note(
-				"tangle",
-				string.format(text.start, if rival then rival.DisplayName else "?")
-					.. " "
-					.. text.tap
-			)
-		elseif state.state == "over" then
-			close()
-			local winner = state.winner and Players:GetPlayerByUserId(state.winner)
-			local line = if state.winner == player.UserId
-				then string.format(text.won, math.floor(state.breeze or 0))
-				elseif state.winner then string.format(
-					text.lost,
-					if winner then winner.DisplayName else "?"
-				)
-				else text.tie
-			note("tangle", line, nil, 4)
-		end
-	end)
-end
+-- Tangle duel duelBar (#852 G): client/TangleView draws the duel bar on TangleSync.
+require(script.TangleView).mount(env)
 
 -- Kite Dive (#1167, spec dive): DiveSync drives the flight, its feel and the HUD (client/ui/Dive*);
 -- the server samples the dive, grades the flare and pays. No new main-chunk locals (#1157).
