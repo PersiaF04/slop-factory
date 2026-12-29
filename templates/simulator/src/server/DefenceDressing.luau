@@ -1,7 +1,7 @@
 --!strict
 -- The Critter Defence arena's set dressing (#1611 art pass): the island's rock underside,
 -- the Torn Seam as a stitched rip in the sky, the Kite Anchor as a wound spool flying a big
--- kite, glowing chevrons down each route, stone rings under the build pads, lanterns at the
+-- kite, stone rings under the build pads, lanterns at the
 -- bends, a flag on the hill and pastel trees on the free grass. All of it is decor: anchored,
 -- never collides, queries or touches, in its own non-persistent model so streaming can drop
 -- it. Everything is placed from DefenceLayout through DefenceWorld.world, so it follows a
@@ -15,9 +15,8 @@ local DefenceDressing = {}
 local L = DefenceLayout
 
 DefenceDressing.BUDGET = 420 -- parts at most; checked by the spec
--- The Meadow board (#1893) is 3.3x the old plateau's area with 2.7x its route length, so
--- the chevron and tree spacings grew to keep about the old part count under the budget.
-DefenceDressing.CHEVRON_STEP = 24 -- studs between route chevrons (was 14 on 180 x 140)
+-- The Meadow board (#1893) is 3.3x the old plateau's area, so the tree spacing grew to
+-- keep about the old part count under the budget.
 DefenceDressing.TREE_STEP = 30 -- grid spacing of tree candidates (was 15 on 180 x 140)
 DefenceDressing.TREE_CLEAR = 11 -- a tree stands this far from any route centreline
 DefenceDressing.COLOURS = {
@@ -164,27 +163,6 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 	string_.CFrame = rbx.CFrame.lookAt(from:Lerp(to, 0.5), to)
 	for i = 1, 4 do
 		put("KiteBow", kx, ky - 5 - i * 2.6, kz + i * 0.8, v(0.3, 0.9, 1.8), C.kite[i])
-	end
-
-	-- Chevrons down every route segment, pointing the way the drones walk.
-	for _, route in { { name = "main", colour = C.main }, { name = "branch", colour = C.branch } } do
-		local name, colour = route.name, route.colour
-		local length = L.length(name)
-		for d = 8, length - 6, DefenceDressing.CHEVRON_STEP do
-			local x, z, hx, hz = L.at(name, d)
-			if name == "main" or L.gap("main", x, z) > 1 then
-				local heading = math.atan2(-hz, hx)
-				for side = -1, 1, 2 do
-					local arm = glow(
-						put("Chevron", x, -DefenceWorld.SINK + 0.05, z, v(2.6, 0.1, 0.5), colour)
-					)
-					arm.CFrame = arm.CFrame
-						* ang(0, heading + side * math.rad(35), 0)
-						* cf(-1, 0, 0)
-					arm.Transparency = if name == "branch" then 0.4 else 0.1
-				end
-			end
-		end
 	end
 
 	-- A stone ring with a soft glow under every build pad.
