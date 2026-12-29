@@ -82,6 +82,8 @@ return function(t)
 			SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius + 0.5), anchor, 42) == nil,
 			"too far"
 		)
+		local guided = { trail = -1, next = 1 }
+		t.expect(SkyRings.flyBy(SPEC, guided, 1, at(1, SPEC.radius * 1.2), anchor, 42, true) == 1)
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius), anchor, 42) == 1, "on the edge")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, 0), anchor, 42) == nil, "sent once")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == 2)
@@ -95,7 +97,10 @@ return function(t)
 	end)
 
 	t.test("the client draws rings where the server judges them and sends PassRing", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		-- The ring trail moved to client/RingsView (#1756 split); init only mounts it.
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(init:find("require(script.RingsView).mount(env)", 1, true) ~= nil, "mounted")
+		local client = fs.readFile("templates/simulator/src/client/RingsView.luau")
 		local server = fs.readFile("templates/simulator/src/server/Rings.luau")
 		for _, needle in
 			{ "SkyRings.spot(spec, anchor, n, i, seed)", "passRing:FireServer(through)" }

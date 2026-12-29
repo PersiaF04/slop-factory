@@ -187,6 +187,7 @@ local SPECS = {
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
 	RaceMeshes = require("./RaceMeshes.spec"),
+	RaceMapClearance = require("./RaceMapClearance.spec"),
 	RaceBot = require("./RaceBot.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
 	RaceGhost = require("./RaceGhost.spec"),
@@ -620,6 +621,8 @@ local SPECS = {
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
 	DailyPick = require("./DailyPick.spec"),
+	ZoneSource = require("./ZoneSource.spec"),
+	ZonePath = require("./ZonePath.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 }
 

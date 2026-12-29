@@ -4,6 +4,7 @@
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
 local ObbySession = require("../templates/simulator/src/server/ObbySession")
+local ObbyWorld = require("../templates/simulator/src/server/ObbyWorld")
 local Tutorials = require("../templates/simulator/src/shared/Tutorials")
 
 local function rig()
@@ -50,7 +51,7 @@ local function rig()
 			return 2
 		end,
 		steps = function()
-			return 7
+			return ObbyWorld.STEPS -- the built course's checkpoint count (21 since #1756 O3)
 		end,
 		tutorial = tutorial,
 		record = function(_, result)
@@ -73,8 +74,8 @@ return function(t)
 			last.hud ~= nil
 				and last.hud.stage == 2
 				and last.hud.checkpoint == 1
-				and last.hud.of == 7
-				and last.hud.par == 7 * Obby.PAR_STEP,
+				and last.hud.of == 21
+				and last.hud.par == 147, -- 21 x 7 s: 3x the old 7-step course's 49 s par
 			"hud carries stage, checkpoint, of and par"
 		)
 	end)
@@ -105,7 +106,10 @@ return function(t)
 		local s = rig()
 		s.save.tutorials.obby = nil -- a first climb
 		s.obby.step("ana" :: any, "meadow", 1)
-		t.expect(s.sent[#s.sent].hud.par == 7 * Obby.PAR_STEP * Obby.TUTORIAL_PAR, "easier par")
+		t.expect(
+			s.sent[#s.sent].hud.par == ObbyWorld.STEPS * Obby.PAR_STEP * Obby.TUTORIAL_PAR,
+			"easier par"
+		)
 		s.obby.chest("ana" :: any, "meadow")
 		s.obby.chest("ana" :: any, "meadow") -- a repeated early chest still records nothing
 		t.expect(
