@@ -608,6 +608,7 @@ local SPECS = {
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
 	ZonePath = require("./ZonePath.spec"),
+	ZoneRules = require("./ZoneRules.spec"),
 }
 
 local passed, failed = 0, 0

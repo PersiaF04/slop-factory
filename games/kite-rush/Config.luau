@@ -1267,7 +1267,7 @@ return {
 		reset = { "Breeze" },
 	},
 	rings = { count = 5, every = 60, full = 2, open = 20, pay = 20, radius = 8, rare = 0.05 },
-	saveVersion = 5,
+	saveVersion = 8,
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },

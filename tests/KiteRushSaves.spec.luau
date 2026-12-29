@@ -6,7 +6,7 @@ local fs = require("@lune/fs")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Spec = require("../tools/factory/spec")
 
-local SAVE_VERSION = 5
+local SAVE_VERSION = 8 -- v8 (#1756): data.reach, the farthest generated zone
 -- Every zone and critter id Kite Rush shipped with, as a save stores them: { id, rarity, zone }.
 local ZONES = {
 	"meadow",
@@ -89,7 +89,7 @@ return function(t)
 	local text = fs.readFile("games/kite-rush/spec.yaml")
 	local spec = Spec.parse(text, "simulator")
 
-	t.test("kite-rush saves: the save version is unchanged, so no migration runs", function()
+	t.test("kite-rush saves: the save version is the one these ids were checked at", function()
 		t.expect(spec.saveVersion == SAVE_VERSION, `saveVersion {spec.saveVersion}`)
 	end)
 
