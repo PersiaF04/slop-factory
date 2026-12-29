@@ -172,4 +172,21 @@ return function(t)
 		local zp = CutscenePath.lookPoints(unlock)
 		t.expect(#zp == 2 and zp[2] == ISLANDS[1].at, "the island once, though two keys look at it")
 	end)
+
+	t.test("park pulls the eye short of a hit and never inside PARK_MIN (#1569)", function()
+		local look, eye = v(0, 0, 0), v(100, 0, 0)
+		t.expect(CutscenePath.park(look, eye, nil).x == 100, "a clear ray keeps the eye")
+		local parked = CutscenePath.park(look, eye, 40)
+		t.expect(
+			math.abs(parked.x - (40 - CutscenePath.PARK_PAD)) < 1e-6,
+			"4 studs in front of the blocker"
+		)
+		t.expect(parked.y == 0 and parked.z == 0, "on the same ray")
+		local clamped = CutscenePath.park(look, eye, 3)
+		t.expect(clamped.x == CutscenePath.PARK_MIN, "never inside PARK_MIN")
+		local off = CutscenePath.park(look, v(100, 0, 100), 50)
+		local d = (off.x ^ 2 + off.z ^ 2) ^ 0.5
+		t.expect(math.abs(d - (50 - CutscenePath.PARK_PAD)) < 1e-6, "angled ray too")
+		t.expect(CutscenePath.park(look, look, 50) == look, "a degenerate ray is left alone")
+	end)
 end

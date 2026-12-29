@@ -196,6 +196,26 @@ function CutscenePath.lookPoints(path: Path): { V3 }
 	return out
 end
 
+CutscenePath.PARK_PAD = 4 -- studs the camera stops short of a blocker
+CutscenePath.PARK_MIN = 8 -- and it never parks closer than this to its look point
+
+-- Where an eye parks so the line from `look` is clear (#1569): `clear` is the raycast
+-- distance from look to the first blocker (nil = nothing in the way). An eye parked
+-- inside a tree crown reads as the canopy filling the frame, so it pulls to just short
+-- of the hit — never nearer than PARK_MIN studs out.
+function CutscenePath.park(look: V3, eye: V3, clear: number?): V3
+	if not clear then
+		return eye
+	end
+	local d = v(eye.x - look.x, eye.y - look.y, eye.z - look.z)
+	local dist = math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+	if dist < 1e-6 then
+		return eye
+	end
+	local t = math.clamp(clear - CutscenePath.PARK_PAD, CutscenePath.PARK_MIN, dist) / dist
+	return lerp(look, eye, t)
+end
+
 -- The letterbox at `t`, 0..1 (#1216's Cutscene.BARS timing): easing in over the start and out
 -- over the end, snapped to 1 under reduced motion. `edge` is the ease time and `ease` its curve.
 function CutscenePath.letterbox(
