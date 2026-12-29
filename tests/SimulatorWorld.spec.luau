@@ -264,6 +264,25 @@ return function(t)
 		t.expect(#orbs == 10 and orbs[1].Parent == world.root.Minigames, "a burst scatters 10")
 		local again = World.orbs(config, MapKit, roblox, cloud, 10, 2)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
+		-- #1756 upscale: a dozen lumps ~50 studs across (was 5 over ~28); a 30-orb burst fills
+		-- the 3x field, its seeded cloud offset keeping it off the Meadow Hub (bbox x <= 433).
+		local lumps, lo, hi = 0, math.huge, -math.huge
+		for _, part in cloud:GetChildren() do
+			if part.Name:match("^Lump") then
+				lumps += 1
+				lo, hi = math.min(lo, part.CFrame.Position.X), math.max(hi, part.CFrame.Position.X)
+			end
+		end
+		t.expect(lumps == World.CLOUD.lumps and lumps >= 12, "a dozen lumps")
+		t.expect(hi - lo > 16 and hi - lo <= World.CLOUD.spread, "spread over twice the old 16")
+		local wide, near = World.orbs(config, MapKit, roblox, cloud, 30, 3), math.huge
+		local x0, x1 = math.huge, -math.huge
+		for _, orb in wide do
+			x0, x1 = math.min(x0, orb.CFrame.Position.X), math.max(x1, orb.CFrame.Position.X)
+			near = math.min(near, 500 + orb.CFrame.Position.X) -- once shifted to the arcade's x 500
+		end
+		t.expect(#wide == 30 and x1 - x0 > 60, "the burst spans past the old 60-stud field")
+		t.expect(near > 433, "the burst stays east of the Meadow Hub")
 	end)
 
 	t.test("a gust window rains falling stars over the plaza (#888)", function()

@@ -18,7 +18,9 @@ return function(t)
 		local config = loadSpec(nil)
 		local pinata = config.minigames.pinata
 		t.expect(pinata.every == 600 and pinata.window == 60, "a 60s burst every 10 minutes")
-		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
+		-- #1756: 3x the orbs over 3x the burst area, the pot only 1.5x (3 trains an orb, was 6)
+		t.expect(pinata.hits == 150 and pinata.orbs == 30 and pinata.pot == 90, "the default pot")
+		t.expect(Rules.pinataOrb(config) == 3, "each orb of the wider burst pays 3")
 		local obby = config.minigames.obby
 		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
 		local gust = config.minigames.gust
