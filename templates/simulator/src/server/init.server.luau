@@ -391,6 +391,12 @@ local journeySync = Instance.new("RemoteEvent")
 journeySync.Name, journeySync.Parent = "JourneySync", remotes
 local journeyDirty: { [Player]: boolean } = {}
 
+-- First zone arrivals (#1756): one shot per zone per save, fired beside the teleport.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local zoneArrival = Instance.new("RemoteEvent")
+	zoneArrival.Name, zoneArrival.Parent = "ZoneArrival", remotes
+end
+
 -- The Tempest questline (#981): the spec's event.quests steps count the same confirmed
 -- progress hooks (any kind works — raid shields/raidWin already route here, world lanes
 -- call ctx.progress for glideChunk/beacons). EventQuestSync sends the slate on join and,
@@ -1731,6 +1737,9 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 		zoneOf[player] = zoneId
 		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
+		if Rules.visitZone(data, zoneId) then -- first arrival: the client's name card (#1756)
+			(remotes:FindFirstChild("ZoneArrival") :: RemoteEvent):FireClient(player, zoneId)
+		end
 		return true
 	end
 	return false

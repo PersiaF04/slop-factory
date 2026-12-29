@@ -59,6 +59,17 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- First arrivals (#1756): marks `zoneId` visited and reports it the first time only, so the
+-- client's big name card plays once per zone per save.
+function Rules.visitZone(data: any, zoneId: string): boolean
+	data.zoneVisits = data.zoneVisits or {}
+	if data.zoneVisits[zoneId] then
+		return false
+	end
+	data.zoneVisits[zoneId] = true
+	return true
+end
+
 -- Price of the next training upgrade for a player at `level`.
 function Rules.upgradeCost(config: any, level: number): number
 	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
@@ -1102,6 +1113,7 @@ Rules.HUD_TEXT = {
 	upgradeWhat = "+%d%% %s per tap",
 	rebirth = "Rebirth",
 	zoneUnlocked = "Zone unlocked!",
+	zoneArrival = "New sky discovered",
 	zoneName = "%s  x%s",
 	redeem = "Redeem",
 	codeBox = "Enter a code",
@@ -1981,7 +1993,8 @@ end
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
--- v7 the per-minigame stats (shared/MinigameStats, #1756).
+-- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the per-zone first-arrival
+-- marks (the name card plays once per zone, #1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2006,6 +2019,10 @@ Rules.migrations = {
 	end,
 	[6] = function(data: any): any -- v7: no minigame played yet
 		data.minigames = data.minigames or {}
+		return data
+	end,
+	[7] = function(data: any): any -- v8: no zone arrival seen yet
+		data.zoneVisits = data.zoneVisits or {}
 		return data
 	end,
 }
@@ -2046,6 +2063,7 @@ function Rules.defaults(config: any): { [string]: any }
 	return {
 		currencies = currencies,
 		zones = {},
+		zoneVisits = {},
 		rebirths = 0,
 		inventory = {},
 		nextUid = 0,
