@@ -49,24 +49,45 @@ function RaceBoost.new(d: any)
 		Position = UDim2.new(1, -150, 1, -105), -- device-check: ignore (relative to the jump button)
 		BackgroundTransparency = 1,
 	})
-	box.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
-	-- Place and size off the LIVE jump button (#1902 R7): the face is 0.75x it —
-	-- 90 px on the 120 px iPad layout (over the 81 px tablet floor), ~52 px on a
-	-- 70 px phone — on its arc's left-above spot wherever the layout puts it.
-	-- No jump (keyboard/gamepad) keeps the fixed arc spot and the glyph.
+	local panels = d.layer("Panels") -- the HUD layer hides for the run (#1862)
+	box.Parent = panels
+	-- Place and size off the LIVE jump button (#1902 R7/R16): parented to it —
+	-- anchored on its zone, never at fixed px — so a relayout or live device
+	-- switch carries the button with it (a stale px spot went off-screen at
+	-- x=851 on a 705-wide phone). The face is 0.75x the jump — 90 px on the
+	-- 120 px iPad layout, ~52 px on a 70 px phone — left-above its centre.
+	-- No jump (keyboard/gamepad, or the TouchGui mid-rebuild) falls back to the
+	-- scale-anchored arc spot.
 	local boxScale = new("UIScale", { Name = "Scale", Scale = 1 }, box)
 	local function place()
 		local jump = if d.jump then d.jump() else nil
-		if not jump then
-			return
+		if jump and jump.Visible then
+			if box.Parent ~= jump then
+				box.Parent = jump
+			end
+			local px = math.max(44, jump.AbsoluteSize.X * 0.75)
+			boxScale.Scale = px / RaceBoost.SIZE
+			box.Position = UDim2.new(0.5, -(px * 0.5 + 8), 0.5, -px * 0.25) -- device-check: ignore (anchored on the jump button's zone)
+		else
+			if box.Parent ~= panels then
+				box.Parent = panels
+			end
+			boxScale.Scale = 1
+			box.Position = UDim2.new(1, -150, 1, -105) -- device-check: ignore (the fixed arc spot)
 		end
-		local js = jump.AbsoluteSize.X
-		local px = math.max(44, js * 0.75)
-		boxScale.Scale = px / RaceBoost.SIZE
-		box.Position = UDim2.fromOffset( -- device-check: ignore (relative to the live jump button)
-			jump.AbsolutePosition.X - px * 0.5 - 8,
-			jump.AbsolutePosition.Y - px * 0.25
-		)
+	end
+	-- Re-place the moment the viewport or input flips — a live device switch can
+	-- rebuild the TouchGui, and the camera itself, between steps (#1902 R16).
+	local w: any = workspace
+	local function watchCamera()
+		local cam = w and w.CurrentCamera
+		if cam then
+			cam:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+		end
+	end
+	watchCamera()
+	if w then
+		w:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 	end
 	local boost = label("TextButton", box, {
 		Name = "Boost",
@@ -143,6 +164,7 @@ function RaceBoost.new(d: any)
 	if d.onGlyph then
 		(d.onGlyph :: any):Connect(function()
 			glyph.Visible = glyphOn()
+			place() -- the TouchGui/jump can appear or vanish on the flip (#1902 R16)
 		end)
 	end
 
