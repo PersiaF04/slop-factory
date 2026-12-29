@@ -56,6 +56,9 @@ function DuneClient.start(player: Player, remotes: any): any
 			end
 		end,
 	})
+	-- PlayerKites' juice (flutter, tail wave, rebirth sparkles) follows this gate too —
+	-- the same hand-off the hub and the AFK place make (#1569, the #1164 dune leg).
+	require(script.Parent.KiteWorld).use(motion)
 	-- The thermals' SpiceDust emitters are server-built, so the hub's gate never reaches them
 	-- here: the same WorldFx mount drops them under Lite and reduced motion (#1569).
 	require(script.Parent.WorldFx).mount(
