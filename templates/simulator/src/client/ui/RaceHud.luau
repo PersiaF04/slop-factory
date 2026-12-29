@@ -57,6 +57,8 @@ function RaceHud.new(d: any)
 		BackgroundTransparency = 1,
 	})
 	row.Parent = d.layer("Topbar")
+	-- iPad (#1902 R7): the strip row takes the device scale — tablet 1.7.
+	local rowScale = new("UIScale", { Name = "Scale", Scale = 1 }, row)
 	local badge = label(row, {
 		Name = "Place",
 		Size = UDim2.fromOffset(46, 34), -- device-check: ignore (content sizes are Offset px per the strip layout)
@@ -96,6 +98,7 @@ function RaceHud.new(d: any)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 	}, "number")
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, toast)
+	local toastScale = new("UIScale", { Name = "Scale", Scale = 1 }, toast)
 
 	-- The 3-2-1 is the only centre-screen element; KitTransient marks it for the sweep,
 	-- and it pops off about a second after GO.
@@ -122,6 +125,10 @@ function RaceHud.new(d: any)
 		pips.step(clock) -- the next checkpoint's dot pulses
 	end
 	function api.render(state: any)
+		if d.scale then -- the device scale can change on a rotate mid-race (#1902 R7)
+			local s = math.max(1, d.scale())
+			rowScale.Scale, toastScale.Scale = s, s
+		end
 		if state == nil then
 			return api.hide()
 		end

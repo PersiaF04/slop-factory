@@ -49,6 +49,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		cps[k] = origin * Vector3.new(c.x, c.y, c.z)
 	end
 	local offFor, lastCp = 0, 1
+	local nextI = 1 -- the ring the camera faces (#1902 R7)
 	-- Park at the mouth aimed past ring 1 — set at arm and re-asserted on the first
 	-- racing sync, so nothing that moved pos during the count strands the run (#1902 R5).
 	local function park()
@@ -133,6 +134,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			root.Anchored = false
 			character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
 		end
+		local cam = workspace.CurrentCamera -- hand the camera back to the follow rig
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = character and character:FindFirstChildOfClass("Humanoid")
+		end
 	end
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
 		if type(state) ~= "table" or state.id ~= "race" then
@@ -147,6 +153,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			end
 			live = state.phase == "racing" -- frozen at the line until the flag drops
 			lastCp = math.max((state.next or 2) - 1, 1) -- `next` is the ring to pass
+			nextI = math.clamp(state.next or 1, 1, S.CHECKPOINTS)
 		else
 			disarm()
 		end
@@ -202,6 +209,16 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			end
 			anchor.Anchored = true -- a respawn's new root would otherwise drop
 			rig:PivotTo(CFrame.lookAt(at, at + d))
+			-- The camera frames the NEXT ring (#1902 R7): Scriptable while armed,
+			-- behind the racer looking at the checkpoint ahead; the follow rig
+			-- takes it back on disarm.
+			local cam = workspace.CurrentCamera
+			if cam then
+				if cam.CameraType ~= Enum.CameraType.Scriptable then
+					cam.CameraType = Enum.CameraType.Scriptable
+				end
+				cam.CFrame = CFrame.lookAt(at - d * 9 + Vector3.new(0, 4, 0), cps[nextI])
+			end
 		end
 	end)
 end

@@ -50,6 +50,24 @@ function RaceBoost.new(d: any)
 		BackgroundTransparency = 1,
 	})
 	box.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
+	-- Place and size off the LIVE jump button (#1902 R7): the face is 0.75x it —
+	-- 90 px on the 120 px iPad layout (over the 81 px tablet floor), ~52 px on a
+	-- 70 px phone — on its arc's left-above spot wherever the layout puts it.
+	-- No jump (keyboard/gamepad) keeps the fixed arc spot and the glyph.
+	local boxScale = new("UIScale", { Name = "Scale", Scale = 1 }, box)
+	local function place()
+		local jump = if d.jump then d.jump() else nil
+		if not jump then
+			return
+		end
+		local js = jump.AbsoluteSize.X
+		local px = math.max(44, js * 0.75)
+		boxScale.Scale = px / RaceBoost.SIZE
+		box.Position = UDim2.fromOffset( -- device-check: ignore (relative to the live jump button)
+			jump.AbsolutePosition.X - px * 0.5 - 8,
+			jump.AbsolutePosition.Y - px * 0.25
+		)
+	end
 	local boost = label("TextButton", box, {
 		Name = "Boost",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -135,6 +153,7 @@ function RaceBoost.new(d: any)
 	end
 	-- render({ meter, drafted }): the ring fill, the dim under cost, the chip. nil hides.
 	function api.render(state: any)
+		place()
 		if state == nil then
 			return api.hide()
 		end
@@ -152,6 +171,7 @@ function RaceBoost.new(d: any)
 		glyph.Visible = glyphOn() -- PreferredInput can flip mid-run (#1902 R6)
 	end
 	function api.step(clock: number) -- drafting streams the lit ticks
+		place() -- the jump's spot can move on a rotate mid-race (#1902 R7)
 		if drafting and lit > 0 then
 			local pulse = 0.25 + 0.35 * math.abs(math.sin(clock * 7))
 			for i = 1, lit do

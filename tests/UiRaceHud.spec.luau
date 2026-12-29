@@ -7,7 +7,7 @@ local RaceHud = require("../templates/simulator/src/client/ui/RaceHud")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
-local function rig()
+local function rig(scale: (() -> number)?)
 	local rbx, made = FakeUi.world()
 	local delays = {}
 	local layers = {}
@@ -23,6 +23,7 @@ local function rig()
 			return layers[name]
 		end,
 		phone = true,
+		scale = scale,
 		delay = function(_t, f)
 			table.insert(delays, f)
 		end,
@@ -96,5 +97,22 @@ return function(t)
 			f()
 		end
 		t.expect(r.get("RaceToast").Visible == false, "the toast fades")
+	end)
+
+	t.test("the row takes the device scale — 1.7 on tablet, never under 1 (#1902 R7)", function()
+		local r = rig(function()
+			return 1.7
+		end)
+		r.hud.render({ phase = "lobby", left = 12, ready = 3 })
+		local row, toast = r.get("RaceRow"), r.get("RaceToast")
+		t.expect(
+			row:FindFirstChild("Scale").Scale == 1.7 and toast:FindFirstChild("Scale").Scale == 1.7,
+			"row and toast ride the tablet scale"
+		)
+		local phone = rig(function()
+			return 0.6 -- a viewport under the reference short side
+		end)
+		phone.hud.render({ phase = "lobby", left = 5, ready = 1 })
+		t.expect(phone.get("RaceRow"):FindFirstChild("Scale").Scale == 1, "phones never shrink")
 	end)
 end

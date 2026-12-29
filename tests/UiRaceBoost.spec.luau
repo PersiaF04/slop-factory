@@ -6,7 +6,7 @@ local RaceBoost = require("../templates/simulator/src/client/ui/RaceBoost")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
-local function rig(touch: boolean?)
+local function rig(touch: boolean?, jump: any?)
 	local rbx, made = FakeUi.world()
 	local delays, counts = {}, { boosts = 0 }
 	local hud = RaceBoost.new({
@@ -25,6 +25,9 @@ local function rig(touch: boolean?)
 		end,
 		boost = function()
 			counts.boosts += 1
+		end,
+		jump = jump and function()
+			return jump
 		end,
 	})
 	local function get(name: string)
@@ -81,5 +84,30 @@ return function(t)
 		t.expect(r.get("Pop").Visible == false, "the pop fades")
 		local touch = rig(true)
 		t.expect(touch.get("Glyph").Visible == false, "no glyph on touch")
+	end)
+
+	t.test("the button places and scales off the live jump button (#1902 R7)", function()
+		local jump =
+			{ AbsolutePosition = { X = 1000, Y = 600 }, AbsoluteSize = { X = 120, Y = 120 } }
+		local r = rig(false, jump)
+		r.hud.render({ meter = 0.5, drafted = 0 })
+		local box, scale = r.get("RaceBoost"), r.get("Scale")
+		local px = 120 * 0.75
+		t.expect(
+			math.abs(RaceBoost.SIZE * scale.Scale - px) < 0.01,
+			`face is 0.75x the jump ({RaceBoost.SIZE * scale.Scale} >= 81)`
+		)
+		t.expect(
+			math.abs(box.Position.X.Offset - (jump.AbsolutePosition.X - px / 2 - 8)) < 0.01
+				and box.Position.Y.Offset < jump.AbsolutePosition.Y,
+			"left of and above the jump"
+		)
+		local small = rig(false, { -- the A06's 70 px jump: inside the vh band
+			AbsolutePosition = { X = 600, Y = 240 },
+			AbsoluteSize = { X = 70, Y = 70 },
+		})
+		small.hud.render({ meter = 0.5, drafted = 0 })
+		local face = RaceBoost.SIZE * small.get("Scale").Scale
+		t.expect(face >= 44 and face <= 70, `phone jump keeps the vh band ({face})`)
 	end)
 end

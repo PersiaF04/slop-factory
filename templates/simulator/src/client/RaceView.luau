@@ -6,6 +6,7 @@
 -- the character's jump); Again / Leave ride MinigameIntent. The 3-2-1 and the lobby's
 -- "Race in …" tick locally between the server's one-a-second pushes.
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -40,6 +41,26 @@ function RaceView.mount(env: any, remotes: any)
 		return Device.read().preferred ~= "touch"
 	end
 	d.onGlyph = (input :: any):GetPropertyChangedSignal("PreferredInput")
+	-- #1902 R7: BOOST places off the LIVE jump button (70-120 px by device), the
+	-- strip row takes the device scale (tablet 1.7 over a 500 px short side, the
+	-- layout standard's exception), and the card rides PaperPanel.
+	local ThumbPad = require(Sim.ThumbPad)
+	local playerGui = (Players.LocalPlayer :: any):WaitForChild("PlayerGui")
+	d.jump = function()
+		return ThumbPad.find(playerGui, ThumbPad.JUMP)
+	end
+	local Layout = require(Framework.device.Layout)
+	d.scale = function()
+		local cam = workspace.CurrentCamera
+		local v = if cam then cam.ViewportSize else Vector2.new(720, 720)
+		if d.touch and math.min(v.X, v.Y) > 500 then
+			return 1.7
+		end
+		return math.max(1, Layout.scale(v))
+	end
+	d.close = require(Sim.Rules).HUD_TEXT.close
+	local assets = (require(Sim.Config) :: any).assets
+	d.paper = assets and assets.paperPanel
 	local boost = remotes:WaitForChild("RaceBoost")
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()
@@ -117,9 +138,14 @@ function RaceView.mount(env: any, remotes: any)
 			hud.render(nil)
 			meter.render(nil)
 			card.result(state.result)
-		elseif phase == "closed" or phase == "result" then
-			hud.render(nil)
-			meter.render(nil)
+		else
+			-- The card lives ONLY in the result phase (#1902 R7): left up it covered
+			-- BOOST through the next race.
+			card.hide()
+			if phase == "closed" or phase == "result" then
+				hud.render(nil)
+				meter.render(nil)
+			end
 		end
 	end)
 	RunService.RenderStepped:Connect(function()

@@ -47,6 +47,12 @@ return function(t)
 				"the leash trips past 2 radii for 1.5 s"
 			)
 			t.expect(
+				fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
+					and fly:find("cps[nextI]", 1, true) ~= nil
+					and fly:find("CameraType = Enum.CameraType.Custom", 1, true) ~= nil,
+				"the camera faces the next ring and hands back on disarm"
+			)
+			t.expect(
 				fly:find("lastCp % S.CHECKPOINTS + 1", 1, true) ~= nil,
 				"the leash aims down-tube"
 			)

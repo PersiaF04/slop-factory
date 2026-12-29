@@ -83,6 +83,7 @@ function FakeUi.world()
 		Instance = { new = instance },
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
+		Rect = roblox.Rect,
 		CFrame = roblox.CFrame,
 		Color3 = roblox.Color3,
 		UDim = roblox.UDim,

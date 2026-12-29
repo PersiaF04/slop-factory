@@ -17,6 +17,7 @@ local function rig()
 			return {}
 		end,
 		phone = true,
+		close = "×",
 		motion = { scale = function() end, tween = function() end },
 		again = function()
 			intents.again += 1
@@ -47,6 +48,12 @@ return function(t)
 		r.card.result({ place = 4, time = 95.6, gap = 1.2, tip = "draft the leader" })
 		t.expect(r.get("Place").Text == "4th" and r.get("Gap").Text == "+1.2 s", "behind")
 		t.expect(r.get("Gap").TextColor3 ~= r.get("Again").BackgroundColor3, "behind in close")
+		-- R7: PaperPanel face; a DNF (gap nil) hides the gap line — no "+0.0 s".
+		t.expect(r.get("Face") ~= nil, "the torn-paper face")
+		r.card.result({ place = 5, time = 0, tip = "ran out of time" })
+		t.expect(r.get("Gap").Visible == false, "DNF drops the gap line")
+		r.card.result({ place = 1, time = 88.0, gap = -2.1, tip = "clean run" })
+		t.expect(r.get("Gap").Visible == true and r.get("Gap").Text == "-2.1 s", "gap back")
 		r.get("Again").Activated:Fire()
 		r.get("Leave").Activated:Fire()
 		t.expect(r.intents.again == 1 and r.intents.leave == 1, "the chips fire")

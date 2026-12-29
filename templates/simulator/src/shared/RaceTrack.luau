@@ -25,7 +25,8 @@ export type Track = { id: string, name: string, unlock: number, radius: number, 
 -- RaceCourse draws it and the server scores it — one helper so the three can never
 -- disagree. `cf` is CFrame (injected: global in game, roblox in specs).
 function RaceTrack.origin(pad: any, cf: any): any
-	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(140, 60, 0)
+	-- 140 out, 200 up into open sky — at 60 the tube clipped the hub decor (#1902 R7).
+	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(140, 200, 0)
 end
 
 -- The time a fair run can't exceed: three laps at cruising doubled, floored at a minute

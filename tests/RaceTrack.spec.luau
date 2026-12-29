@@ -81,11 +81,12 @@ return function(t)
 			local pad = { CFrame = cf.new(-42, 0.5, 0) }
 			local origin = R.origin(pad, cf)
 			local v = roblox.Vector3.new
-			-- u=0 is the spline's first point; the yawed mouth sits 140 out and 60 up (R6).
+			-- u=0 is the spline's first point; the yawed mouth sits 140 out and 200 up
+			-- (R7: 60 clipped the hub's decor — lifted into open sky).
 			local w = origin * v(0, 40, 0)
 			t.expect(
 				math.abs(w.X - -182) < 1e-4
-					and math.abs(w.Y - 100.5) < 1e-4
+					and math.abs(w.Y - 240.5) < 1e-4
 					and math.abs(w.Z) < 1e-4,
 				`checkpoint 1 lands west of the pad ({w.X}, {w.Y}, {w.Z})`
 			)

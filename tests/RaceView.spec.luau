@@ -15,6 +15,20 @@ return function(t)
 			"unbinds after"
 		)
 		t.expect(view:find("card.result(state.result)", 1, true) ~= nil, "the card")
+		t.expect(view:find("card.hide()", 1, true) ~= nil, "the card only lives in result")
+	end)
+
+	t.test("the iPad sweep: live jump placement, the tablet scale and PaperPanel", function()
+		local view = fs.readFile("templates/simulator/src/client/RaceView.luau")
+		t.expect(
+			view:find("ThumbPad.JUMP", 1, true) ~= nil and view:find("d.jump", 1, true) ~= nil,
+			"BOOST places off the live jump button"
+		)
+		t.expect(view:find("d.scale", 1, true) ~= nil, "the row takes the device scale")
+		t.expect(
+			view:find("HUD_TEXT.close", 1, true) ~= nil and view:find("d.paper", 1, true) ~= nil,
+			"the card rides PaperPanel"
+		)
 	end)
 
 	t.test("the race HUD slots are front overlays", function()
