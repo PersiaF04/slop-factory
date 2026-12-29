@@ -142,6 +142,13 @@ function MinigameHub.new(deps: Deps)
 		return cur and cur.phase
 	end
 
+	-- The id of the game the player's session is in, or nil: a game's own checks (Starfall's
+	-- fall rescue) must not act on a player who is in another game's session.
+	function api.game(player: any): string?
+		local cur = at[player]
+		return cur and cur.id
+	end
+
 	return api
 end
 
