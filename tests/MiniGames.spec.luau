@@ -20,7 +20,10 @@ return function(t)
 		t.expect(pinata.every == 600 and pinata.window == 60, "a 60s burst every 10 minutes")
 		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
 		local obby = config.minigames.obby
-		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		t.expect(
+			obby.cooldown == 600 and obby.reward == 120,
+			"a 10-minute chest, 3x pay for the 3x climb"
+		)
 		local gust = config.minigames.gust
 		t.expect(
 			gust.every == 600 and gust.window == 30 and gust.stars == 30 and gust.pay == 15,

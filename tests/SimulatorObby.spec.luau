@@ -4,6 +4,7 @@
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
 local ObbySession = require("../templates/simulator/src/server/ObbySession")
+local ObbyWorld = require("../templates/simulator/src/server/ObbyWorld")
 
 local function rig()
 	local s = {
@@ -41,7 +42,7 @@ local function rig()
 			return 2
 		end,
 		steps = function()
-			return 7
+			return ObbyWorld.STEPS -- the built course's checkpoint count (21 since #1756 O3)
 		end,
 	})
 	s.obby = obby
@@ -59,8 +60,8 @@ return function(t)
 			last.hud ~= nil
 				and last.hud.stage == 2
 				and last.hud.checkpoint == 1
-				and last.hud.of == 7
-				and last.hud.par == 7 * Obby.PAR_STEP,
+				and last.hud.of == 21
+				and last.hud.par == 147, -- 21 x 7 s: 3x the old 7-step course's 49 s par
 			"hud carries stage, checkpoint, of and par"
 		)
 	end)

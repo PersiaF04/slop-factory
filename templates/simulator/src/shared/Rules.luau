@@ -1633,8 +1633,9 @@ function Rules.pinataOrb(config: any): number
 	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
 end
 -- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
+-- 120: the climb is 3x longer (21 checkpoints, was 7; #1756 O3), so the pay is 3x the old 40.
 function Rules.obbyReward(config: any): number
-	return (Rules.minigames(config).obby or {}).reward or 40
+	return (Rules.minigames(config).obby or {}).reward or 120
 end
 function Rules.obbyLeft(data: any, config: any, zone: string, now: number): number
 	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600

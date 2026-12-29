@@ -286,7 +286,36 @@ return function(t)
 		local world = World.build(config, Rules, MapKit, roblox, nil)
 		for _, zone in config.zones do
 			local course = world.root.Zones[zone.id].SkyObby
-			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
+			-- #1756 O3: 21 steps (was 7) + 7 checkpoint rims + 4 detour hops + 3 shortcut pads
+			t.expect(course ~= nil and #course:GetChildren() == 36, `{zone.id}: 35 pads + chest`)
+			local lo, hi, pad = { 1e9, 1e9 }, { -1e9, -1e9 }, world.pads[zone.id].CFrame.Position
+			for k = 1, 21 do
+				local step = course:FindFirstChild(`Step{k}`).CFrame.Position
+				lo, hi =
+					{ math.min(lo[1], step.X), math.min(lo[2], step.Z) },
+					{ math.max(hi[1], step.X), math.max(hi[2], step.Z) }
+				t.expect(
+					k == 1 or step.Y > course[`Step{k - 1}`].CFrame.Position.Y,
+					`Step{k} climbs`
+				)
+				t.expect(
+					(course:FindFirstChild(`Rim{k}`) ~= nil) == (k % 3 == 0),
+					`Rim{k}: every 3rd`
+				)
+				-- the course stays in its own zone's slot, so it never meets a neighbour's
+				t.expect(math.abs(step.X - pad.X) < World.STEP.x / 2 - 20, `{zone.id} Step{k} slot`)
+			end
+			-- 3x the old ~28 x 34 footprint (area): both spans past 1.75x linear
+			t.expect(hi[1] - lo[1] > 60 and hi[2] - lo[2] > 60, `{zone.id}: a vast climb`)
+			local from, to = course.Step11.CFrame.Position, course.Step12.CFrame.Position
+			for n = 1, 3 do -- the shortcut: smaller pads between Step11 and Step12 only
+				local cut = course[`Shortcut{n}`]
+				t.expect(
+					cut.Size.Z < course.Step11.Size.Z
+						and cut.CFrame.Position.Y > from.Y
+						and cut.CFrame.Position.Y < to.Y
+				)
+			end
 			local chest = world.chests[zone.id]
 			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
 			t.expect(

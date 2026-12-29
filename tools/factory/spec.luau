@@ -292,7 +292,7 @@ local function checkMinigames(spec: any, errors: { string })
 	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 10, pinata.pot or 60
 	games.pinata = pinata
 	local obby = games.obby or {}
-	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
+	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 120 -- 3x for the 3x climb (#1756 O3)
 	games.obby = obby
 	local gust = games.gust or {}
 	gust.every, gust.window = gust.every or 600, gust.window or 30
