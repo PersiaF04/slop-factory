@@ -18,9 +18,16 @@ return function(t)
 	end)
 
 	t.test("the race HUD slots are front overlays", function()
-		for _, name in { "raceHud", "raceBoost", "raceCard" } do
+		for _, name in { "raceHud", "raceCount", "raceBoost", "raceCard" } do
 			local s = (Slots :: any)[name]
 			t.expect(s and s.overlay and s.group == "front" and s.race, name)
 		end
+	end)
+
+	t.test("the main HUD's ScreenGui hides for the run (#1881 capture)", function()
+		local view = fs.readFile("templates/simulator/src/client/RaceView.luau")
+		t.expect(view:find("hudGui.Enabled", 1, true) ~= nil, "the HUD layer toggles")
+		local hud = fs.readFile("templates/simulator/src/client/ui/RaceHud.luau")
+		t.expect(hud:find('d.layer("Panels")', 1, true) ~= nil, "race UI rides Panels")
 	end)
 end

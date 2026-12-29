@@ -14,7 +14,7 @@ local function rig()
 		theme = Theme,
 		S = RaceTrack,
 		fit = function() end,
-		slots = { raceHud = {} },
+		slots = { raceHud = {}, raceCount = {} },
 		pips = RacePips.build,
 		layer = function()
 			return {}
@@ -42,6 +42,8 @@ return function(t)
 		t.expect(r.get("Go").Visible == false, "no GO yet")
 		r.hud.render({ phase = "count", left = 2.4 })
 		t.expect(r.get("Go").Visible and r.get("Go").Text == "3", "the count")
+		t.expect(r.get("Go").TextScaled == true, "big and centred, not a strip digit")
+		t.expect(r.get("RaceHud").Visible == false, "the strip rests during the count")
 		r.hud.render({ phase = "count", left = 0 })
 		t.expect(r.get("Go").Text == "GO!", "GO at the line")
 	end)

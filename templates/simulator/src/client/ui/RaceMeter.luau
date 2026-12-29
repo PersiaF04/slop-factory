@@ -20,7 +20,7 @@ function RaceMeter.build(rbx: any, Theme: any, S: any, parent: any)
 		Size = UDim2.fromScale(0.3, 0.78),
 		Position = UDim2.fromScale(0.04, 0.11), -- device-check: ignore (the meter inside the slot)
 		BackgroundColor3 = rbx.Color3.fromHex(t.ink),
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = 0.3, -- faint over the sky read as broken on the capture (#1862)
 	}, parent)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, meter)
 	local fill = new("Frame", {
@@ -46,7 +46,7 @@ function RaceMeter.build(rbx: any, Theme: any, S: any, parent: any)
 		Size = UDim2.fromScale(1.15, 0.12),
 		Position = UDim2.fromScale(-0.075, 0), -- device-check: ignore (the streak parks at the top)
 		BackgroundColor3 = rbx.Color3.fromHex(t.chalk),
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 0.15,
 	}, meter)
 	return { meter = meter, fill = fill, notch = notch, streak = streak }
 end

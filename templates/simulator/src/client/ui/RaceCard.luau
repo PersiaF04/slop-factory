@@ -48,7 +48,7 @@ function RaceCard.new(d: any)
 		BackgroundTransparency = 0,
 	})
 	d.fit(card, d.slots.raceCard)
-	card.Parent = d.layer("HUD")
+	card.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.large) }, card)
 	local place = label("TextLabel", card, {
 		Name = "Place",

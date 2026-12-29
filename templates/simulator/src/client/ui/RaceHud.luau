@@ -46,7 +46,7 @@ function RaceHud.new(d: any)
 		BackgroundTransparency = 0,
 	})
 	d.fit(strip, d.slots.raceHud)
-	strip.Parent = d.layer("HUD")
+	strip.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, strip)
 	local lap = label(strip, {
 		Name = "Lap",
@@ -66,25 +66,32 @@ function RaceHud.new(d: any)
 		Position = UDim2.fromScale(0.9, 0.06), -- device-check: ignore (rows inside the slot strip)
 	})
 	local pips = d.pips(rbx, Theme, S, strip) -- RacePips.build: the lap's dot row
-	local go = label(strip, {
+	-- The 3-2-1 is big and centred on Panels, not a small digit in the strip (#1881).
+	local go = label(d.layer("Panels"), {
 		Name = "Go",
 		Visible = false,
-		Size = UDim2.fromScale(0.5, 0.8),
-		Position = UDim2.fromScale(0.25, 0.1), -- device-check: ignore (the countdown centre)
+		TextScaled = true,
 		TextColor3 = hex("accent"),
 	}, "heading")
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.bold }, go)
+	local cap = go:FindFirstChildOfClass("UITextSizeConstraint")
+	if cap then
+		cap.MaxTextSize = Theme.size("heading", d.phone) * 3
+	end
+	d.fit(go, d.slots.raceCount)
 
 	local lastPlace, arrowGen = 0, 0
 	local api = {}
 	function api.hide()
-		strip.Visible, lastPlace = false, 0
+		strip.Visible, go.Visible, lastPlace = false, false, 0
 	end
 	function api.render(state: any)
 		if state == nil then
 			return api.hide()
 		end
-		strip.Visible = true
 		local racing = state.phase == "racing"
+		-- The strip shows the lobby line or the lap row; the count is only `go`.
+		strip.Visible = state.phase == "lobby" or racing
 		go.Visible = state.phase == "count"
 		if state.phase == "lobby" then
 			lap.Text = string.format(text.lobby, state.left or 0, state.ready or 0)
