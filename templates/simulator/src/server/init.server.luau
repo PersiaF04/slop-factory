@@ -1325,10 +1325,9 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local InsertService = game:GetService("InsertService")
 local artDeps = {
-	load = function(assetId)
-		return InsertService:LoadAsset(assetId)
+	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
+		return game:GetService("InsertService"):LoadAsset(assetId)
 	end,
 	parent = workspace,
 	new = Instance.new,
