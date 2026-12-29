@@ -619,6 +619,7 @@ local SPECS = {
 	ZoneGen = require("./ZoneGen.spec"),
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
+	DailyPick = require("./DailyPick.spec"),
 }
 
 local passed, failed = 0, 0

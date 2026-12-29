@@ -244,6 +244,14 @@ function MinigamesPanel.mount(env: any, o: { card: any, list: any }, d: any?): a
 		return ok
 	end
 	panel.root.Parent = o.list
+	if not d then -- the live card: the Daily pick (#1756 U-DAILY) sits under the grid
+		panel.root.LayoutOrder = 1
+		local Device = require(game:GetService("ReplicatedStorage").Framework.device.Device) :: any
+		require(script.Parent.DailyCard).mount(
+			env,
+			{ card = o.card, list = o.list, dev = Device.read() }
+		)
+	end
 	live.resized(o.list, panel.fit)
 	panel.sync(live.now(), live.state())
 	live.every(function()
