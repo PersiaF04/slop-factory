@@ -9,7 +9,7 @@ RacePodium.TIERS = table.freeze({
 	{ x = 7, h = 2.5, color = "accent", place = "3rd" },
 })
 
-function RacePodium.path(at: { x: number, y: number, z: number })
+function RacePodium.path(at: { x: number, y: number, z: number }): any
 	local e0 = { x = at.x, y = at.y + 16, z = at.z + 34 }
 	local e1 = { x = at.x, y = at.y + 9, z = at.z + 20 }
 	local l1 = { x = at.x, y = at.y + 4, z = at.z }
