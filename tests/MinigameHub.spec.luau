@@ -68,6 +68,16 @@ return function(t)
 		)
 		t.expect(raised[1][2] == MinigameStats.week(1000000), "on this week's board")
 		t.expect(pushes[#pushes][1] == "result", "the card gets the result")
+		-- The finish listener (the Sky Atlas, #1756 E2) sees the run and rides the card.
+		local heard
+		hub.onFinish(function(who, id, run)
+			heard = { who, id, run.metrics.time }
+			return { stars = 3 }
+		end)
+		hub.begin(p, "rings")
+		hub.finish(p, "rings", { score = 9, metrics = { time = 41 } })
+		t.expect(heard[1] == p and heard[2] == "rings" and heard[3] == 41, "the run")
+		t.expect(pushes[#pushes][2].atlas.stars == 3, "its answer is on the result")
 	end)
 	t.test(
 		"the result card's Again restarts through the game and Leave clears the session",
