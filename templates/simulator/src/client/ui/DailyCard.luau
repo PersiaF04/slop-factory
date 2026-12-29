@@ -85,12 +85,11 @@ function DailyCard.new(d: any)
 end
 function DailyCard.mount(env: any, o: { card: any, list: any, dev: any? })
 	local RS = game:GetService("ReplicatedStorage")
-	local sim = RS:WaitForChild("Simulator")
 	local opts = { rbx = env.rbx, motion = env.motion, parent = o.list } :: any
 	opts.phone = o.dev and o.dev.smallScreen
-	opts.Theme = require(sim:WaitForChild("Theme") :: ModuleScript)
-	opts.DailyPick = require(sim:WaitForChild("DailyPick") :: ModuleScript)
-	opts.list = require(sim:WaitForChild("MinigameList") :: ModuleScript)
+	opts.Theme = require(RS.Simulator.Theme) :: any
+	opts.DailyPick = require(RS.Simulator.DailyPick) :: any
+	opts.list = require(RS.Simulator.MinigameList) :: any
 	opts.onRace = function() -- GoMinigame intent; Daily Kite Play stays stubbed until Atlas E2/E6
 		local r = RS:WaitForChild("Remotes"):FindFirstChild("GoMinigame") :: RemoteEvent?
 		if r then

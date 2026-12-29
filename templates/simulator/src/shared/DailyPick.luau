@@ -12,9 +12,10 @@ local function toDay(day: number | string): number
 	if type(day) == "number" then
 		return math.floor(day)
 	end
-	local y, m, d = string.match(day, "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+	local s = day :: string
+	local y, m, d = string.match(s, "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
 	if not (y and m and d) then
-		return Atlas.hash(#day, string.byte(day, 1) or 0)
+		return Atlas.hash(#s, string.byte(s, 1) or 0)
 	end
 	local yr, mo, da = tonumber(y) :: number, tonumber(m) :: number, tonumber(d) :: number
 	yr -= if mo <= 2 then 1 else 0
@@ -34,9 +35,9 @@ function DailyPick.pick(day: number | string, unlocked: number?, raceLevel: numb
 			pool[#pool + 1] = tr
 		end
 	end
-	local pick = if #pool > 0 then pool else { RaceTracks[1] }
+	pool[1] = pool[1] or RaceTracks[1]
 	local lv = Atlas.level(Atlas.hash(key, 3571) % maxLv + 1, seed)
-	return { day = key, seed = seed, level = lv, track = pick[Atlas.hash(key, 6133) % #pick + 1] }
+	return { day = key, seed = seed, level = lv, track = pool[Atlas.hash(key, 6133) % #pool + 1] }
 end
 function DailyPick.resetAt(now: number): number
 	local left = DailyPick.DAY - (math.floor(now) % DailyPick.DAY)
