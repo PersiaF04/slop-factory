@@ -83,7 +83,7 @@ return function(t)
 		local r = rig()
 		r.hud.render({ ring = 2, of = 20, left = 10, combo = 2, perfect = 1 })
 		t.expect(find(r, "PopChip").Visible == true, "the pop shows")
-		t.expect(find(r, "Bonus").Text == "+1.75s", "bonus seconds")
+		t.expect(find(r, "Bonus").Text == "+2.3s", "bonus seconds (#1756: 1.65 + 0.65)")
 		for _, f in r.delays do
 			f()
 		end
