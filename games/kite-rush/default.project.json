@@ -12,6 +12,7 @@
         "ActionStack": { "$path": "../../templates/simulator/src/shared/ActionStack.luau" },
         "AfkChips": { "$path": "../../templates/simulator/src/shared/AfkChips.luau" },
         "Atlas": { "$path": "../../templates/simulator/src/shared/Atlas.luau" },
+        "AtlasEpisodes": { "$path": "../../templates/simulator/src/shared/AtlasEpisodes.luau" },
         "CharacterPose": { "$path": "../../templates/simulator/src/shared/CharacterPose.luau" },
         "CodeDesk": { "$path": "../../templates/simulator/src/shared/CodeDesk.luau" },
         "CoinBurst": { "$path": "../../templates/simulator/src/shared/CoinBurst.luau" },

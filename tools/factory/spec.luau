@@ -5,6 +5,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Audience = require("./audience")
+local AtlasEpisodes = require("../../templates/simulator/src/shared/AtlasEpisodes")
 local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
@@ -430,6 +431,10 @@ local CHECKS = {
 		-- Tangle duels (#852 lane G): a full swing per duel, one duel per player at a time.
 		for _, message in if spec.tangle then TangleDuel.validate(spec.tangle) else {} do
 			table.insert(errors, `tangle.{message}`)
+		end
+		-- The Sky Atlas (#1756 E1): hand-tuned episodes keep the sawtooth and a known zone sky.
+		for _, message in if spec.atlas then AtlasEpisodes.validate(spec.atlas, spec.zones) else {} do
+			table.insert(errors, `atlas.{message}`)
 		end
 		-- Kite skydiving (#1167): a known zone, nested flare bands, ordered pay, time to land.
 		if spec.dive then
