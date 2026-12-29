@@ -118,6 +118,10 @@ return function(t)
 		at.on = false
 		m.api.render({ text = "And again", aim = "DiveJumpPad", index = 3, of = 4 })
 		t.expect(m.layer.TutorOverlay.Visible and not ring.Visible, "off-screen: line only")
+		t.expect(#m.frame == 2, "an off-screen world target still follows")
+		at.on = true
+		m.frame[2].fn()
+		t.expect(ring.Visible, "the marker appears when the target turns visible")
 	end)
 	t.test("a target in a hidden ancestor gets no arrow, only the line", function()
 		local pad = roblox.Instance.new("TextButton")

@@ -47,6 +47,9 @@ function DiveFlight.new(deps: Deps)
 				look = Vector3.new(move.X, look.Y, move.Z).Unit
 			end
 			local want = Skydive.velocity(spec, run.open, { x = look.X, y = look.Y, z = look.Z })
+			if run.slow and not run.open then -- the guided first drop falls at half speed
+				want.y *= 0.5
+			end
 			local eased =
 				v:Lerp(Vector3.new(want.x, want.y, want.z), math.min(1, dt * DiveFlight.EASE))
 			-- plus this frame's gravity, which physics takes back: steady flight is at `want`
@@ -58,7 +61,7 @@ function DiveFlight.new(deps: Deps)
 	-- DiveSync "start": the server has dropped the character at `drop`.
 	function self.start(at: any)
 		self.stop()
-		run = { land = at.land, open = false, t = 0, speed = 0 }
+		run = { land = at.land, open = false, t = 0, speed = 0, slow = at.tutorial == true }
 		deps.rings.show(Skydive.path(spec, at.drop, at.land, at.seed))
 		run.stop = deps.onStep(step)
 	end
