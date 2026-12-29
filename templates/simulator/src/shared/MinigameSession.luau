@@ -56,8 +56,13 @@ function MinigameSession.enter(player: any, id: string)
 	player:SetAttribute(MinigameSession.ATTR, id)
 end
 
-function MinigameSession.leave(player: any)
-	player:SetAttribute(MinigameSession.ATTR, nil)
+-- Clears the mark only while it is still `id`'s: a raid that ends, or a piñata window that
+-- shuts, while the player has moved on to a race lobby must not clear the race's mark and
+-- bring the plaza HUD back mid-race. Every game passes its own id.
+function MinigameSession.leave(player: any, id: string)
+	if MinigameSession.active(player) == id then
+		player:SetAttribute(MinigameSession.ATTR, nil)
+	end
 end
 
 -- The reason line for a refused Go (a GoReply's why), short enough for a phone toast.

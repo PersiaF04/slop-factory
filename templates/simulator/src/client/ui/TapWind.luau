@@ -26,6 +26,7 @@ export type Opts = {
 	sfx: any?, -- plays `cue` at the streak's rising pitch; nil stays silent
 	camera: any?, -- shakes on a streak; its own reduced-motion gate applies
 	cue: string?, -- the whoosh's cue name (default "slideWhistle")
+	numberOnly: boolean?, -- true: a tap shows only the gain's "+N" (no swoosh, no kite tug)
 }
 
 function TapWind.mount(env: any, o: Opts)
@@ -132,8 +133,10 @@ function TapWind.mount(env: any, o: Opts)
 
 	function api.tap()
 		WindTap.add(taps, 1, os.clock())
-		swoosh(point())
-		env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
+		if not o.numberOnly then
+			swoosh(point())
+			env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
+		end
 		-- Rapid-tap juice (#888): the streak's whoosh pitches up and the view wobbles; both
 		-- gates stay theirs (sound setting on Sfx, reduced motion inside CameraFx).
 		if o.sfx then

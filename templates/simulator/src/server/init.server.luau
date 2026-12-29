@@ -1944,6 +1944,8 @@ if (Config :: any).dive then
 			broadcast = function(kind, payload)
 				diveSync:FireAllClients(kind, payload)
 			end,
+			-- the plaza HUD hides while a dive is live
+			session = require(ReplicatedStorage.Simulator.MinigameSession),
 		}
 	)
 	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
@@ -2193,6 +2195,20 @@ if Rules.minigames(Config).defence then
 		remote = remote,
 		rbx = rbx,
 		parent = workspace,
+		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
+		-- part fallback (a place without the map).
+		tree = (function()
+			for _, d in workspace:GetDescendants() do
+				if
+					d:IsA("MeshPart")
+					and d.Parent
+					and d.Parent.Name:match("^WindsweptAutumnTree")
+				then
+					return d
+				end
+			end
+			return nil
+		end)(),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,

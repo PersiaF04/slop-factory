@@ -20,6 +20,7 @@ export type Deps = {
 	name: (player: Player) -> string,
 	send: (player: Player, kind: string, payload: any) -> (), -- DiveSync to one player
 	broadcast: (kind: string, payload: any) -> (), -- DiveSync to everyone
+	session: any?, -- shared/MinigameSession: marks the diver "in a game" (plaza HUD hides)
 }
 
 KiteDive.STAND = 8 -- studs over the pad the character's root stands when on it
@@ -61,6 +62,9 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		local drop = Skydive.drop(spec, land, jump)
 		local path = Skydive.path(spec, drop, land, seed)
 		runs[player] = { land = land, path = path, passed = {}, count = 0, t0 = now, still = 0 }
+		if deps.session then
+			deps.session.enter(player, "dive")
+		end
 		deps.place(player, drop, land)
 		deps.send(player, "start", { seed = seed, drop = drop, land = land })
 		return true, nil
@@ -80,6 +84,9 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 
 	local function finish(player: Player, run: any, landed: boolean)
 		runs[player] = nil
+		if deps.session then
+			deps.session.leave(player, "dive")
+		end
 		local now = deps.now()
 		ready[player] = now + spec.cooldown
 		local result =
@@ -103,6 +110,9 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	function self.cancel(player: Player, why: string)
 		if runs[player] then
 			runs[player] = nil
+			if deps.session then
+				deps.session.leave(player, "dive")
+			end
 			deps.send(player, "end", { cancelled = why })
 		end
 	end
@@ -156,6 +166,9 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 
 	function self.leave(player: Player)
 		runs[player], ready[player] = nil, nil
+		if deps.session then
+			deps.session.leave(player, "dive")
+		end
 	end
 	return self
 end
