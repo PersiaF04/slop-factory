@@ -1,8 +1,12 @@
 -- The #1187 welcome-back card: the held away pay counts up, claimed with one intent.
--- Moved out of init.client.luau (#1756 split): card(env) builds the WelcomeCard on its paper
--- panel and counter, hidden on the Panels layer in the welcome slot.
+-- The server's Hooks "welcome" (the held pay) and "welcomePaid" (it paid) reach it through
+-- env.welcome; Return and ButtonA claim, and the card's claim tab is the touch target.
+-- Moved out of init.client.luau (#1756 split): init mounts it with env; card(env) builds the
+-- WelcomeCard on its paper panel and counter, hidden on the Panels layer in the welcome slot.
+local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Device = require(ReplicatedStorage.Framework.device.Device)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
@@ -58,6 +62,56 @@ function WelcomeView.card(env: any)
 	card.root.Parent = layers.get("Panels")
 	Fit.apply(card.root, Slots.welcome)
 	return card
+end
+
+function WelcomeView.mount(env: any)
+	local remotes, pills, sfx = env.remotes, env.pills, env.sfx
+	local currency = Config.train.currency
+	local card = WelcomeView.card(env) -- built hidden on the Panels layer
+	local _, passName = WelcomeBack.doublePass(Config)
+	local function bindClaim(claim: () -> ())
+		Actions.bind(ContextActionService, "WelcomeClaim", {
+			title = WelcomeBack.TEXT.claim,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonA },
+			menu = true, -- the claim tab itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				claim()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "WelcomeClaim")
+		end
+	end
+	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
+	env.welcome = function(
+		kind: string,
+		amount: number,
+		seconds: number?,
+		double: boolean?,
+		streakDay: number?,
+		streakReward: number?
+	)
+		if kind == "welcome" then
+			local streak = if streakDay and streakDay > 0
+				then {
+					day = streakDay,
+					rewardText = if streakReward and streakReward > 0
+						then Rules.abbreviate(streakReward)
+						else nil,
+				}
+				else nil
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName, streak)
+			card.play(plan, function()
+				remotes.WelcomeClaim:FireServer()
+			end, bindClaim)
+		else
+			local pill = pills[currency]
+			card.paid(pill and env.fx.centre(pill.frame))
+			sfx.play("levelUp")
+		end
+	end
 end
 
 return WelcomeView

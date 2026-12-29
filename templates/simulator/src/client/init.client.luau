@@ -357,6 +357,7 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
 	return settings
 end)
+env.sfx = sfx -- the sound cues (#1756 split)
 local applyHints = function() end -- set once the goal rail and hint exist
 -- The one AccessibilitySync listener (a join push queued before we connect reaches only the
 -- first): it hands each sync to the panel rows and the Effects row too (#1146).
@@ -1038,6 +1039,7 @@ make("UIGridLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+env.pills = pills -- the currency pills by name (#1756 split)
 local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 -- A place event's currency (#1017: Spice) is spent only in its own place, whose HUD shows it;
@@ -3895,54 +3897,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
 	end
 end
-do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
-	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
-	local card = require(script.WelcomeView).card(env) -- built hidden on the Panels layer
-	local _, passName = WelcomeBack.doublePass(Config)
-	local function bindClaim(claim: () -> ())
-		Actions.bind(ContextActionService, "WelcomeClaim", {
-			title = WelcomeBack.TEXT.claim,
-			keyboard = { Enum.KeyCode.Return },
-			gamepad = { Enum.KeyCode.ButtonA },
-			menu = true, -- the claim tab itself is the touch target
-		}, function(state)
-			if state == Enum.UserInputState.Begin then
-				claim()
-			end
-		end)
-		return function()
-			Actions.unbind(ContextActionService, "WelcomeClaim")
-		end
-	end
-	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
-	env.welcome = function(
-		kind: string,
-		amount: number,
-		seconds: number?,
-		double: boolean?,
-		streakDay: number?,
-		streakReward: number?
-	)
-		if kind == "welcome" then
-			local streak = if streakDay and streakDay > 0
-				then {
-					day = streakDay,
-					rewardText = if streakReward and streakReward > 0
-						then Rules.abbreviate(streakReward)
-						else nil,
-				}
-				else nil
-			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName, streak)
-			card.play(plan, function()
-				remotes.WelcomeClaim:FireServer()
-			end, bindClaim)
-		else
-			local pill = pills[currency]
-			card.paid(pill and env.fx.centre(pill.frame))
-			sfx.play("levelUp")
-		end
-	end
-end
+-- The #1187 welcome-back card: client/WelcomeView counts the held pay up; env.welcome claims it.
+require(script.WelcomeView).mount(env)
 remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 	if kind == "welcome" or kind == "welcomePaid" then
 		return env.welcome(kind, amount, ...)
