@@ -5,6 +5,8 @@
 -- beside the notice line (a front overlay; during a run the transient notice sits under
 -- it). DefenceSync drives it through `hud.render(state)`; every number is the server's.
 -- Hidden until the session joins, dropped the frame after it lets go.
+local ComboRing = require("./ComboRing")
+
 local DefenceHud = {}
 
 function DefenceHud.mount(d: any)
@@ -63,16 +65,15 @@ function DefenceHud.mount(d: any)
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, livesCard)
 
-	-- Top-right: the wave on an ink chip, the GO early call counting the build clock, and
-	-- the early-call bonus whispered under it (or the held/lost line when done).
-	-- A phone-portrait card is ~89 px wide — wave and GO can't sit side by side, so the
-	-- card stacks: wave across the top, GO full width under it, the bonus line last.
-	local stacked = d.stacked == true
+	-- Top-right: the wave on an ink chip over the early-call bonus (or the held/lost line
+	-- when done). GO is the accent disc beside the pace chips in the cluster's second
+	-- row — the build clock drains as the ring around it, never digits in the button
+	-- ("GO! 15" overflowed the card's chip row on every capture, #1893).
 	local wave, waveCard = card(d.layer, "DefenceWave", d.slots.wave)
 	local chip = new("Frame", {
 		Name = "Chip",
-		Size = UDim2.fromScale(if stacked then 0.9 else 0.46, if stacked then 0.28 else 0.5),
-		Position = UDim2.fromScale(0.05, if stacked then 0.04 else 0.06), -- device-check: ignore (the chip's corner of the card)
+		Size = UDim2.fromScale(0.92, 0.56),
+		Position = UDim2.fromScale(0.04, 0.06), -- device-check: ignore (the chip inside the card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, waveCard)
 	round(chip, Theme.radius.small)
@@ -80,28 +81,33 @@ function DefenceHud.mount(d: any)
 		Name = "Wave",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		FontFace = Theme.font(if stacked then "number" else "heading", rbx.Font, rbx.Enum),
-		TextSize = Theme.size(if stacked then "number" else "heading", d.phone),
+		FontFace = Theme.font(if d.phone then "number" else "heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size(if d.phone then "number" else "heading", d.phone),
 		TextColor3 = hex(tokens.chalk),
 	}, chip)
 	local go = new("TextButton", {
 		Name = "Go",
-		Size = UDim2.fromScale(if stacked then 0.9 else 0.4, if stacked then 0.36 else 0.62),
-		Position = UDim2.fromScale(if stacked then 0.05 else 0.56, if stacked then 0.35 else 0.06), -- device-check: ignore (the GO chip's corner of the card)
 		BackgroundColor3 = hex(tokens.accent),
-		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("heading", d.phone),
+		FontFace = Theme.font("number", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("number", d.phone),
 		TextColor3 = hex(tokens.ink),
-		Text = d.text.go,
+		Text = d.text.go, -- just "GO!": the ring carries the countdown
 		Visible = false,
-	}, waveCard)
-	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, go)
-	round(go, Theme.radius.small, Theme.stroke.regular)
+	}, d.layer)
+	d.Fit.apply(go, d.slots.go)
+	new("UIAspectRatioConstraint", { AspectRatio = 1 }, go) -- the slot's box becomes a disc
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44), MaxSize = Vector2.new(76, 76) }, go)
+	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, go)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, go)
 	d.tap(go, d.send) -- Activated (touch, click, pad)
+	local goRing = ComboRing.new(
+		{ rbx = rbx, tweens = d.tweens },
+		{ parent = go, theme = Theme, rules = d.rules }
+	)
 	local early = label({
 		Name = "Early",
-		Size = UDim2.fromScale(0.9, if stacked then 0.24 else 0.26),
-		Position = UDim2.fromScale(0.05, if stacked then 0.74 else 0.68), -- device-check: ignore (a row inside the card)
+		Size = UDim2.fromScale(0.92, 0.32),
+		Position = UDim2.fromScale(0.04, 0.64), -- device-check: ignore (a row inside the card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, waveCard)
@@ -138,7 +144,7 @@ function DefenceHud.mount(d: any)
 		Position = UDim2.new(0, 0, 1, 0), -- device-check: ignore (the kraft peek under the card's face)
 		BackgroundColor3 = hex(tokens.kraft),
 	}, nextCard)
-	local iconPx = if stacked then 30 else 16 -- a phone-portrait card is ~44 px inside
+	local iconPx = 16
 	local countW = 34 -- "×30" at the number role
 	local chipW = iconPx + 4 + countW
 	local function droneChip(x: number, order: number, run: { any }): any -- icon + "×N" of a run
@@ -307,9 +313,7 @@ function DefenceHud.mount(d: any)
 		else
 			early.Text = if state.phase == "build" then string.format(d.text.early, d.bonus) else ""
 			go.Visible = state.phase == "build"
-			go.Text = if go.Visible and (state.left or 0) > 0
-				then string.format(d.text.count, math.ceil(state.left))
-				else d.text.go
+			goRing.fill(math.clamp((state.left or 0) / d.buildFor, 0, 1))
 		end
 		-- The preview rows the wave being built: a chip per run off the shared table —
 		-- the tutorial's scripted waves while a guided run is on (state.step set,
