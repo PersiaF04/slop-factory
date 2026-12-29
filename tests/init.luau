@@ -617,6 +617,7 @@ local SPECS = {
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ClientSplit = require("./ClientSplit.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
+	RacePodium = require("./RacePodium.spec"),
 }
 
 local passed, failed = 0, 0
