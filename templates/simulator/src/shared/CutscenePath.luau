@@ -180,6 +180,43 @@ function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot)
 	}
 end
 
+-- The points a path's camera looks at, in leg order, each once (#1569): the cutscene's
+-- stream requests. Islands sit outside the streaming radius, so each leg's look point is
+-- asked for while the leg before it plays.
+function CutscenePath.lookPoints(path: Path): { V3 }
+	local out, seen = {}, {}
+	for _, key in path.keys do
+		local look = key.look
+		local k = `{look.x},{look.y},{look.z}`
+		if not seen[k] then
+			seen[k] = true
+			table.insert(out, look)
+		end
+	end
+	return out
+end
+
+CutscenePath.PARK_PAD = 4 -- studs the camera stops short of a blocker
+CutscenePath.PARK_MIN = 8 -- and it never parks closer than this to its look point
+
+-- Where an eye parks so the line from `look` is clear (#1569): `clear` is the raycast
+-- distance from look to the first blocker (nil = nothing in the way). An eye parked
+-- inside a tree crown reads as the canopy filling the frame, so it pulls to just short
+-- of the hit — never nearer than PARK_MIN studs out.
+function CutscenePath.park(look: V3, eye: V3, clear: number?): V3
+	if not clear then
+		return eye
+	end
+	local d = v(eye.x - look.x, eye.y - look.y, eye.z - look.z)
+	local dist = math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+	if dist < 1e-6 then
+		return eye
+	end
+	local gap = clear :: number -- non-nil past the guard above
+	local t = math.clamp(gap - CutscenePath.PARK_PAD, CutscenePath.PARK_MIN, dist) / dist
+	return lerp(look, eye, t)
+end
+
 -- The letterbox at `t`, 0..1 (#1216's Cutscene.BARS timing): easing in over the start and out
 -- over the end, snapped to 1 under reduced motion. `edge` is the ease time and `ease` its curve.
 function CutscenePath.letterbox(
