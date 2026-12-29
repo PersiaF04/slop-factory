@@ -73,6 +73,20 @@ function RaceTrack.length(track: Track, steps: number?): number
 	return total
 end
 
+-- The spline parameter `u` nearest `p`, sampled like offSpline — the steering assist
+-- anchors its lookahead there so a drifting racer re-centres, not just follows (#1902 R8).
+function RaceTrack.along(track: Track, p: P, steps: number?): number
+	local n, best, u = steps or RaceTrack.CHECKPOINTS * 8, math.huge, 0
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best, u = d, i / n
+		end
+	end
+	return u
+end
+
 -- The point `u` (0..1, wrapping) of the way round the closed loop (Catmull-Rom).
 function RaceTrack.at(track: Track, u: number): P
 	local pts, n = track.points, #track.points
@@ -118,6 +132,58 @@ end
 
 function RaceTrack.finished(run: Progress): boolean
 	return run.lap > RaceTrack.LAPS
+end
+
+-- Heading maths and the shared clocks for the fly assist, the leash and the
+-- server's plausibility cap on a client-simulated path (#1902 R8).
+function RaceTrack.steer(dir: P, goal: P, max: number): P
+	local function unit(v: P): P
+		local l = math.sqrt(v.x ^ 2 + v.y ^ 2 + v.z ^ 2)
+		return if l < 1e-9
+			then { x = 0, y = 0, z = -1 }
+			else { x = v.x / l, y = v.y / l, z = v.z / l }
+	end
+	local d, g = unit(dir), unit(goal)
+	local cos = math.clamp(d.x * g.x + d.y * g.y + d.z * g.z, -1, 1)
+	if math.acos(cos) <= max then
+		return g
+	end
+	-- Rotate `max` radians in the dir-goal plane (any perpendicular when antipodal).
+	local perp = { x = g.x - d.x * cos, y = g.y - d.y * cos, z = g.z - d.z * cos }
+	local pl = math.sqrt(perp.x ^ 2 + perp.y ^ 2 + perp.z ^ 2)
+	if pl < 1e-6 then
+		local a = if math.abs(d.x) < 0.9 then { x = 1, y = 0, z = 0 } else { x = 0, y = 1, z = 0 }
+		perp = { x = d.y * a.z - d.z * a.y, y = d.z * a.x - d.x * a.z, z = d.x * a.y - d.y * a.x }
+		pl = math.sqrt(perp.x ^ 2 + perp.y ^ 2 + perp.z ^ 2)
+	end
+	local sn, cs = math.sin(max), math.cos(max)
+	return {
+		x = d.x * cs + perp.x / pl * sn,
+		y = d.y * cs + perp.y / pl * sn,
+		z = d.z * cs + perp.z / pl * sn,
+	}
+end
+
+-- `offFor` seconds spent more than two radii off the centreline snaps back to the last
+-- checkpoint (#1902 R5's leash): returns (snap now, the timer to keep).
+function RaceTrack.leash(track: Track, off: number, offFor: number, dt: number): (boolean, number)
+	if off <= track.radius * 2 then
+		return false, 0
+	end
+	offFor += dt
+	return offFor > 1.5, offFor
+end
+
+-- `at` pulled back to `maxD` studs from `last` (nil `last` accepts the report whole):
+-- the reported path can never outrun maxD studs a tick, whatever the client sends.
+function RaceTrack.bound(last: P?, at: P, maxD: number): P
+	local l = last :: P -- nil-checked below; a cast keeps strict narrowable
+	if l == nil then
+		return at
+	end
+	local dx, dy, dz = at.x - l.x, at.y - l.y, at.z - l.z
+	local t = math.min(1, maxD / math.sqrt(dx * dx + dy * dy + dz * dz))
+	return { x = l.x + dx * t, y = l.y + dy * t, z = l.z + dz * t }
 end
 
 -- Race order: more laps, then a later checkpoint, then whoever got there first.

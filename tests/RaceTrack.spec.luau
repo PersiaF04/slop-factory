@@ -152,4 +152,37 @@ return function(t)
 		end
 		t.expect(nearest > world.radius, `the tube's wall clears the island ({nearest} studs)`)
 	end)
+
+	-- #1902 R8's pure parts: the assist's heading maths, the leash's clock and the
+	-- server's plausibility bound on a client-reported path.
+	t.test("along returns the nearest spline parameter", function()
+		local start = R.along(SQUARE, p(0, 40, 2))
+		local leg2 = R.along(SQUARE, p(96, 40, 50), 400)
+		t.expect(start < 0.1 or start > 0.9, `nearest to point 1 (wraps): {start}`)
+		t.expect(leg2 > 0.3 and leg2 < 0.45, `nearest on leg 2: {leg2}`)
+	end)
+
+	t.test("steer turns at most the asked radians toward the goal", function()
+		local flat = R.steer(p(0, 0, -1), p(0, 0, 1), 0.5)
+		local snap = R.steer(p(0, 0, -1), p(0, 1, 0), 2)
+		t.expect(-flat.z > 0.87 and -flat.z < 0.89, `half a radian in: {flat.z}`) -- cos(0.5) = .878
+		t.expect(snap.y == 1 and snap.z == 0, "within reach, it lands on the goal")
+		t.expect(R.steer(p(0, 0, -1), p(0, 0, -1), 0.01).z == -1, "a degenerate goal stays")
+	end)
+
+	t.test("the leash needs 1.5 s outside two radii, and resets on the line", function()
+		local snap, for_ = R.leash(SQUARE, 25, 0, 1.0)
+		t.expect(not snap and for_ == 1.0, "one second out is still flying")
+		snap, for_ = R.leash(SQUARE, 25, for_, 0.6)
+		t.expect(snap, "1.6 s out snaps back")
+		t.expect(R.leash(SQUARE, 5, 1, 1) == false, "back inside, the clock resets")
+	end)
+
+	t.test("bound clamps a reported step to maxD and frees a legal one", function()
+		t.expect(R.bound(p(0, 0, 0), p(1, 0, 0), 5).x == 1, "a legal step passes whole")
+		t.expect(R.bound(p(0, 0, 0), p(100, 0, 0), 5).x == 5, "a teleport clamps")
+		t.expect(R.bound(nil, p(7, 0, 0), 5).x == 7, "the first report stands")
+		local diag = R.bound(p(0, 0, 0), p(30, 40, 0), 5)
+		t.expect(diag.x == 3 and diag.y == 4, "the direction keeps, scaled")
+	end)
 end
