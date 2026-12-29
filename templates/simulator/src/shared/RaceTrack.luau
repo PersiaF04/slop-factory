@@ -16,7 +16,9 @@ RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
 RaceTrack.DRAFT_AFTER = 1 -- seconds close behind before the slipstream kicks in
 RaceTrack.DRAFT_REACH = 14 -- studs behind a rival (and within the tube) that count as close
 RaceTrack.DRAFT_FILL = 0.08 -- meter a second of drafting adds
-RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
+-- Per lap, evenly along the spline: 16 on a ~7,700-stud lap is a ring every ~480 studs
+-- (~8 s), so a leash snap-back loses one leg, not the 640 studs 12 would (#1756).
+RaceTrack.CHECKPOINTS = 16
 
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }

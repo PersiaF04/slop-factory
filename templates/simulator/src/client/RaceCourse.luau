@@ -1,19 +1,33 @@
 --!strict
 -- RaceCourse (#1756 R2, #1862): the tube the world was missing — client-drawn like Ring
 -- Rush (the server holds no ring parts). CHECKPOINTS big rings stand on the track's
--- closed spline, built once off the pad's CFrame (the same transform RaceFly flies),
--- with faint guide cylinders between them. The next checkpoint ring lights bright, the
+-- closed spline, built once in RaceTrack.origin's frame (the one RaceFly flies), with
+-- faint guide cylinders between them. The next checkpoint ring lights bright, the
 -- one after dimmer, the rest faint — `next` rides the race sync, so every racer sees
 -- their own. The course stays dressed faint between rounds.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
+-- A cross-map lap (#1756) is built as one Leg model per checkpoint (its ring plus the
+-- guides to the next ring, a chord every GUIDE_STEP studs so the tube bends with the
+-- spline instead of cutting corners through islands). While racing only the legs in
+-- WINDOW around the next ring stay parented: the racer needs the nearby tube, not ~400
+-- parts across the map.
 local RaceCourse = {}
 
 RaceCourse.GUIDE = "#8fd3ff" -- the faint sky tube between rings
+RaceCourse.GUIDE_STEP = 60 -- studs per guide chord
+RaceCourse.WINDOW = { behind = 1, ahead = 3 } -- legs shown around the next ring while racing
+
+-- Whether leg `k` of `n` shows with `nextCp` next (0: between rounds, every leg shows).
+function RaceCourse.shown(k: number, nextCp: number, n: number): boolean
+	if nextCp <= 0 then
+		return true
+	end
+	local ahead = (k - nextCp) % n -- legs from the next ring onward, wrapping the line
+	return ahead <= RaceCourse.WINDOW.ahead or n - ahead <= RaceCourse.WINDOW.behind
+end
 
 function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	local rbx = env.rbx
-	local Sim = ReplicatedStorage.Simulator
+	local Sim = game:GetService("ReplicatedStorage").Simulator -- here, so specs can require
 	local S = require(Sim.RaceTrack)
 	local RaceTracks = require(Sim.RaceTracks)
 	-- B = client/RingBodies (injected: specs can't evaluate script.Parent)
@@ -36,35 +50,42 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		table.insert(parts, part)
 		table.insert(cframes, cf)
 	end
-	-- The rings: one pooled-style body per checkpoint, laid at the track's radius and
-	-- faced down the spline to the next checkpoint.
+	-- One leg per checkpoint: its ring, laid at the track's radius and faced down the
+	-- spline's tangent there, then guide chords along the spline to the next ring.
+	local length = S.length(track)
+	local legs = {}
+	local function point(u: number): any
+		local q = S.at(track, u)
+		return v(q.x, q.y, q.z)
+	end
 	for k = 1, S.CHECKPOINTS do
-		local a = S.checkpoint(track, k)
-		local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
-		local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
+		local leg = rbx.Instance.new("Model")
+		leg.Name, leg.Parent = `Leg{k}`, field
+		legs[k] = leg
+		local u0, u1 = (k - 1) / S.CHECKPOINTS, k / S.CHECKPOINTS
+		local a = point(u0)
+		local base = rbx.CFrame.lookAt(a, point(u0 + 1 / length))
 		local body = B.build(rbx)
 		B.lay(body, rbx, track.radius)
 		B.tint(body, rbx, B.COLORS.far)
-		body.model.Parent = field
+		body.model.Parent = leg
 		for _, slot in body.parts do
 			queue(slot.part, base * slot.offset)
 		end
 		queue(body.disc, base * tilt)
 		rings[k] = body
-	end
-	-- The faint guide tube: thin cylinders halfway between checkpoint samples, so the
-	-- line of the loop reads between the gates.
-	local segs = S.CHECKPOINTS * 2
-	for i = 1, segs do
-		local a, b = S.at(track, (i - 1) / segs), S.at(track, i / segs)
-		local va, vb = v(a.x, a.y, a.z), v(b.x, b.y, b.z)
-		local seg = rbx.Instance.new("Part")
-		seg.Name, seg.Anchored, seg.CanCollide = "Guide", true, false
-		seg.Shape = rbx.Enum.PartType.Cylinder
-		seg.Size = v((vb - va).Magnitude, track.radius * 0.5, track.radius * 0.5)
-		seg.Color, seg.Transparency = rbx.Color3.fromHex(RaceCourse.GUIDE), 0.88
-		seg.Parent = field
-		queue(seg, rbx.CFrame.lookAt(va, vb) * tilt)
+		local segs = math.max(1, math.ceil(length / S.CHECKPOINTS / RaceCourse.GUIDE_STEP))
+		for i = 1, segs do
+			local va = point(u0 + (u1 - u0) * (i - 1) / segs)
+			local vb = point(u0 + (u1 - u0) * i / segs)
+			local seg = rbx.Instance.new("Part")
+			seg.Name, seg.Anchored, seg.CanCollide = "Guide", true, false
+			seg.Shape = rbx.Enum.PartType.Cylinder
+			seg.Size = v((vb - va).Magnitude, track.radius * 0.5, track.radius * 0.5)
+			seg.Color, seg.Transparency = rbx.Color3.fromHex(RaceCourse.GUIDE), 0.88
+			seg.Parent = leg
+			queue(seg, rbx.CFrame.lookAt(va, vb) * tilt)
+		end
 	end
 	workspace:BulkMoveTo(parts, cframes, rbx.Enum.BulkMoveMode.FireCFrameChanged) -- one batch
 	-- The lit window rides the sync's next checkpoint; anything else is all-faint.
@@ -75,6 +96,9 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 			local hex = if lit then B.COLORS.next elseif after then B.COLORS.after else B.COLORS.far
 			B.tint(body, rbx, hex)
 			body.disc.Transparency = if lit then 0.45 else 0.8
+		end
+		for k, leg in legs do -- the window: nearby legs only while racing
+			leg.Parent = if RaceCourse.shown(k, nextCp, S.CHECKPOINTS) then field else nil
 		end
 	end
 	tintAll(0)
