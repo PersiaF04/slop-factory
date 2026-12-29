@@ -186,7 +186,7 @@ defenceUpgrade.overlay, defenceUpgrade.group, defenceUpgrade.defence = true, "fr
 local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
-local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+local mgTutor = slot(0.44, 0.075, 0.5, 0.68, 0.5, 0, 36) -- centred, clear of both thumb zones
 -- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
 -- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
 local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"

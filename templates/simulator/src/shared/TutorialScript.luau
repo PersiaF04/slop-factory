@@ -6,10 +6,22 @@
 -- finishes the tutorial. Defence keeps its own DefenceSync-driven tutor (#1729).
 local TutorialScript = {}
 
-export type Step = { id: string, text: string, aim: string?, ["until"]: string }
+export type Step = {
+	id: string,
+	text: string,
+	aim: string?,
+	input: { [string]: string }?,
+	["until"]: string,
+}
 
-local S = function(id: string, text: string, aim: string?, event: string): Step
-	return { id = id, text = text, aim = aim, ["until"] = event }
+local S = function(
+	id: string,
+	text: string,
+	aim: string?,
+	event: string,
+	input: { [string]: string }?
+): Step
+	return { id = id, text = text, aim = aim, input = input, ["until"] = event }
 end
 
 TutorialScript.STEPS = table.freeze({
