@@ -27,6 +27,7 @@ return function(t)
 			text = Defence.TEXT.tray,
 			tap = function(button, fn)
 				taps[button] = fn
+				taps[button.Name] = fn -- FindFirstChild hands back a fresh userdata in Lune
 			end,
 			equip = function()
 				equipped += 1
@@ -121,7 +122,7 @@ return function(t)
 			equip ~= nil and equip.Text == "Equip critters",
 			"the empty row offers the Critters panel"
 		)
-		taps[equip]()
+		taps.Equip()
 		t.expect(equipped() == 1, "the tap fires d.equip")
 		tray.show(CARDS)
 		t.expect(
