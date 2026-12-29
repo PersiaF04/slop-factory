@@ -39,13 +39,20 @@ local function rig(scale: (() -> number)?)
 end
 
 return function(t)
-	t.test("the strip row: lobby chip, then badge, Lap and pips", function()
+	t.test("the strip row: badge, Lap and pips; the lobby chip hangs below (#1902 R8)", function()
 		local r = rig()
 		t.expect(r.get("RaceRow").Parent == r.layers.Topbar, "the row rides the top bar")
+		local lobby = r.get("RaceLobby")
+		t.expect(
+			lobby.Parent == r.layers.Topbar and lobby.Position.Y.Offset > 40,
+			"the lobby chip hangs under the strip, clear of the menu icons"
+		)
 		r.hud.render({ phase = "lobby", left = 12, ready = 3 })
-		t.expect(r.get("Lobby").Text == "Race in 0:12 · 3 ready", "the lobby line")
+		t.expect(lobby.Text == "Race in 0:12 · 3 ready", "the lobby line")
+		t.expect(lobby.Visible and r.get("RaceRow").Visible == false, "chip, not row")
 		t.expect(r.get("Go").Visible == false, "no GO yet")
 		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })
+		t.expect(lobby.Visible == false, "the chip folds for the run")
 		t.expect(r.get("Place").Text == "2nd", "the place badge")
 		t.expect(r.get("Place").BackgroundTransparency == 0, "the badge is a plate")
 		t.expect(r.get("Lap").Text == "Lap 2/3", "the lap chip")

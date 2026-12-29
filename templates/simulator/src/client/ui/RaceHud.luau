@@ -77,15 +77,19 @@ function RaceHud.new(d: any)
 		TextColor3 = hex("chalk"),
 	})
 	plate(lap, Theme.stroke.hairline)
-	local lobby = label(row, {
-		Name = "Lobby",
+	-- The lobby chip hangs BELOW the strip like the toast: in the strip it hid
+	-- under the TopbarPlus menu icons, which show through the lobby phase (#1902
+	-- R8). The toast only fires while racing, so the two never share the spot.
+	local lobby = label(d.layer("Topbar"), {
+		Name = "RaceLobby",
 		Visible = false,
 		Size = UDim2.fromOffset(230, 26), -- device-check: ignore (content sizes are Offset px per the strip layout)
-		Position = UDim2.fromOffset(0, 4), -- device-check: ignore (the lobby chip)
+		Position = UDim2.fromOffset(16, 54), -- device-check: ignore (under the strip, clear of the menu)
 		BackgroundColor3 = hex("paper"),
 		BackgroundTransparency = 0,
 	})
 	plate(lobby, Theme.stroke.hairline)
+	local lobbyScale = new("UIScale", { Name = "Scale", Scale = 1 }, lobby)
 	local pips = d.pips(rbx, Theme, S, row) -- RacePips.build: the lap's 8 px dots
 	pips.row.Position = UDim2.fromOffset(122, 13) -- device-check: ignore (the pips after the chips)
 	-- The toast hangs below the 58 px strip (children draw past it), short and fading.
@@ -119,7 +123,8 @@ function RaceHud.new(d: any)
 	local lastPlace, toastGen, goGen = 0, 0, 0
 	local api = {}
 	function api.hide()
-		row.Visible, go.Visible, toast.Visible, lastPlace = false, false, false, 0
+		row.Visible, go.Visible, toast.Visible, lobby.Visible, lastPlace =
+			false, false, false, false, 0
 	end
 	function api.step(clock: number)
 		pips.step(clock) -- the next checkpoint's dot pulses
@@ -127,13 +132,13 @@ function RaceHud.new(d: any)
 	function api.render(state: any)
 		if d.scale then -- the device scale can change on a rotate mid-race (#1902 R7)
 			local s = math.max(1, d.scale())
-			rowScale.Scale, toastScale.Scale = s, s
+			rowScale.Scale, toastScale.Scale, lobbyScale.Scale = s, s, s
 		end
 		if state == nil then
 			return api.hide()
 		end
 		local racing = state.phase == "racing"
-		row.Visible = state.phase == "lobby" or racing
+		row.Visible = racing
 		lobby.Visible, badge.Visible, lap.Visible, pips.row.Visible =
 			state.phase == "lobby", racing, racing, racing
 		if state.phase == "lobby" then

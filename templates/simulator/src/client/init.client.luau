@@ -265,6 +265,9 @@ local env = {
 			game:GetService("RunService").PreRender:Connect(fn)
 		end,
 		paint = require(script.KitePaint).new(NumberSequence, NumberSequenceKeypoint),
+		inRun = function() -- a minigame session hides your own kite (#1902 R8)
+			return Players.LocalPlayer:GetAttribute(MinigameSession.ATTR) ~= nil
+		end,
 	}),
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.

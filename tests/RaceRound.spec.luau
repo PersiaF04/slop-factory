@@ -17,6 +17,12 @@ local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?)
 			begin = function(p)
 				return p ~= "busy"
 			end,
+			current = function(p)
+				return box.phases[p] -- the hub's phase; finish holds it at "result"
+			end,
+			leave = function(p)
+				box.left[p] = true
+			end,
 		},
 		solo = function(p)
 			return p == "new" -- "new" is running its guided first race
@@ -70,9 +76,11 @@ local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?)
 				error("the store is down", 0) -- a finish throw must not strand the round
 			end
 			finishes[p] = run
+			box.phases[p] = "result" -- MinigameHub.finish's cur.phase = "result"
 			return { place = run.place, time = run.time }
 		end,
 	})
+	box.phases, box.left = {}, {}
 	return round, pushes, speeds, finishes, events, box
 end
 
@@ -147,5 +155,34 @@ return function(t)
 			"no card, but the speed resets"
 		)
 		t.expect(round.ready("doomed", 99), "the seat frees for the next round")
+	end)
+
+	local function runOut(round, t0: number): number -- race "a" to the finish line
+		round.ready("a", t0)
+		round.tick(t0 + RaceRound.FILL, 0.1)
+		round.tick(t0 + RaceRound.FILL + RaceRound.COUNT, 0.1)
+		local go = t0 + RaceRound.FILL + RaceRound.COUNT
+		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
+			round.tick(go + i * 0.1, 0.1)
+		end
+		return go + (S.CHECKPOINTS * S.LAPS + 2) * 0.1 -- the finish tick
+	end
+
+	t.test("the card holds: the pad can't rejoin; the hold auto-leaves (#1902 R8)", function()
+		local round, _, _, _, _, box = rig()
+		local fin = runOut(round, 0)
+		t.expect(box.phases.a == "result", "the hub's phase holds at result")
+		t.expect(round.ready("a", fin + 1) == false, "the park on the pad can't rejoin")
+		t.expect(not box.left.a, "the card still holds")
+		round.tick(fin + RaceRound.RESULT_HOLD, 0.1)
+		t.expect(box.left.a == true, "RESULT_HOLD seconds closes the session")
+	end)
+
+	t.test("an intent during the hold answers the card — no auto-leave", function()
+		local round, _, _, _, _, box = rig()
+		local fin = runOut(round, 0)
+		round.leave("a") -- the card's Leave (hub.intent → spec.leave)
+		round.tick(fin + RaceRound.RESULT_HOLD, 0.1)
+		t.expect(not box.left.a, "no second leave after the intent")
 	end)
 end
