@@ -60,7 +60,7 @@ function DiveTutor.mount(d: any)
 			overlay.render(nil)
 		end
 	end)
-	local again = remotes:WaitForChild("DiveAgain")
+	local go = remotes:WaitForChild("GoMinigame")
 	d.sync.OnClientEvent:Connect(function(kind, payload)
 		if kind ~= "end" or not (payload and payload.tutorial) or payload.cancelled then
 			return
@@ -72,7 +72,7 @@ function DiveTutor.mount(d: any)
 			rewards = { { currency = d.currency, amount = payload.breeze or 0 } },
 		}, {
 			again = function()
-				again:FireServer()
+				go:FireServer("dive")
 			end,
 			leave = function() end,
 		})

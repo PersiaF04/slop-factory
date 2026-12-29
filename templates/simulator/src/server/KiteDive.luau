@@ -193,11 +193,6 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	function self.wire(api: any)
 		deps.tutorial = api
 	end
-	function self.retry(player: Player): boolean
-		ready[player] = nil
-		deps.place(player, deps.jump(), deps.land())
-		return self.start(player)
-	end
 
 	function self.leave(player: Player)
 		runs[player], ready[player] = nil, nil
