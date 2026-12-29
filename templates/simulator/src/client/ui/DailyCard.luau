@@ -3,7 +3,8 @@
 local DailyCard = {}
 function DailyCard.new(d: any)
 	local rbx, Theme, Daily = d.rbx, d.Theme, d.DailyPick
-	local tok, U2, Enum, UDim = d.tokens or Theme.base, rbx.UDim2, rbx.Enum, rbx.UDim
+	local tok, U2, Enum, UDim, Vector2 =
+		d.tokens or Theme.base, rbx.UDim2, rbx.Enum, rbx.UDim, rbx.Vector2
 	local hex, phone, T, names, cur =
 		rbx.Color3.fromHex, d.phone == true, Daily.TEXT, {}, nil :: any
 	for _, r in (d.list and d.list.TEXT and d.list.TEXT.rows) or {} do
@@ -58,7 +59,7 @@ function DailyCard.new(d: any)
 		btn.FontFace, btn.TextSize = Theme.font("label", rbx.Font, Enum), Theme.size("label", phone)
 		btn.Text, btn.TextTransparency = if on then cfg[4] else T.soon, if on then 0 else 0.35
 		box(btn, Theme.radius.small, Theme.stroke.regular)
-		mk("UISizeConstraint", btn).MinSize = rbx.Vector2.new(44, 44)
+		mk("UISizeConstraint", btn).MinSize = Vector2.new(44, 44)
 		mk("UITextSizeConstraint", btn).MinTextSize = 14
 		if on then
 			local _ = d.motion and d.motion.press and d.motion.press(btn)

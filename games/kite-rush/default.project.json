@@ -23,6 +23,7 @@
         "CritterShelf": { "$path": "../../templates/simulator/src/shared/CritterShelf.luau" },
         "Cutscene": { "$path": "../../templates/simulator/src/shared/Cutscene.luau" },
         "CutscenePath": { "$path": "../../templates/simulator/src/shared/CutscenePath.luau" },
+        "DailyPick": { "$path": "../../templates/simulator/src/shared/DailyPick.luau" },
         "Defence": { "$path": "../../templates/simulator/src/shared/Defence.luau" },
         "DefenceForks": { "$path": "../../templates/simulator/src/shared/DefenceForks.luau" },
         "DefenceKeys": { "$path": "../../templates/simulator/src/shared/DefenceKeys.luau" },
