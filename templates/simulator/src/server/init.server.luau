@@ -2031,6 +2031,8 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the plaza HUD hides for the round's hitters
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -2222,18 +2224,7 @@ if Rules.minigames(Config).defence then
 		parent = workspace,
 		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
 		-- part fallback (a place without the map).
-		tree = (function()
-			for _, d in workspace:GetDescendants() do
-				if
-					d:IsA("MeshPart")
-					and d.Parent
-					and d.Parent.Name:match("^WindsweptAutumnTree")
-				then
-					return d
-				end
-			end
-			return nil
-		end)(),
+		tree = World.treeMesh(workspace),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
@@ -2257,6 +2248,7 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
 
@@ -2386,7 +2378,8 @@ end
 			games = Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 		end
-		local course = World.race(Config, MapKit, rbx, games)
+		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
+		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])

@@ -16,6 +16,9 @@ local CritterPlates = if game
 local RaceTrack = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.RaceTrack)
 	else require("../shared/RaceTrack")
+local RaceMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
+	else require("../shared/RaceMeshes")
 
 local World = {}
 
@@ -427,6 +430,22 @@ function World.eggModel(store: any?, name: string): any?
 	return store and store:FindFirstChild((name:gsub("%s+", "")))
 end
 
+-- The map's windblown tree for the Defence board (#1937 fix): the map nests it as
+-- WindsweptAutumnTree_00N (Model) > "Roblox Generated Object" (Model) > body_geom
+-- (MeshPart), so match the Model by name, then its first MeshPart descendant. nil
+-- keeps the part fallback (a place without the map).
+function World.treeMesh(root: any): any?
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and d.Name:match("^WindsweptAutumnTree") then
+			local mesh = d:FindFirstChildWhichIsA("MeshPart", true)
+			if mesh then
+				return mesh
+			end
+		end
+	end
+	return nil
+end
+
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
 function World.anchors(config: any, built: any): { [string]: any }
 	local plaza, pads = built.root.Plaza, {}
@@ -700,7 +719,7 @@ end
 World.RACE_KINDS = { "Cloud", "Windmill", "Goose", "Toaster", "Laundry" }
 World.RACE_LANE = 10 -- studs between lanes
 World.RACE_ALT = 12 -- studs between height steps
-function World.race(config: any, MapKit: any, rbx: any, parent: any): any
+function World.race(config: any, MapKit: any, rbx: any, parent: any, store: any?): any
 	local v, at = rbx.Vector3.new, rbx.CFrame.new
 	local race = (config.minigames or {}).race or {}
 	local lanes, course = race.lanes or 3, race.course or 1500
@@ -715,6 +734,18 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 	pad.CFrame = at(-World.PLAZA / 2 - 12, 0.5, 0)
 	pad.Color, pad.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 	pad.Parent = root
+	-- The Blender launch deck (#1756): once RaceMeshes/LaunchDeck carries a MeshId it
+	-- dresses the pad (60×40 studs around it); the part keeps the tap, the queue spot
+	-- and its collision, just unseen. `store` is ReplicatedStorage.RaceMeshes.
+	local deck = store and RaceMeshes.ready(store:FindFirstChild("LaunchDeck"))
+	if deck then
+		local art = deck.Parent and deck.Parent:IsA("Model") and deck.Parent:Clone() or deck:Clone()
+		art.Name = "LaunchDeck"
+		local bbCf, bbSize = art:GetBoundingBox()
+		art:PivotTo(RaceMeshes.seatAt(rbx, bbCf, bbSize, pad.CFrame, pad.Size.Y))
+		art.Parent = root
+		pad.Transparency, pad.CastShadow = 1, false
+	end
 	-- The course origin: one lane-spacing's breadth per lane, three height steps, +X onward.
 	-- 40 out and 60 up, yawed to run away from the plaza: the +X heading crossed its
 	-- east-edge obby stairs (#1902 round 3). RaceTrack.origin is the one transform.

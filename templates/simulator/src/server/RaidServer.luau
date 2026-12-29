@@ -184,6 +184,7 @@ function RaidServer.start(ctx: any)
 		publish = function(player, state)
 			sync:FireClient(player, state)
 		end,
+		session = ctx.session, -- MinigameSession: the plaza HUD hides for joined raiders
 	})
 	ctx.remote("RaidTap", { "boolean?" }, function(player, _, dive)
 		local part = RaidServer.root(player)
