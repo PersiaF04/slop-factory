@@ -32,13 +32,6 @@ local KNOWN: { [string]: { string } } = {
 		"trade: touch target 127x21",
 		"visit: touch target 127x21",
 	},
-	rng = {
-		"auto: touch target 105x21",
-		"roll: touch target 225x37",
-		"store[1]: touch target 105x21",
-		"store[2]: touch target 105x21",
-		"store[3]: touch target 105x21",
-	},
 }
 
 local function findings(slots: any): { string }
