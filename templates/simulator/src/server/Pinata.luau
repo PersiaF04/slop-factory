@@ -7,6 +7,7 @@ export type Deps = {
 	players: () -> { Player },
 	burst: (orbs: number) -> (), -- spawns the round's pickup orbs
 	publish: ((player: Player, state: any) -> ())?, -- PinataSync push for the HUD
+	session: any?, -- shared/MinigameSession: marks hitters "in a game" for the round
 }
 
 function Pinata.new(config: any, Rules: any, deps: Deps)
@@ -18,6 +19,11 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	local function round(at: number)
 		local w = at // pi.every
 		if w ~= window then
+			for _, hitter in hitters do -- the round's over: unmark everyone who played it
+				if deps.session then
+					deps.session.leave(hitter)
+				end
+			end
 			window, hits, hitters = w, 0, {}
 		end
 	end
@@ -41,6 +47,9 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		hits += 1
 		if not table.find(hitters, player) then
 			table.insert(hitters, player)
+			if deps.session then
+				deps.session.enter(player, "pinata")
+			end
 		end
 		if deps.publish then
 			local state = self.state(at)

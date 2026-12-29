@@ -3,7 +3,7 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local Pinata = require("../templates/simulator/src/server/Pinata")
 
 local function make(hits: number?)
-	local bursts, sent = {}, {}
+	local bursts, sent, attr = {}, {}, {}
 	local pinata = Pinata.new(
 		{
 			minigames = {
@@ -21,9 +21,17 @@ local function make(hits: number?)
 			publish = function(_, state)
 				sent.last = state
 			end,
+			session = { -- shared/MinigameSession's shape, recorded per player
+				enter = function(player, id)
+					attr[player] = id
+				end,
+				leave = function(player)
+					attr[player] = nil
+				end,
+			},
 		}
 	)
-	return pinata, bursts, sent
+	return pinata, bursts, sent, attr
 end
 
 return function(t)
@@ -69,5 +77,18 @@ return function(t)
 		t.expect(select(2, pinata.click(bo, 13)) == false, "a spent round: no second burst")
 		pinata.tick(210)
 		t.expect(#pinata.hitters() == 0, "a new window starts with nobody")
+	end)
+
+	t.test("a click marks the session for the round and the flip clears every hitter", function()
+		local pinata, _, _, attr = make()
+		local ana, bo = { Name = "ana" }, { Name = "bo" }
+		pinata.click(ana, 10)
+		t.expect(attr[ana] == "pinata", "the first click marks the hitter")
+		pinata.click(bo, 11)
+		t.expect(attr[bo] == "pinata", "each hitter marks once")
+		pinata.tick(110) -- the clock flipped: the round's over for everyone in it
+		t.expect(not attr[ana] and not attr[bo], "the flip unmarks the round's hitters")
+		pinata.click(ana, 115)
+		t.expect(attr[ana] == "pinata" and not attr[bo], "the next round marks fresh")
 	end)
 end

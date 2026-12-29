@@ -2008,6 +2008,8 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the plaza HUD hides for the round's hitters
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
