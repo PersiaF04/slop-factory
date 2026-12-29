@@ -84,7 +84,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 	function self.forget(player: Player)
 		taps[player], dirty = nil, true
 		if deps.session then
-			deps.session.leave(player)
+			deps.session.leave(player, "raid")
 		end
 	end
 
@@ -99,7 +99,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		for p in joined do
 			table.insert(list, p)
 			if deps.session then
-				deps.session.leave(p)
+				deps.session.leave(p, "raid")
 			end
 			if won then
 				deps.pay(p, currency, raid.win)

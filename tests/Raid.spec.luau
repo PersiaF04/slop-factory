@@ -10,7 +10,7 @@ local CONFIG = { train = { currency = "Breeze" }, event = EVENT }
 
 local function make(shields: number?)
 	RAID.shields = shields or 1
-	local paid, log, attr = {}, {}, {}
+	local paid, log, attr, left = {}, {}, {}, {}
 	local raid = Raid.new(CONFIG, Rules, {
 		players = function()
 			return { ana, bo }
@@ -37,12 +37,13 @@ local function make(shields: number?)
 			enter = function(player, id)
 				attr[player] = id
 			end,
-			leave = function(player)
+			leave = function(player, id)
 				attr[player] = nil
+				left[player] = id -- the guarded leave takes the game's id (#1939)
 			end,
 		},
 	})
-	return raid, paid, log, attr
+	return raid, paid, log, attr, left
 end
 
 return function(t)
