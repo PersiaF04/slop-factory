@@ -194,6 +194,9 @@ local env = {
 		return not motion.enabled()
 	end,
 	motion = motion,
+	invertY = function() -- the Settings card's invert up/down (#1902 R12)
+		return settings.invertY == true
+	end,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
@@ -1018,7 +1021,7 @@ end
 do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
 	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
 	roots.play = card
-	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body })
+	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body }) -- + the Daily card
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -4336,7 +4339,7 @@ require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, function(ac
 	hudGui.Enabled = not active
 	env.menus(not active)
 end)
--- Shop and Index by key and pad too (the press only).
+require(script.ui.MinigameResult).mount(env, remotes)
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
 	Actions.bind(ContextActionService, `Menu_{menu}`, {
@@ -4389,30 +4392,22 @@ if Rules.minigames(Config).gust then
 		end
 	end)
 end
-
 -- Kite Race (#1756 R2, #1862): the pad is Ready — RaceView mounts the R3 HUD on the
--- hub's race sync (lobby, 3-2-1, lap/place, the gust meter and the placement card);
+-- hub's race sync (lap/place, gust meter, card); RaceLobbyCard owns lobby/3-2-1.
 -- BOOST takes the jump inputs while racing. The server owns progress, places, gems.
-local raceSpec = Rules.minigames(Config).race
-if raceSpec then
-	require(script.RaceView).mount(env, remotes)
-	-- The course streams Persistent (#1630): wait on it before layers.mount and hand
-	-- RaceFly the pad — its CFrame aims the tube the mover flies.
-	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
-	local pad = course:WaitForChild("RacePad") :: BasePart
-	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
-	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
+if Rules.minigames(Config).race then
+	require(script.RaceMount).mount(env, remotes)
 end
 
 -- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
 -- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
 if Rules.minigames(Config).obby then
-	local ObbyHud = require(script.ui.ObbyHud)
-	local obbyHud = ObbyHud.mount(ObbyHud.roblox(env))
+	local obbyHud = require(script.ui.ObbyHud).mount(require(script.ui.ObbyHud).roblox(env))
 	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
 	obbySync.OnClientEvent:Connect(function(state: any)
 		obbyHud.render(if state then state.hud else nil)
 	end)
+	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
 end
 
 -- Tangle duel duelBar (#852 G): client/TangleView draws the duel bar on TangleSync.

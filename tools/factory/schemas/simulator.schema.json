@@ -480,6 +480,17 @@
         }
       }
     },
+    "atlas": {
+      "$comment": "The Sky Atlas (#1756 E1): hand-tuned episodes of 15 levels; Atlas generates the rest.",
+      "type": "object", "additionalProperties": false, "required": ["seed", "episodes"],
+      "properties": { "seed": { "type": "integer", "minimum": 1 },
+        "episodes": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["zone", "types", "difficulty"],
+          "properties": {
+            "zone": { "type": "string" }, "types": { "type": "array", "items": { "type": "string" } },
+            "difficulty": { "type": "array", "items": { "type": "number" } } } } }
+      }
+    },
     "minigames": {
       "$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
       "type": "object", "additionalProperties": false,

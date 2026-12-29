@@ -8,8 +8,9 @@
 local KiteDive = {}
 
 export type V = { x: number, y: number, z: number }
+export type Pad = { x: number, y: number, z: number, height: number? } -- a site's drop height
 export type Deps = {
-	jump: () -> V?, -- the jump pad on the `from` island, once the map is up
+	jumps: () -> { Pad }, -- the drop sites' jump pads that are up (#1756), one per island
 	land: () -> V?, -- the hub's target pad
 	at: (player: Player) -> V?, -- the character's root, as the server sees it
 	place: (player: Player, drop: V, land: V) -> (), -- moves the character to the drop
@@ -21,6 +22,7 @@ export type Deps = {
 	send: (player: Player, kind: string, payload: any) -> (), -- DiveSync to one player
 	broadcast: (kind: string, payload: any) -> (), -- DiveSync to everyone
 	session: any?, -- shared/MinigameSession: marks the diver "in a game" (plaza HUD hides)
+	tutorial: any?, -- shared/Tutorials' server API, wired after init.server builds it
 }
 
 KiteDive.STAND = 8 -- studs over the pad the character's root stands when on it
@@ -40,12 +42,30 @@ function KiteDive.settle(spec: any, land: V, at: V, still: number, elapsed: numb
 	return if on then "landed" else "out"
 end
 
+-- The jump pad nearest `at`, nil while none is up.
+function KiteDive.nearest(pads: { Pad }, at: V): Pad?
+	local best, far = nil, math.huge
+	for _, pad in pads do
+		local d = (pad.x - at.x) ^ 2 + (pad.y - at.y) ^ 2 + (pad.z - at.z) ^ 2
+		if d < far then
+			best, far = pad, d
+		end
+	end
+	return best
+end
+
 function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	local self, runs, ready, dives = {}, {} :: { [Player]: any }, {} :: { [Player]: number }, {}
+	local function report(player: Player, event: string)
+		if deps.tutorial then
+			deps.tutorial.advance(player, "dive", event)
+		end
+	end
 
 	-- The prompt's start, beside the jump pad and off cooldown. Returns ok and why not.
 	function self.start(player: Player): (boolean, string?)
-		local at, jump, land, now = deps.at(player), deps.jump(), deps.land(), deps.now()
+		local at, land, now = deps.at(player), deps.land(), deps.now()
+		local jump = at and KiteDive.nearest(deps.jumps(), at)
 		if runs[player] then
 			return false, "already diving"
 		elseif not (at and jump and land) then
@@ -58,15 +78,18 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		if math.sqrt(dx * dx + dy * dy + dz * dz) > spec.pad + KiteDive.STAND then
 			return false, "not on the jump pad"
 		end
-		local seed = deps.seed()
-		local drop = Skydive.drop(spec, land, jump)
+		local guided = deps.tutorial ~= nil and deps.tutorial.enter(player, "dive") == true
+		local seed = if guided then Skydive.PRACTICE_SEED else deps.seed()
+		local drop = Skydive.drop(spec, land, jump, jump.height)
 		local path = Skydive.path(spec, drop, land, seed)
 		runs[player] = { land = land, path = path, passed = {}, count = 0, t0 = now, still = 0 }
+		runs[player].tutorial = guided
 		if deps.session then
 			deps.session.enter(player, "dive")
 		end
 		deps.place(player, drop, land)
-		deps.send(player, "start", { seed = seed, drop = drop, land = land })
+		deps.send(player, "start", { seed = seed, drop = drop, land = land, tutorial = guided })
+		report(player, "launch")
 		return true, nil
 	end
 
@@ -79,6 +102,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		run.flare = at.y - run.land.y
 		local grade = DiveScore.grade(spec, run.flare)
 		deps.send(player, "flare", grade)
+		report(player, "flare")
 		return grade
 	end
 
@@ -92,10 +116,14 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		local result =
 			{ rings = run.count, grade = DiveScore.grade(spec, run.flare), landed = landed }
 		local breeze = DiveScore.payout(spec, result, deps.gain(player))
+		if run.tutorial and deps.tutorial then -- landing the guided run flags it even when a step was missed
+			deps.tutorial.finish(player, "dive")
+		end
 		if breeze > 0 then
 			deps.pay(player, breeze)
 		end
-		local entry = { name = deps.name(player), score = DiveScore.score(result), at = now }
+		local score = DiveScore.score(result)
+		local entry = { name = deps.name(player), score = score, at = now }
 		dives = DiveScore.recent(spec, dives, entry, now)
 		deps.send(player, "end", {
 			rings = run.count,
@@ -103,13 +131,20 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			grade = result.grade,
 			landed = landed,
 			breeze = breeze,
+			score = score,
+			tutorial = run.tutorial,
 		})
 		deps.broadcast("board", DiveScore.top(spec, dives))
 	end
 
 	function self.cancel(player: Player, why: string)
-		if runs[player] then
+		local run = runs[player]
+		if run then
 			runs[player] = nil
+			if run.tutorial and deps.tutorial and deps.tutorial.active(player, "dive") then
+				deps.tutorial.leave(player)
+				deps.tutorial.publish(player)
+			end
 			if deps.session then
 				deps.session.leave(player, "dive")
 			end
@@ -143,6 +178,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 					if not run.passed[i] and Skydive.crosses(last, at, ring, spec.rings.radius) then
 						run.passed[i], run.count = true, run.count + 1
 						deps.send(player, "ring", i)
+						report(player, "ring")
 					end
 				end
 				local dx, dy, dz = at.x - last.x, at.y - last.y, at.z - last.z
@@ -150,8 +186,15 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 				run.still = if resting then run.still + run.gap else 0
 				run.last, run.gap = at, 0
 			end
+			if at.y - run.land.y <= spec.flare.good[2] then
+				report(player, "band") -- the coach's cue inside the good flare band
+				if run.flare then -- a flare spent before the cue still counts for the coach
+					report(player, "flare")
+				end
+			end
 			local still = run.still + run.gap -- no news counts as rest: a body at rest goes quiet
-			local outcome = KiteDive.settle(spec, run.land, at, still, elapsed)
+			local clock = elapsed - (if run.tutorial then spec.limit * 0.5 else 0)
+			local outcome = KiteDive.settle(spec, run.land, at, still, clock)
 			if outcome then
 				finish(player, run, outcome == "landed")
 			end
@@ -162,6 +205,10 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	function self.board(): { any }
 		dives = DiveScore.recent(spec, dives, nil, deps.now())
 		return DiveScore.top(spec, dives)
+	end
+
+	function self.wire(api: any)
+		deps.tutorial = api
 	end
 
 	function self.leave(player: Player)

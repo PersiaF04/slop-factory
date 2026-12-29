@@ -13,7 +13,7 @@ local function tap(w: number, h: number, x: number, y: number): any
 	return s
 end
 
-local store = tap(0.14, 0.07, 0.09, 0.84) -- bottom row, one per pass and product
+local store = tap(0.14, 0.15, 0.26, 0.8) -- bottom row, one per pass and product
 store.step, store.count = { 0.15, 0 }, 3 -- passes and products in Config.monetization
 
 return {
@@ -24,7 +24,7 @@ return {
 	card = slot(1, 0.3, 0.5, 0.35, 0.5, 0),
 	board = slot(0.22, 0.55, 0.02, 0.2, 0, 0),
 	shelf = slot(0.22, 0.55, 0.98, 0.2, 1, 0),
-	roll = tap(0.3, 0.12, 0.5, 0.96),
-	auto = tap(0.14, 0.07, 0.74, 0.93),
+	roll = tap(0.3, 0.145, 0.5, 0.96),
+	auto = tap(0.14, 0.15, 0.86, 0.93),
 	store = store,
 }
