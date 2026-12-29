@@ -43,16 +43,16 @@ function DefenceTray.mount(d: any)
 	end
 	local title = label("label", {
 		Name = "Title",
-		Size = UDim2.fromScale(0.4, 0.2),
-		Position = UDim2.fromScale(0.04, 0.05), -- device-check: ignore (inside the slot-placed card)
+		Size = UDim2.fromScale(0.5, 0.27),
+		Position = UDim2.fromScale(0.03, 0.05), -- device-check: ignore (inside the slot-placed card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(tokens.ink),
 		Text = d.text.pick,
 	}, card)
 	local row = new("Frame", {
 		Name = "Row",
-		Size = UDim2.fromScale(0.62, 0.62),
-		Position = UDim2.fromScale(0.04, 0.3), -- device-check: ignore (a row inside the slot-placed card)
+		Size = UDim2.fromScale(0.56, 0.6),
+		Position = UDim2.fromScale(0.03, 0.36), -- device-check: ignore (a row inside the slot-placed card)
 		BackgroundTransparency = 1,
 	}, card)
 	new("UIListLayout", {
@@ -63,6 +63,7 @@ function DefenceTray.mount(d: any)
 	local api: any = { buttons = {}, cards = {}, index = 0, onPick = nil }
 	local function chip(
 		name: string,
+		role: string,
 		x: number,
 		w: number,
 		tone: string,
@@ -71,14 +72,13 @@ function DefenceTray.mount(d: any)
 	): any
 		local b = new("TextButton", {
 			Name = name,
-			Size = UDim2.fromScale(w, 0.62),
-			Position = UDim2.fromScale(x, 0.19), -- device-check: ignore (a chip inside the slot-placed card)
+			Size = UDim2.fromScale(w, 0.6),
+			Position = UDim2.fromScale(x, 0.36), -- device-check: ignore (a chip in the card's row band)
 			BackgroundColor3 = hex(tokens[tone]),
 			Text = text,
 			Visible = false,
 		}, card)
-		b.FontFace, b.TextSize =
-			Theme.font("heading", rbx.Font, rbx.Enum), Theme.size("heading", d.phone)
+		b.FontFace, b.TextSize = Theme.font(role, rbx.Font, rbx.Enum), Theme.size(role, d.phone)
 		b.TextColor3 = hex(tokens.ink)
 		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b)
 		round(b, Theme.radius.small, Theme.stroke.regular)
@@ -86,10 +86,11 @@ function DefenceTray.mount(d: any)
 		return b
 	end
 	-- The touch lane's confirm / bail affordances; the controller replaces the stubs.
-	local cancel = chip("Cancel", 0.7, 0.12, "close", "✕", function()
+	-- Word labels, not glyphs: "✕" isn't in the font and rendered as a blank red button.
+	local cancel = chip("Cancel", "label", 0.61, 0.15, "close", d.text.cancel, function()
 		api.cancel()
 	end)
-	local place = chip("Place", 0.83, 0.16, "accent", `✓ {d.text.place}`, function()
+	local place = chip("Place", "number", 0.77, 0.21, "accent", `✓ {d.text.place}`, function()
 		api.confirm()
 	end)
 	local function paint()
@@ -109,6 +110,14 @@ function DefenceTray.mount(d: any)
 		end
 		table.clear(api.buttons)
 		api.cards, api.index = {}, if #cards > 0 then 1 else 0
+		if #cards == 0 then -- nothing equipped: the row says why instead of sitting blank
+			label("body", {
+				Name = "Empty",
+				Size = UDim2.fromScale(1, 1),
+				TextColor3 = hex(tokens.ink),
+				Text = d.text.empty,
+			}, row)
+		end
 		for i, c in cards do
 			if i > DefenceTray.MAX_CARDS then
 				break
@@ -122,6 +131,15 @@ function DefenceTray.mount(d: any)
 			}, row)
 			new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, tile)
 			round(tile, Theme.radius.small, Theme.stroke.hairline)
+			-- Icon over the level-and-cost line — the card's species art, its number
+			-- the price to build (the card's name lives in the header's pick).
+			if d.icon then
+				local icon = d.icon(c.id)
+				icon.Name = "Icon"
+				icon.Size = UDim2.fromScale(0.52, 0.5)
+				icon.Position = UDim2.fromScale(0.24, 0.04) -- device-check: ignore (inside the tray card)
+				icon.Parent = tile
+			end
 			local function line(name: string, role: string, y: number, h: number, text: string)
 				label(role, {
 					Name = name,
@@ -132,8 +150,7 @@ function DefenceTray.mount(d: any)
 					Text = text,
 				}, tile)
 			end
-			line("Name", "body", 0.05, 0.48, c.name)
-			line("Line", "label", 0.53, 0.42, string.format(d.text.level, c.level, c.cost))
+			line("Line", "label", 0.56, 0.4, string.format(d.text.level, c.level, c.cost))
 			api.buttons[i] = tile
 			local pick = i
 			d.tap(tile, function()
@@ -144,7 +161,8 @@ function DefenceTray.mount(d: any)
 				end
 			end)
 		end
-		cancel.Visible, place.Visible = d.touch, d.touch
+		cancel.Visible = d.touch
+		place.Visible = d.touch and #cards > 0 -- no Place chip on an empty row
 		root.Visible = true
 		paint()
 	end
