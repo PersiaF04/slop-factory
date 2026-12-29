@@ -65,6 +65,27 @@ return function(t)
 		end
 	end)
 
+	t.test("a running minigame pauses the tour until the session clears", function()
+		local attrs = {}
+		local player = {
+			GetAttribute = function(_, name)
+				return attrs[name]
+			end,
+			SetAttribute = function(_, name, value)
+				attrs[name] = value
+			end,
+		}
+		local ATTR = require("../templates/simulator/src/shared/MinigameSession").ATTR
+		t.expect(not Tour.paused(player, ATTR), "quiet before a session")
+		player:SetAttribute(ATTR, "race")
+		t.expect(Tour.paused(player, ATTR), "a session id pauses it")
+		player:SetAttribute(ATTR, "")
+		t.expect(not Tour.paused(player, ATTR), "an empty id is no session")
+		player:SetAttribute(ATTR, "race")
+		player:SetAttribute(ATTR, nil)
+		t.expect(not Tour.paused(player, ATTR), "clearing resumes the tour")
+	end)
+
 	t.test("the hand sits under a high target and over a low one, on its centre", function()
 		local high = Tour.place({ x = 100, y = 40, w = 60, h = 20 }, 400)
 		t.expect(high.x == 130 and high.y == 60 and not high.down)
