@@ -55,7 +55,8 @@ function RingsTutor.mount(env: any, remotes: Instance)
 		phone = phone,
 		landscape = true,
 	})
-	remotes:WaitForChild("TutorialSync").OnClientEvent:Connect(function(payload)
+	local tutorial = remotes:WaitForChild("TutorialSync") :: RemoteEvent
+	tutorial.OnClientEvent:Connect(function(payload)
 		local step = payload and payload.step
 		if payload and payload.active == "rings" and step then
 			local shown = table.clone(step)
@@ -66,7 +67,8 @@ function RingsTutor.mount(env: any, remotes: Instance)
 		end
 	end)
 	local go = remotes:WaitForChild("GoMinigame") :: RemoteEvent
-	remotes:WaitForChild("MinigameResult").OnClientEvent:Connect(function(result)
+	local resultSync = remotes:WaitForChild("MinigameResult") :: RemoteEvent
+	resultSync.OnClientEvent:Connect(function(result)
 		if result and result.id == "rings" then
 			card.play(result, {
 				again = function()

@@ -1259,7 +1259,7 @@ end
 -- kite (a game's `KiteAt` attribute, else the character) through the next ring sends PassRing
 -- once; the server checks it and pays the shower. The next ring glows in the accent colour.
 if Config.rings then
-	require(script.RingsTutor).mount(env, remotes, player)
+	require(script.RingsTutor).mount(env, remotes)
 	local spec, beads = Config.rings, 12
 	local passRing = remotes:WaitForChild("PassRing") :: RemoteEvent
 	local hoops, run, shown = {}, { trail = -1, next = 1 }, nil :: number?
