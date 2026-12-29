@@ -268,14 +268,16 @@ Defence.TEXT.tray = {
 	hint = "%s to place",
 }
 
--- On the island (#1893): inside the arena model's bounding box, read whatever arena is built
--- (today's island or the redesign's plateau), as half its footprint plus a 14 stud lip for
--- the pad and ramp, within 24 studs up or down. The client's HUD gate and the server's
--- session attribute share it, so the plaza HUD and the Defence HUD switch together.
+-- On the island (#1893): inside the arena model's bounding box (whatever arena is built,
+-- today's island or the redesign's plateau) plus a 14 stud lip for the pad and ramp, within
+-- 24 studs up or down. A box, not a circle: the 180 x 141 arena's join pad sits near a
+-- corner, 0.6 studs inside the old radius, so a landing wobble cleared the session (#1932).
+-- The client's HUD gate and the server's session attribute share it.
 function Defence.onIsland(centre: Vector3, size: Vector3, at: Vector3): boolean
-	local dx, dz = at.X - centre.X, at.Z - centre.Z
-	local r = math.max(size.X, size.Z) / 2 + 14
-	return dx * dx + dz * dz <= r * r and math.abs(at.Y - centre.Y) < 24
+	local lip = 14
+	return math.abs(at.X - centre.X) <= size.X / 2 + lip
+		and math.abs(at.Z - centre.Z) <= size.Z / 2 + lip
+		and math.abs(at.Y - centre.Y) < 24
 end
 
 return Defence
