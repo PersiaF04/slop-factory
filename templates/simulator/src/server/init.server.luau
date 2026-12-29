@@ -2193,6 +2193,20 @@ if Rules.minigames(Config).defence then
 		remote = remote,
 		rbx = rbx,
 		parent = workspace,
+		-- The board's trees clone the map's Windy Cliffs tree mesh (#1893); nil keeps the
+		-- part fallback (a place without the map).
+		tree = (function()
+			for _, d in workspace:GetDescendants() do
+				if
+					d:IsA("MeshPart")
+					and d.Parent
+					and d.Parent.Name:match("^WindsweptAutumnTree")
+				then
+					return d
+				end
+			end
+			return nil
+		end)(),
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
