@@ -4547,7 +4547,6 @@ if Rules.minigames(Config).obby then
 		obbyHud.render(if state then state.hud else nil)
 	end)
 end
-
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
 -- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
 -- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
@@ -4557,8 +4556,8 @@ if Config.tangle then
 	local text = Rules.TANGLE_TEXT
 	local duelBar = make(
 		"TextButton",
-		{ Text = "", AutoButtonColor = false, Visible = false },
-		gui,
+		{ Name = "TangleBar", Text = "", AutoButtonColor = false, Visible = false },
+		layers.get("Game"),
 		Slots.tangleBar
 	)
 	duelBar.BackgroundColor3 = shade
@@ -4569,7 +4568,7 @@ if Config.tangle then
 	centre.Size = UDim2.fromScale(0.16, 0.8) -- device-check: ignore (inside a slot-placed bar)
 	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
 	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
-	local started: number?, tapped = nil, false
+	local started: number?, tapped, period = nil, false, Config.tangle.period
 	local function tap()
 		if started and not tapped then
 			tapped = true
@@ -4607,13 +4606,14 @@ if Config.tangle then
 				close()
 				return
 			end
-			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
+			marker.Position = UDim2.fromScale(TangleDuel.marker({ period = period }, t), 0.5) -- device-check: ignore (inside the bar)
 		end
 	end)
 	tangleSync.OnClientEvent:Connect(function(state)
 		if state.state == "start" then
 			local rival = Players:GetPlayerByUserId(state.with)
 			started, tapped, duelBar.Visible = state.start, false, true
+			period = state.period or Config.tangle.period
 			tapKeys(true)
 			note(
 				"tangle",
@@ -4634,8 +4634,8 @@ if Config.tangle then
 			note("tangle", line, nil, 4)
 		end
 	end)
+	require(script.TangleTutor).mount(env, remotes)
 end
-
 -- Kite Dive (#1167, spec dive): DiveSync drives the flight, its feel and the HUD (client/ui/Dive*);
 -- the server samples the dive, grades the flare and pays. No new main-chunk locals (#1157).
 if (Config :: any).dive then
