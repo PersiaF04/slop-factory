@@ -1,5 +1,6 @@
--- RaceBot (#1862 R2): seeded pace in 0.9–1.0 of SPEED, spline positions, and a burst
--- only on the straights with a cooldown between spends.
+-- RaceBot (#1862 R2): seeded pace in 0.95–1.0 of SPEED (#1756: a tighter field on a
+-- cross-map lap), spline positions, and a burst only on the straights with a cooldown
+-- between spends.
 local RaceBot = require("../templates/simulator/src/shared/RaceBot")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
