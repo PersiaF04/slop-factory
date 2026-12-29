@@ -1,9 +1,11 @@
 --!strict
 -- Ring Rush's ring bodies (#1756 G3, #1815): the part factory and body pool behind
 -- client/RingRushView. The server holds no ring parts — the view draws the course from
--- (seed, difficulty), and each ring's body is built once and pooled: a ring of SEG small
--- parts at its radius plus a faint INNER disc (the perfect target), recoloured per state
--- with tint() and re-sized with lay() so a reused body never gains parts.
+-- (seed, difficulty), and each ring's body is built once and pooled: a torus of SEG
+-- cylinder segments at its radius plus a faint INNER disc (the perfect target),
+-- recoloured per state with tint() and re-sized with lay() so a reused body never gains
+-- parts. ui/RingShape owns the layout maths; the lit ring's Neon is its soft rim
+-- highlight (FxBudget caps Highlight instances, so the glow rides the material).
 --
 -- States: next is bright, next+1 dimmer, the rest faint, skipped rings flash red once.
 -- PARK is where idle bodies wait, far under the start hoop.
@@ -13,9 +15,12 @@
 --   pool.park(i)                       -- back to the stash, far under the world
 --   pool.live()                        -- bodies drawn right now
 
+local RingShape = require("./ui/RingShape")
+
 local RingBodies = {}
 
-RingBodies.SEG = 16 -- small parts a ring is drawn from
+RingBodies.SEG = RingShape.SEG -- cylinder segments a ring is drawn from
+RingBodies.SEG_LITE = RingShape.SEG_LITE -- the Lite ring's count (budget, #1756)
 RingBodies.PARK = { 0, -400, 0 }
 RingBodies.LIVE = 20 -- most ring bodies live at once (the whole course)
 
@@ -34,49 +39,74 @@ export type Body = {
 	parts: { { part: any, offset: any } }, -- ring parts + their circle offsets
 	disc: any, -- the flat INNER disc, brighter on the next ring
 	r: number, -- the radius it was last laid for
+	seg: number, -- the segment count it was built with
+	mesh: any?, -- a torus MeshPart prototype, when the body is one part (#1756 hook)
 }
 
--- One pooled body: SEG anchored parts plus the flat disc.
-function RingBodies.build(rbx: any): Body
+-- One pooled body: `seg` anchored cylinder segments plus the flat disc. `opts.mesh` is a
+-- torus MeshPart prototype: once a ring mesh exists the body is that one part instead.
+function RingBodies.build(rbx: any, opts: { seg: number?, mesh: any? }?): Body
 	local model = rbx.Instance.new("Model")
 	model.Name = "Ring"
+	local o: { seg: number?, mesh: any? } = opts or {}
+	local seg, mesh = o.seg or RingBodies.SEG, o.mesh
 	local parts = {}
-	for _ = 1, RingBodies.SEG do
-		local part = rbx.Instance.new("Part")
-		part.Anchored, part.CanCollide, part.Parent = true, false, model
-		table.insert(parts, { part = part, offset = nil })
+	if mesh then
+		table.insert(parts, { part = mesh:Clone(), offset = nil })
+		parts[1].part.Anchored, parts[1].part.CanCollide, parts[1].part.Parent = true, false, model
+		seg = 1
+	else
+		for _ = 1, seg do
+			local part = rbx.Instance.new("Part")
+			part.Shape = rbx.Enum.PartType.Cylinder
+			part.Material = rbx.Enum.Material.SmoothPlastic
+			part.Anchored, part.CanCollide, part.Parent = true, false, model
+			table.insert(parts, { part = part, offset = nil })
+		end
 	end
 	local disc = rbx.Instance.new("Part")
 	disc.Name, disc.Shape = "Inner", rbx.Enum.PartType.Cylinder
 	disc.Anchored, disc.CanCollide, disc.Transparency, disc.Parent = true, false, 0.8, model
 	disc.Color = rbx.Color3.fromHex(RingBodies.COLORS.inner)
-	return { model = model, parts = parts, disc = disc, r = 0 }
+	return { model = model, parts = parts, disc = disc, r = 0, seg = seg, mesh = mesh }
 end
 
 -- Re-size a body's circle offsets, part sizes and disc for radius `r` (pool reuse).
 function RingBodies.lay(body: Body, rbx: any, r: number)
 	body.r = r
-	local seg = RingBodies.SEG
-	for j = 1, seg do
-		local a = (j - 1) * (2 * math.pi / seg)
-		body.parts[j].offset = rbx.CFrame.new(math.cos(a) * r, math.sin(a) * r, 0)
-		body.parts[j].part.Size = rbx.Vector3.new(r * 0.5, r * 0.22, r * 0.22)
+	local v, cf, ang = rbx.Vector3.new, rbx.CFrame.new, rbx.CFrame.Angles
+	if body.mesh then
+		local d, _, t = RingShape.meshSize(r)
+		body.parts[1].offset = cf(0, 0, 0)
+		body.parts[1].part.Size = v(d, d, t)
+	else
+		local span, tube = RingShape.span(r, body.seg), RingShape.tube(r)
+		for j = 1, body.seg do
+			local x, y, roll = RingShape.seat(r, body.seg, j)
+			body.parts[j].offset = cf(x, y, 0) * ang(0, 0, roll)
+			body.parts[j].part.Size = v(span, tube, tube)
+		end
 	end
-	body.disc.Size = rbx.Vector3.new(0.15, r * 2, r * 2)
+	body.disc.Size = v(0.15, r * 2, r * 2)
 end
 
--- Recolour a body's ring parts for its state; `trans` fades the slabs too, so
--- only the next gate reads solid (the disc keeps its own faint look).
-function RingBodies.tint(body: Body, rbx: any, hex: string, trans: number?)
+-- Recolour a body's ring parts for its state (the disc keeps its own faint look). `lit`
+-- is the next ring: its segments go Neon, the soft rim highlight FxBudget allows (no
+-- Highlight instances outside FxPool). `trans` fades the segments — only the next gate
+-- reads solid, so the scaled rings don't stack into a wall (#1902 R15).
+function RingBodies.tint(body: Body, rbx: any, hex: string, lit: boolean?, trans: number?)
+	local color = rbx.Color3.fromHex(hex)
+	local material = if lit then rbx.Enum.Material.Neon else rbx.Enum.Material.SmoothPlastic
 	for _, slot in body.parts do
-		slot.part.Color = rbx.Color3.fromHex(hex)
+		slot.part.Color, slot.part.Material = color, material
 		slot.part.Transparency = trans or 0
 	end
 end
 
 -- The body pool: at most LIVE models exist, parked ones are reused. Parking moves a
--- body's parts to PARK in one bulkMove batch.
-function RingBodies.pool(rbx: any, parent: any, bulkMove: any, live: number?)
+-- body's parts to PARK in one bulkMove batch. `seg` is the rings' segment count
+-- (RingShape.seg on Lite).
+function RingBodies.pool(rbx: any, parent: any, bulkMove: any, live: number?, seg: number?)
 	local park = rbx.CFrame.new(table.unpack(RingBodies.PARK))
 	local drawn, free, made = {}, {}, 0
 	local cap = live or RingBodies.LIVE
@@ -89,7 +119,7 @@ function RingBodies.pool(rbx: any, parent: any, bulkMove: any, live: number?)
 		if made - #free >= cap then
 			return nil -- the pool's spent
 		end
-		local body = table.remove(free) or RingBodies.build(rbx)
+		local body = table.remove(free) or RingBodies.build(rbx, { seg = seg })
 		if body.model.Parent == nil then
 			body.model.Parent = parent
 			made += 1

@@ -148,7 +148,8 @@ function RingRushView.mount(deps: Deps)
 								if i == lead
 									then B.COLORS.next
 									elseif i == lead + 1 then B.COLORS.after
-									else B.COLORS.far
+									else B.COLORS.far,
+								i == lead -- the lit ring's Neon rim
 							)
 						end
 						body.disc.Transparency = if i == lead then 0.5 else 0.8

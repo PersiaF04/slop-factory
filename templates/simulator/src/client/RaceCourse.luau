@@ -38,11 +38,13 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	end
 	-- The rings: one pooled-style body per checkpoint, set off the centreline by
 	-- S.ring's spread (#1902 R9) and faced down the spline to the next checkpoint.
+	-- Lite drops to the small ring.
+	local ringSeg = if env.motion.lite() then B.SEG_LITE else B.SEG
 	for k = 1, S.CHECKPOINTS do
 		local a = S.ring(track, k)
 		local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
 		local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
-		local body = B.build(rbx)
+		local body = B.build(rbx, { seg = ringSeg })
 		B.lay(body, rbx, track.radius * S.RING_SCALE) -- drawn gate == capture radius (#1902 R12)
 		B.tint(body, rbx, B.COLORS.far)
 		body.model.Parent = field
@@ -75,7 +77,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 			local lit = nextCp > 0 and k == nextCp
 			local after = nextCp > 0 and k == nextCp % S.CHECKPOINTS + 1
 			local hex = if lit then B.COLORS.next elseif after then B.COLORS.after else B.COLORS.far
-			B.tint(body, rbx, hex, if lit then 0 else 0.6)
+			B.tint(body, rbx, hex, lit, if lit then 0 else 0.6) -- lit goes Neon; rest fade
 			body.disc.Transparency = if lit then 0.45 else 0.8
 		end
 	end
