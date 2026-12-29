@@ -117,19 +117,20 @@ Icons.ART = {
 		p(0.29, 0.42, 0.36, 0.3, -25, "paper", true),
 		p(0.71, 0.42, 0.36, 0.3, 25, "paper", true),
 	}),
-	thunder_ray = art("skyDeep", { -- the ray: a wide diamond body and its thin tail
+	thunder_ray = art("skyDeep", { -- the ray: a wide diamond body, a wing-fin and its thin tail
 		p(0.48, 0.46, 0.58, 0.4, 45, "paper", true),
-		p(0.66, 0.78, 0.06, 0.34, -40, "paper", true),
+		p(0.3, 0.5, 0.22, 0.1, -25, "paper", true),
+		p(0.64, 0.73, 0.06, 0.34, -40, "paper", true),
 	}),
 	puff_sprite = art("accent", { -- the sprite: a round puff with two drift wisps
 		p(0.5, 0.55, 0.5, 0.5, 0, "paper", true),
-		p(0.26, 0.28, 0.2, 0.14, -15, "paper", true),
-		p(0.7, 0.22, 0.24, 0.14, 10, "paper", true),
+		p(0.3, 0.32, 0.2, 0.14, -15, "paper", true),
+		p(0.66, 0.28, 0.24, 0.14, 10, "paper", true),
 	}),
 	leaf_glider = art("buy", { -- the glider: a swept leaf and its vein
 		p(0.48, 0.5, 0.62, 0.4, -20, "paper", true),
 		p(0.48, 0.5, 0.44, 0.05, -20, "ink"),
-		p(0.74, 0.24, 0.14, 0.05, -20, "ink"),
+		p(0.68, 0.3, 0.14, 0.05, -20, "ink"),
 	}),
 	perks = art("premium", { -- a prize rosette and its two tails
 		p(0.42, 0.74, 0.1, 0.26, 15, "close"),
