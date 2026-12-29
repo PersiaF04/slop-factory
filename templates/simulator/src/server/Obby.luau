@@ -51,7 +51,7 @@ function Obby.new(deps: Deps)
 	local function finish(player: Player, _run: Run, why: string, result: any?)
 		runs[player] = nil
 		if deps.session then
-			deps.session.leave(player)
+			deps.session.leave(player, "obby")
 		end
 		deps.send(player, { hud = nil, ended = why, result = result })
 	end

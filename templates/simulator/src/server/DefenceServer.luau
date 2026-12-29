@@ -293,7 +293,7 @@ function DefenceServer.start(ctx: any)
 						and Defence.onIsland(cf.Position, size, root.Position)
 					local member = mine.breeze[player] ~= nil
 					if not DefenceServer.keepsSession(member, mine.phase == "done", island) then
-						MinigameSession.leave(player)
+						MinigameSession.leave(player, "defence")
 					end
 				end
 			end
