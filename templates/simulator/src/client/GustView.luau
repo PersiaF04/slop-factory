@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Device = require(ReplicatedStorage.Framework.device.Device)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 
@@ -88,6 +89,50 @@ function GustView.mount(env: any)
 		else
 			ribbon.Parent = nil
 		end
+	end)
+end
+
+-- Gust Riding's Perfect burst (#852 lane B): each Perfect Pull in a row raises the server's
+-- GustCombo (a miss drops it to 0), so every rise is a burst on Train and a short notice.
+function GustView.burst(env: any)
+	local player, note, trainButton, gui, make =
+		env.player, env.note, env.trainButton, env.gui, env.make
+	local HUE, motion = env.hue, env.motion
+	local perfects = player:GetAttribute("GustCombo") or 0
+	player:GetAttributeChangedSignal("GustCombo"):Connect(function()
+		local combo = player:GetAttribute("GustCombo") or 0
+		if combo > perfects then
+			local burst = Gust.burst(combo)
+			note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
+			local opts = {
+				target = trainButton,
+				settings = env.settings(),
+				pitch = burst.pitch,
+				quiet = true,
+			}
+			Feedback.play(gui, "Perfect", burst.kind, opts)
+			-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
+			local edge = Gust.edge(combo, not motion.enabled())
+			local camera = workspace.CurrentCamera
+			if edge and camera then
+				local view = camera.ViewportSize
+				local rim = make("Frame", {
+					Name = "WindBurst",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					ZIndex = 20,
+				}, gui.Parent) -- the screen's edge, not the Stage box's
+				local stroke = make("UIStroke", {
+					Color = Color3.new(1, 1, 1),
+					Thickness = edge.width * math.min(view.X, view.Y),
+					Transparency = 0.2,
+				}, rim)
+				local fade = TweenInfo.new(edge.seconds)
+				game:GetService("TweenService"):Create(stroke, fade, { Transparency = 1 }):Play()
+				task.delay(edge.seconds, rim.Destroy, rim)
+			end
+		end
+		perfects = combo
 	end)
 end
 
