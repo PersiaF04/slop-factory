@@ -32,7 +32,10 @@ return function(t)
 		local run = { lap = 1, next = 1 }
 		local c1, c2 = R.checkpoint(SQUARE, 1), R.checkpoint(SQUARE, 2)
 		t.expect(not R.pass(SQUARE, run, 2, c2), "no skipping ahead")
-		t.expect(not R.pass(SQUARE, run, 1, p(c1.x, c1.y + 11, c1.z)), "outside the tube")
+		t.expect(
+			not R.pass(SQUARE, run, 1, p(c1.x, c1.y + 45, c1.z)),
+			"outside the scaled capture disc"
+		)
 		t.expect(R.pass(SQUARE, run, 1, c1) and run.next == 2, "in order")
 		for _ = 1, R.LAPS * R.CHECKPOINTS - 1 do
 			R.pass(SQUARE, run, run.next, R.checkpoint(SQUARE, run.next))
@@ -116,7 +119,7 @@ return function(t)
 			name = "Big",
 			unlock = 1,
 			radius = 18,
-			points = { p(0, 40, 0), p(250, 40, 0), p(250, 40, 250), p(0, 40, 250) },
+			points = { p(0, 40, 0), p(1000, 40, 0), p(1000, 40, 1000), p(0, 40, 1000) },
 		}
 		t.expect(R.cap(big) > 100, `the cap scales with the lap ({R.cap(big)})`)
 		t.expect(R.offSpline(SQUARE, p(0, 40, 0)) < 1e-6, "on the line reads zero")
@@ -175,7 +178,8 @@ return function(t)
 
 	t.test("stray is 6 radii off the tube or 250 studs from the ring", function()
 		local ring = R.ring(SQUARE, 1)
-		t.expect(not R.stray(SQUARE, p(50, 40, 50), ring), "mid-course is fine")
+		t.expect(not R.stray(SQUARE, R.at(SQUARE, 0.5), ring), "on-course is fine")
+		t.expect(R.stray(SQUARE, p(50, 40, 50), ring), "the loop's hollow centre strays")
 		t.expect(R.stray(SQUARE, p(50, 40, 200), ring), "far off the tube")
 		t.expect(R.stray(SQUARE, p(300, 40, 5), ring), "far from the ring")
 	end)
@@ -192,7 +196,10 @@ return function(t)
 			t.expect(along > 20, `seat {k} sits well behind the gate's plane ({along})`)
 			local d = math.sqrt(dx * dx + dy * dy + dz * dz)
 			t.expect(d > 40 and d < 95, `~SEAT_BACK studs before the gate ({d})`)
-			t.expect(R.offSpline(SQUARE, c) < SQUARE.radius, `ring {k} sits inside the tube`)
+			t.expect(
+				R.offSpline(SQUARE, c) < SQUARE.radius * R.RING_SCALE,
+				`ring {k} stays inside the scaled gate's reach of the tube`
+			)
 		end
 	end)
 
@@ -204,21 +211,41 @@ return function(t)
 		t.expect(R.returnIn(false, 1, 1) == false, "back on course resets")
 	end)
 
-	t.test("wrongWay only fires flying away from the ring", function()
+	t.test("wrongWay only fires more than 110 degrees off the ring (#1902 R12)", function()
 		local ahead = p(0, 0, -100)
 		t.expect(R.wrongWay(p(0, 0, -1), p(0, 0, 100)), "facing away")
 		t.expect(not R.wrongWay(p(0, 0, -1), ahead), "facing toward")
 		t.expect(not R.wrongWay(p(1, 0, 0), p(0, 0, -100)), "nearly across is fine")
+		-- ~100 degrees off (cos ~ -0.17) is forgiven; ~130 degrees (cos ~ -0.64) flags.
+		t.expect(not R.wrongWay(p(0.985, 0, 0.17), ahead), "a wide bank stays forgiven")
+		t.expect(R.wrongWay(p(0.64, 0, 0.77), ahead), "past 110 degrees flags")
 	end)
 
-	t.test("missed is past the gate's plane without passing", function()
+	t.test("missed needs past the plane AND outside the capture disc (#1902 R12)", function()
 		local c1 = R.ring(SQUARE, 1)
 		local f1 = R.frame(SQUARE, 0)
-		local past = p(c1.x + f1.tan.x * 15, c1.y + f1.tan.y * 15, c1.z + f1.tan.z * 15)
-		t.expect(R.missed(SQUARE, 1, past), "down-course of the ring")
+		local R_ = SQUARE.radius * R.RING_SCALE
+		local past = p(c1.x + f1.tan.x * R_ * 2, c1.y + f1.tan.y * R_ * 2, c1.z + f1.tan.z * R_ * 2)
+		t.expect(R.missed(SQUARE, 1, past), "past and away")
+		-- Past the plane but still inside the disc: a clipped gate edge isn't a miss.
+		local edge = p(
+			c1.x + f1.tan.x * 2 + f1.right.x * R_ * 0.8,
+			c1.y + f1.tan.y * 2 + f1.right.y * R_ * 0.8,
+			c1.z + f1.tan.z * 2 + f1.right.z * R_ * 0.8
+		)
+		t.expect(not R.missed(SQUARE, 1, edge), "past the plane inside the disc is not a miss")
 		t.expect(not R.missed(SQUARE, 1, c1), "at the gate is not a miss")
 		local short = p(c1.x - f1.tan.x * 15, c1.y - f1.tan.y * 15, c1.z - f1.tan.z * 15)
 		t.expect(not R.missed(SQUARE, 1, short), "still approaching")
+	end)
+
+	t.test("mouseTurn: deadzone, proportional, capped (#1902 R12)", function()
+		t.expect(R.mouseTurn(0, 2) == 0 and R.mouseTurn(R.TURN_DZ * 0.9, 2) == 0, "deadzone")
+		local half = R.mouseTurn(0.12 + 0.88 * 0.5, 2)
+		t.expect(math.abs(half - 1) < 1e-9, `midway offset is half the cap ({half})`)
+		t.expect(R.mouseTurn(1, 2) == 2 and R.mouseTurn(5, 2) == 2, "clamped at the cap")
+		t.expect(R.mouseTurn(-1, 2) == -2, "the sign steers")
+		t.expect(math.abs(R.mouseTurn(0.5, 1.4) - 1.4 * (0.5 - 0.12) / 0.88) < 1e-9, "proportional")
 	end)
 
 	t.test("steer turns at most the asked radians toward the goal", function()
@@ -252,17 +279,27 @@ return function(t)
 		end
 	)
 
-	t.test("rings sit inside the cross-section, off the centreline", function()
+	t.test("rings spread inside the scaled gate disc (#1902 R12)", function()
 		local spread = 0
 		for k = 1, R.CHECKPOINTS do
 			local r, c = R.ring(SQUARE, k), R.checkpoint(SQUARE, k)
 			local d = math.sqrt((r.x - c.x) ^ 2 + (r.y - c.y) ^ 2 + (r.z - c.z) ^ 2)
 			spread = math.max(spread, d)
-			t.expect(d < SQUARE.radius * 0.7, `ring {k} stays in the tube`)
+			t.expect(d < SQUARE.radius * R.RING_SCALE * 0.7, `ring {k} stays in the gate's disc`)
 		end
 		t.expect(spread > 1, `the rings do sit off the centre ({spread})`)
 		-- A centreline bot still passes: the spec's own pass-at-checkpoint loop above.
 		local run = { lap = 1, next = 1 }
 		t.expect(R.pass(SQUARE, run, 1, R.checkpoint(SQUARE, 1)), "centreline passes")
+		-- Drawn radius == capture radius == radius x RING_SCALE, on one source —
+		-- and the gate is at least three kite spans wide on the real track.
+		local real = require("../templates/simulator/src/shared/RaceTracks")[1]
+		local gate = real.radius * R.RING_SCALE
+		t.expect(gate >= 3 * 12, `the capture disc clears three 12-stud spans ({gate})`)
+		local course = fs.readFile("templates/simulator/src/client/RaceCourse.luau")
+		t.expect(
+			course:find("track.radius * S.RING_SCALE", 1, true) ~= nil,
+			"RaceCourse draws the ring at the capture radius"
+		)
 	end)
 end

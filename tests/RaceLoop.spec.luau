@@ -27,6 +27,21 @@ return function(t)
 		t.expect(l.place("a") == 1, "the finish places")
 	end)
 
+	t.test("field lists the roster: bots carry u, players carry a name (#1902 R12)", function()
+		local l = RaceLoop.new(S, track)
+		l.join({ Name = "Pilot1" })
+		l.join("b", { name = "Rookie", u = 1.25 })
+		local f = l.field("Pilot1")
+		t.expect(#f == 2, "both racers listed")
+		local mine, bot = f[1], f[2]
+		t.expect(mine.name == "Pilot1" and mine.self and not mine.bot, "the player marks self")
+		t.expect(
+			bot.name == "Rookie" and bot.bot and bot.u == 1.25 and not bot.self,
+			"the bot carries its spline u"
+		)
+		t.expect(mine.next == 1 and mine.lap == 1, "progress rides along")
+	end)
+
 	t.test("drafting counts close-behind seconds and fills the meter", function()
 		local l = RaceLoop.new(S, track)
 		l.join("a")

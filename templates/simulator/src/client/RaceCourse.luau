@@ -43,7 +43,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
 		local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
 		local body = B.build(rbx)
-		B.lay(body, rbx, track.radius)
+		B.lay(body, rbx, track.radius * S.RING_SCALE) -- drawn gate == capture radius (#1902 R12)
 		B.tint(body, rbx, B.COLORS.far)
 		body.model.Parent = field
 		for _, slot in body.parts do

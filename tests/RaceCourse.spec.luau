@@ -5,10 +5,10 @@ local fs = require("@lune/fs")
 
 return function(t)
 	t.test("the course builds rings and a faint tube and lights the next", function()
-		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local mount = fs.readFile("templates/simulator/src/client/RaceMount.luau")
 		local course = fs.readFile("templates/simulator/src/client/RaceCourse.luau")
 		t.expect(
-			init:find("RaceCourse).mount(env, remotes, pad, require(script.RingBodies))", 1, true)
+			mount:find("RaceCourse).mount(env, remotes, pad, require(script.RingBodies))", 1, true)
 				~= nil,
 			"mounted with the ring bodies"
 		)

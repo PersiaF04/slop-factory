@@ -9,7 +9,13 @@ return function(t)
 	t.test("the mover mounts with the view and sinks the steer keys only while armed", function()
 		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
 		local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
-		t.expect(init:find("RaceFly).mount(env, remotes, pad)", 1, true) ~= nil, "mounted")
+		local mount = fs.readFile("templates/simulator/src/client/RaceMount.luau")
+		t.expect(init:find("RaceMount).mount(env, remotes)", 1, true) ~= nil, "RaceMount mounted")
+		t.expect(
+			mount:find("RaceFly).mount(env, remotes, pad)", 1, true)
+				and mount:find("RaceRigs).mount(env, remotes, pad)", 1, true),
+			"the flyer and the field's rigs mount off the pad"
+		)
 		t.expect(fly:find('state.id ~= "race"', 1, true) ~= nil, "filters to the race")
 		-- Anchored flight never replicated: the server's root stayed on the plaza (#1902 R8).
 		t.expect(fly:find("Anchored = true", 1, true) == nil, "never anchored mid-race")
@@ -28,8 +34,18 @@ return function(t)
 			"the server bounds the path"
 		)
 		t.expect(fly:find('GetAttribute("RaceSpeed")', 1, true) ~= nil, "the server's multiplier")
-		t.expect(fly:find("TouchSwipe", 1, true) ~= nil, "a swipe steers on phones")
+		-- #1902 R12: screen-offset steering — the mouse by its offset from centre,
+		-- keys/stick/thumbstick through the same deadzone->cap curve; no swipes.
+		t.expect(
+			fly:find("GetMouseLocation()", 1, true) and fly:find("S.mouseTurn(", 1, true),
+			"the mouse steers by its offset from screen centre"
+		)
+		t.expect(fly:find("TouchSwipe", 1, true) == nil, "no swipe steering: the left stick steers")
 		t.expect(fly:find("RaceFlyLeft", 1, true) and fly:find("DPadDown", 1, true), "steer binds")
+		t.expect(
+			fly:find("invertY", 1, true) ~= nil and fly:find("RaceFly.DAMP", 1, true) ~= nil,
+			"invert-Y option; the turn eases in and out"
+		)
 		t.expect(fly:find("unbind(ContextActionService, b.name)", 1, true) ~= nil, "unbinds after")
 		t.expect(
 			fly:find("pad: BasePart", 1, true) and fly:find("PivotTo", 1, true),
@@ -60,16 +76,23 @@ return function(t)
 			fly:find("grace = RaceFly.GRACE", 1, true) and fly:find("NUDGE_HOT", 1, true) ~= nil,
 			"a seat gets the grace window with a hot nudge"
 		)
-		t.expect(fly:find("RaceFly.LEAN", 1, true) ~= nil, "the prone glide pose")
+		t.expect(fly:find("RaceFly.TRAIL", 1, true) ~= nil, "the hang pose: body trails, no prone")
+		t.expect(fly:find("RaceFly.LEAN", 1, true) == nil, "the prone lean is gone")
 		t.expect(
 			fly:find("KiteMeshes", 1, true) ~= nil
 				and fly:find("WeldConstraint", 1, true) ~= nil
-				and fly:find("KiteLocker.tierIndex", 1, true) ~= nil,
-			"the equipped tier kite welds massless under the rig - a hang-glider"
+				and fly:find("KiteLocker.tierIndex", 1, true) ~= nil
+				and fly:find('"Beam"', 1, true) ~= nil
+				and fly:find("RaceBar", 1, true) ~= nil,
+			"hang rig: equipped kite overhead, control bar, string beams"
 		)
 		t.expect(
 			fly:find("Thumbstick1", 1, true) ~= nil and fly:find("RaceFly.BANK", 1, true) ~= nil,
 			"the stick steers; the rig banks into the turn"
+		)
+		t.expect(
+			fly:find("RaceGuide", 1, true) ~= nil and fly:find("WedgePart", 1, true) ~= nil,
+			"the soft guide arrow ahead of the kite"
 		)
 		t.expect(fly:find("S.leash(", 1, true) == nil, "no leash: the countdown is the only snap")
 		t.expect(

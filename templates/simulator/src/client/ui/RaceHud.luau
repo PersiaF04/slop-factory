@@ -149,8 +149,8 @@ function RaceHud.new(d: any)
 		local dot = new("Frame", {
 			Name = `RacerDot{i}`,
 			AnchorPoint = V2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.05, 0.5),
-			Size = UDim2.fromScale(0.032, 0.72),
+			Position = UDim2.fromScale(0.05, 0.5), -- device-check: ignore (a dot slides along the bar)
+			Size = UDim2.fromScale(0.032, 0.72), -- device-check: ignore (px dot art in the strip)
 			BackgroundColor3 = hex("sky"),
 		}, minimap)
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
@@ -162,8 +162,8 @@ function RaceHud.new(d: any)
 	local alerts = new("Frame", {
 		Name = "RaceAlerts",
 		AnchorPoint = topC,
-		Position = UDim2.fromScale(0.5, 0.02),
-		Size = UDim2.fromScale(0.34, 0.16),
+		Position = UDim2.fromScale(0.5, 0.02), -- device-check: ignore (the top band, not a panel slot)
+		Size = UDim2.fromScale(0.34, 0.16), -- device-check: ignore (the top band, not a panel slot)
 		BackgroundTransparency = 1,
 	}, overlay)
 	new("UIListLayout", {
@@ -216,7 +216,7 @@ function RaceHud.new(d: any)
 				elseif state.phase == "racing" then
 					u = (myU + (myP - i) * 0.06) % 1
 				end
-				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5)
+				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5) -- device-check: ignore (a dot slides per frame)
 				dot.BackgroundColor3, dot.ZIndex =
 					hex(if me then "accent" else "sky"), if me then 3 else 2
 			end

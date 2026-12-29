@@ -7,14 +7,18 @@
 local RaceTrack = {}
 
 RaceTrack.LAPS = 3
-RaceTrack.SPEED = 60 -- studs/s cruising
-RaceTrack.BOOST = { speed = 1.5, seconds = 1.5, cost = 0.34 } -- ×speed, burst length, meter spent
+RaceTrack.SPEED = 130 -- studs/s cruising (#1902 R12 — hang-glide pace)
+RaceTrack.BOOST = { speed = 1.55, seconds = 1.5, cost = 0.34 } -- ×speed (~200 studs/s), burst, meter spent
 RaceTrack.RING_FILL = 0.12 -- meter a boost ring adds
 RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
 RaceTrack.DRAFT_AFTER = 1 -- seconds close behind before the slipstream kicks in
 RaceTrack.DRAFT_REACH = 14 -- studs behind a rival (and within the tube) that count as close
 RaceTrack.DRAFT_FILL = 0.08 -- meter a second of drafting adds
 RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
+-- Rings read big on a hang glider (#1902 R12): the drawn ring radius is the
+-- capture radius — one source so RaceCourse, the client pass flags and the
+-- server's `pass` can never disagree about how wide a gate is.
+RaceTrack.RING_SCALE = 2.5 -- gate radius = track.radius × RING_SCALE
 
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
@@ -103,7 +107,7 @@ export type Progress = { lap: number, next: number }
 function RaceTrack.pass(track: Track, run: Progress, k: number, at: P): boolean
 	local c = RaceTrack.ring(track, k)
 	local d2 = (at.x - c.x) ^ 2 + (at.y - c.y) ^ 2 + (at.z - c.z) ^ 2
-	if k ~= run.next or d2 > track.radius ^ 2 then
+	if k ~= run.next or d2 > (track.radius * RaceTrack.RING_SCALE) ^ 2 then
 		return false
 	end
 	run.next = k % RaceTrack.CHECKPOINTS + 1
@@ -190,36 +194,62 @@ function RaceTrack.steer(dir: P, goal: P, max: number): P
 	}
 end
 
--- The free-flight rules (#1902 R9): `stray` is "far off" — more than 6 radii off the
--- tube OR more than 250 studs from the next ring; held by `returnIn` for 3 s it
--- respawns at the last ring (the countdown is 3 - for_). `wrongWay` is heading more
--- than ~110 degrees away from the next ring; `missed` is down-course of ring `k`'s
--- gate without having passed it.
+-- The free-flight rules (#1902 R9/R12): `stray` is "far off" — more than 6 radii
+-- off the tube OR more than 250 studs from the next ring; held by `returnIn` for
+-- 3 s it respawns at the seat before the next gate (the countdown is 3 - for_).
+-- `wrongWay` is heading more than 110° off the next ring, held for 2 s client-
+-- side; `missed` needs BOTH past ring `k`'s plane and outside its capture disc.
 function RaceTrack.stray(track: Track, p: P, ring: P): boolean
 	local d2 = (p.x - ring.x) ^ 2 + (p.y - ring.y) ^ 2 + (p.z - ring.z) ^ 2
 	return RaceTrack.offSpline(track, p) > track.radius * 6 or d2 > 250 * 250
 end
 
-function RaceTrack.returnIn(far: boolean, for_: number, dt: number): (boolean, number)
+-- Held-true timer (`secs` default 3 — the stray respawn; #1902 R12 reuses it
+-- at 2 s for the forgiving wrong-way flag).
+function RaceTrack.returnIn(
+	far: boolean,
+	for_: number,
+	dt: number,
+	secs: number?
+): (boolean, number)
+	local hold = secs or 3
 	if not far then
 		return false, 0
 	end
 	for_ += dt
-	return for_ > 3, for_
+	return for_ > hold, for_
 end
 
+-- More than 110° off the bearing to the next ring (#1902 R12 — a quick glance
+-- aside or a wide banked turn must not flag; the caller holds it for 2 s).
 function RaceTrack.wrongWay(d: P, toRing: P): boolean
 	local l = math.sqrt(toRing.x ^ 2 + toRing.y ^ 2 + toRing.z ^ 2)
 	if l < 1e-6 then
 		return false
 	end
-	return (d.x * toRing.x + d.y * toRing.y + d.z * toRing.z) / l < -0.3
+	return (d.x * toRing.x + d.y * toRing.y + d.z * toRing.z) / l < math.cos(math.rad(110))
 end
 
+-- Down-course of ring `k`'s gate plane AND outside its (scaled) capture disc:
+-- flying through the gate wide isn't a miss until you're both past and away
+-- (#1902 R12 — a clipped ring edge still counts the pass instead).
 function RaceTrack.missed(track: Track, k: number, p: P): boolean
 	local c, f = RaceTrack.ring(track, k), RaceTrack.frame(track, (k - 1) / RaceTrack.CHECKPOINTS)
 	local past = (p.x - c.x) * f.tan.x + (p.y - c.y) * f.tan.y + (p.z - c.z) * f.tan.z
-	return past > track.radius
+	local d2 = (p.x - c.x) ^ 2 + (p.y - c.y) ^ 2 + (p.z - c.z) ^ 2
+	return past > 0 and d2 > (track.radius * RaceTrack.RING_SCALE) ^ 2
+end
+
+-- Screen-offset steering (#1902 R12): a dead zone around centre, then the turn
+-- rate grows with the offset to `cap` rad/s — the mouse steers by how far it
+-- sits from screen centre, and a stick/keys feed the same curve.
+RaceTrack.TURN_DZ = 0.12
+function RaceTrack.mouseTurn(off: number, cap: number): number
+	local a = math.abs(off)
+	if a <= RaceTrack.TURN_DZ then
+		return 0
+	end
+	return math.sign(off) * cap * math.min(1, (a - RaceTrack.TURN_DZ) / (1 - RaceTrack.TURN_DZ))
 end
 
 -- The GO / stray-respawn seat (#1902 R11): ~SEAT_BACK studs BEFORE the required
@@ -266,10 +296,11 @@ function RaceTrack.flyover(track: Track, n: number, lift: number): { { eye: P, l
 end
 function RaceTrack.ring(track: Track, k: number): P
 	local f = RaceTrack.frame(track, (k - 1) / RaceTrack.CHECKPOINTS)
-	-- ~0.64x radius at the widest, so a gate asks for real steering — a miss
-	-- is flying past it, which RaceTrack.missed and the HUD's arrow answer.
-	local ox = 0.5 * track.radius * math.sin(k * 2.4)
-	local oy = 0.4 * track.radius * math.cos(k * 1.7)
+	-- ~0.6x of the SCALED gate radius at the widest (#1902 R12) — a gate still
+	-- asks for real steering but never sits near the tube wall.
+	local r = track.radius * RaceTrack.RING_SCALE
+	local ox = 0.5 * r * math.sin(k * 2.4)
+	local oy = 0.4 * r * math.cos(k * 1.7)
 	return {
 		x = f.at.x + f.right.x * ox + f.up.x * oy,
 		y = f.at.y + f.right.y * ox + f.up.y * oy,
