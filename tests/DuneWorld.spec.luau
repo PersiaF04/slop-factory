@@ -19,9 +19,12 @@ local function fakeRbx()
 	local rbx = {
 		Instance = {
 			new = function(class)
-				local item = { ClassName = class, attrs = {} }
+				local item = { ClassName = class, attrs = {}, tags = {} }
 				function item.SetAttribute(self, k, value)
 					self.attrs[k] = value
+				end
+				function item.AddTag(self, tag)
+					table.insert(self.tags, tag)
 				end
 				table.insert(made, item)
 				return item
@@ -71,6 +74,9 @@ return function(t)
 				end
 				if item.ClassName == "Beam" or item.Name == "SpiceDust" then
 					t.expect(item.Parent.Name == "Thermal", `{item.Name} swirls in a thermal`)
+				end
+				if item.Name == "SpiceDust" then -- Lite and reduced motion reach it (#1569)
+					t.expect(item.tags[1] == "WorldFx", "the dust stream tags WorldFx")
 				end
 			end
 			t.expect(count.Thermal == #DuneWorld.THERMALS and count.Mesa == #DuneWorld.MESAS)

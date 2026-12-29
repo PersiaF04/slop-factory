@@ -3,6 +3,7 @@
 -- off or dropping leaves; every hud number is the server's.
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
+local ObbySession = require("../templates/simulator/src/server/ObbySession")
 
 local function rig()
 	local s = {
@@ -87,7 +88,7 @@ return function(t)
 	t.test("fall-out, walking off and dropping each end the session", function()
 		local s = rig()
 		s.obby.step("ana" :: any, "meadow", 1)
-		s.at = roblox.Vector3.new(0, 50 - 20 - Obby.FALL - 1, 0) -- under the course floor
+		s.at = roblox.Vector3.new(0, 50 - 20 - ObbySession.RISE - 1, 0) -- under the course floor
 		s.obby.tick()
 		t.expect(s.attr.ana == nil and s.sent[#s.sent].ended == "fell", "fell out")
 

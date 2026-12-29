@@ -7,13 +7,12 @@
 local ObbyStage = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.ObbyStage)
 	else require("../shared/ObbyStage")
+local ObbySession = require("./ObbySession") -- the box test the session poll shares (#1927)
 
 local Obby = {}
 
 Obby.ID = "obby" -- the MinigameSession attribute's value (MinigameList's row)
 Obby.PAR_STEP = 7 -- a clean step is ~7 s: par for the live course
-Obby.FALL = 24 -- studs under the course's bottom that count as a fall-out
-Obby.EXIT = 36 -- studs past the course's bounding circle that count as walking off
 
 export type Run = {
 	zone: string,
@@ -114,8 +113,8 @@ function Obby.new(deps: Deps)
 		end
 	end
 
-	-- Each server second: push the live clock, and end a run whose climber fell out of the
-	-- course's bounds (under its floor) or walked off its island.
+	-- Each server second: push the live clock, and end a run whose climber left the course's
+	-- bounds — ObbySession's own test, so the HUD and the session attribute always agree.
 	function self.tick()
 		local now = deps.now()
 		for player, run in runs do
@@ -124,14 +123,14 @@ function Obby.new(deps: Deps)
 				finish(player, run, "dropped")
 				continue
 			end
-			local cf, size = course:GetBoundingBox()
-			local d = at - cf.Position
-			local r = math.max(size.X, size.Z) / 2 + Obby.EXIT
-			if at.Y < cf.Position.Y - size.Y / 2 - Obby.FALL then
-				run.deaths += 1 -- the fall counts before the session ends
-				finish(player, run, "fell")
-			elseif d.X * d.X + d.Z * d.Z > r * r then
-				finish(player, run, "exit")
+			local cf, size = (course :: Model):GetBoundingBox()
+			if not ObbySession.onCourse(cf.Position, size, at :: Vector3) then
+				if at.Y < cf.Position.Y - size.Y / 2 then -- fell out under the floor
+					run.deaths += 1 -- the fall counts before the session ends
+					finish(player, run, "fell")
+				else
+					finish(player, run, "exit")
+				end
 			else
 				deps.send(player, { hud = hudOf(run, now) })
 			end

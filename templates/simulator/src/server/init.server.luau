@@ -84,6 +84,7 @@ local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local Hurricane = require(script.Hurricane)
 local WelcomeHold = require(script.WelcomeHold)
+local ObbySession = require(script.ObbySession)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -2239,11 +2240,17 @@ for zoneId, chest in world.chests do
 	end)
 end
 -- Which of those chests each player could claim now, for the client's glow (#1143): the
--- cooldown stays the server's; ObbyReady only names the zones, once a second.
+-- cooldown stays the server's; ObbyReady only names the zones, once a second. The same
+-- tick marks who's standing on a course — the climb is the obby's session (#1800), so the
+-- plaza HUD hides for it the way it hides for Defence's island.
 task.spawn(function()
 	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
-	for zone in world.chests do
+	local session = require(ReplicatedStorage.Simulator.MinigameSession)
+	local courses = {}
+	for zone, chest in world.chests do
+		local cf, size = chest.Parent:GetBoundingBox()
 		table.insert(zones, zone)
+		table.insert(courses, { centre = cf.Position, size = size })
 	end
 	while #zones > 0 do
 		task.wait(1)
@@ -2252,6 +2259,8 @@ task.spawn(function()
 			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
 				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			ObbySession.mark(session, courses, player, root and root.Position)
 		end
 	end
 end)

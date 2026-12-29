@@ -34,7 +34,7 @@ function DiveBand.new(d: any)
 		BackgroundTransparency = 0,
 	})
 	d.fit(strip, d.slots.diveBand)
-	strip.Parent = d.layer("HUD")
+	strip.Parent = d.layer("Game")
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, strip)
 	-- A height band in studs over the pad → a zone on the strip (top edge + share).
 	local function zone(name: string, band: { number }, fill: string, clear: number): any

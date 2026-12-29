@@ -52,6 +52,7 @@ local function rig(prep: ((any) -> ())?)
 					Emit = function(_, n)
 						r.emitted += n
 					end,
+					AddTag = function() end, -- the SpiceDust thermals tag WorldFx (#1569)
 				}
 			end
 			return roblox.Instance.new(class)
