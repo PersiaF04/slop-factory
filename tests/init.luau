@@ -175,6 +175,7 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	StarfallLift = require("./StarfallLift.spec"),
 	DefenceMaps = require("./DefenceMaps.spec"),
 	StarfallArena = require("./StarfallArena.spec"),
 	WurmFight = require("./WurmFight.spec"),
@@ -600,6 +601,7 @@ local SPECS = {
 	UiStormBar = require("./UiStormBar.spec"),
 	UiWurmWarn = require("./UiWurmWarn.spec"),
 	StormView = require("./StormView.spec"),
+	UiDefenceVote = require("./UiDefenceVote.spec"),
 }
 
 local passed, failed = 0, 0
