@@ -1745,6 +1745,27 @@ require(script.Cutscenes).start({
 		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
 		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
 	end,
+	-- the zone model's bounding box (#1569): a cutscene's parked eyes frame it from
+	-- outside, never from inside. Server-side because the client can't box an Atomic
+	-- model it has not streamed yet.
+	box = function(index: number): { centre: Vector3, size: Vector3, top: number }?
+		for _, map in workspace:GetChildren() do
+			local zones = map:IsA("Model") and map ~= world.root and map:FindFirstChild("Zones")
+			if zones then
+				for _, model in zones:GetChildren() do
+					if tonumber((model.Name:match("^(%d+)_"))) == index and model:IsA("Model") then
+						local cf, size = model:GetBoundingBox()
+						return {
+							centre = cf.Position,
+							size = size,
+							top = cf.Position.Y + size.Y / 2,
+						}
+					end
+				end
+			end
+		end
+		return nil
+	end,
 	world = workspace,
 	spawn = task.spawn,
 	wait = task.wait,
