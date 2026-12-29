@@ -60,7 +60,7 @@ function CutsceneBars.new(env: Env, layer: any)
 	make("UISizeConstraint", skip).MinSize = Vector2.new(96, 44) -- the touch floor
 	local chip = make("Frame", skip)
 	chip.AnchorPoint = Vector2.new(0.5, 0.5)
-	chip.Position = UDim2.fromScale(0.5, 0.5)
+	chip.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred inside the Skip hit pad)
 	chip.Size = UDim2.new(1, 0, 0, 30)
 	chip.BackgroundColor3 = rbx.Color3.fromHex(Theme.base.chalk)
 	make("UICorner", chip).CornerRadius = rbx.UDim.new(0, Theme.radius.small)
