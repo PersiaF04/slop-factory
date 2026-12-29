@@ -68,12 +68,14 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	end
 	workspace:BulkMoveTo(parts, cframes, rbx.Enum.BulkMoveMode.FireCFrameChanged) -- one batch
 	-- The lit window rides the sync's next checkpoint; anything else is all-faint.
+	-- Only the next gate reads solid — the rest go pale and 0.6 translucent, so
+	-- the scaled rings don't stack into a wall of grey on screen (#1902 R15).
 	local function tintAll(nextCp: number)
 		for k, body in rings do
 			local lit = nextCp > 0 and k == nextCp
 			local after = nextCp > 0 and k == nextCp % S.CHECKPOINTS + 1
 			local hex = if lit then B.COLORS.next elseif after then B.COLORS.after else B.COLORS.far
-			B.tint(body, rbx, hex)
+			B.tint(body, rbx, hex, if lit then 0 else 0.6)
 			body.disc.Transparency = if lit then 0.45 else 0.8
 		end
 	end

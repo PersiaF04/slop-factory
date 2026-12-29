@@ -65,10 +65,12 @@ function RingBodies.lay(body: Body, rbx: any, r: number)
 	body.disc.Size = rbx.Vector3.new(0.15, r * 2, r * 2)
 end
 
--- Recolour a body's ring parts for its state (the disc keeps its own faint look).
-function RingBodies.tint(body: Body, rbx: any, hex: string)
+-- Recolour a body's ring parts for its state; `trans` fades the slabs too, so
+-- only the next gate reads solid (the disc keeps its own faint look).
+function RingBodies.tint(body: Body, rbx: any, hex: string, trans: number?)
 	for _, slot in body.parts do
 		slot.part.Color = rbx.Color3.fromHex(hex)
+		slot.part.Transparency = trans or 0
 	end
 end
 

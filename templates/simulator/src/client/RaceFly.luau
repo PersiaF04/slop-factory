@@ -24,11 +24,13 @@ RaceFly.SPRING = 4 -- /s the mouse's virtual stick springs back to zero
 RaceFly.BANK, RaceFly.DEADZONE = 0.35, 0.15 -- roll into a turn; stick dead zone
 RaceFly.DAMP = 12 -- the turn rate chases its target: eased in and out, never instant
 RaceFly.LEVEL = 1.5 -- /s the pitch pulls back to level while nobody's tilting
--- The only assist (#1902 R10/R14): an idle NUDGE rad/s turn toward the next gate
--- centre whenever there's no input (NUDGE_IDLE s of stillness first — input wins
--- at once). 0.9 rad/s is a ~65-stud turn radius at 60 studs/s: it converges well
--- inside the 250-stud stray bound; the old 0.3 just circled wide forever.
-RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.9, 0.4
+-- The assist is a safety net, never an autopilot (#1902 R15): during GRACE it
+-- steers hot at NUDGE_HOT; after that it only engages while the heading is more
+-- than NUDGE_DEG off the next gate, then holds until near-aligned — hysteresis,
+-- so the weak NUDGE rate still converges instead of orbiting the gate. Any
+-- input wins at once (NUDGE_IDLE s of stillness arms it).
+RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.35, 0.4
+RaceFly.NUDGE_DEG, RaceFly.NUDGE_OFF = math.rad(45), math.rad(6)
 -- The GO/respawn seat (#1902 R11): GRACE s of no wrong-way/missed flags while the
 -- nudge runs hot at NUDGE_HOT rad/s, so the racer lands pointed at the gate.
 RaceFly.GRACE, RaceFly.NUDGE_HOT = 2, 1.5
@@ -69,6 +71,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local yawV, pitchV, sway, roll = 0, 0, 0, 0
 	-- Stray clock, wrong-way clock (held 2 s, #1902 R12), input clock, grace.
 	local far, wrongT, lastInput, grace = 0, 0, 0, 0
+	local nudgeOn = false -- the safety-net latch: engages >45 deg off, releases aligned
 	-- The chase cam's smoothed eye/look, a hard-snap flag, and the last frame's
 	-- spot for the teleport check (#1902 R11).
 	local camPos: Vector3?, camLook: Vector3?, snapCam, lastAt: Vector3? = nil, nil, false, nil
@@ -116,6 +119,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		pos, base = at_, CFrame.lookAt(at_, cps[nextI])
 		far, wrongT, stickX, stickY, vstickX, vstickY, grace = 0, 0, 0, 0, 0, 0, RaceFly.GRACE
 		yawV, pitchV, sway, roll = 0, 0, 0, 0 -- no held turn survives a seat
+		nudgeOn = false
 		snapCam = true -- GO / a re-park re-seats the camera hard, no lerp (#1902 R11)
 	end
 	local function rootPart(): BasePart?
@@ -460,17 +464,38 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					* CFrame.Angles(pitchV * dt, 0, 0)
 				base = face
 			elseif live and (grace > 0 or os.clock() - lastInput > RaceFly.NUDGE_IDLE) then
-				-- The only assist: an idle nudge toward the NEXT ring — input still
-				-- wins (it's the other branch). It runs hot through the grace window.
+				-- The only assist — a safety net, not an autopilot (#1902 R15): hot
+				-- during grace; after that it steers only while the heading is more
+				-- than NUDGE_DEG off the next gate, easing off near-aligned. Input
+				-- still wins (it's the other branch).
 				local ring = cps[nextI]
 				local d0 = (face :: CFrame).LookVector
-				local d1 = S.steer(
-					{ x = d0.X, y = d0.Y, z = d0.Z },
-					{ x = ring.X - at.X, y = ring.Y - at.Y, z = ring.Z - at.Z },
-					(if grace > 0 then RaceFly.NUDGE_HOT else RaceFly.NUDGE) * dt
-				)
-				face = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
-				base = face
+				local gx, gy, gz = ring.X - at.X, ring.Y - at.Y, ring.Z - at.Z
+				local gl = math.sqrt(gx * gx + gy * gy + gz * gz)
+				local cosA = if gl > 1e-6
+					then math.clamp((d0.X * gx + d0.Y * gy + d0.Z * gz) / gl, -1, 1)
+					else 1
+				local off = math.acos(cosA)
+				local rate
+				if grace > 0 then
+					rate, nudgeOn = RaceFly.NUDGE_HOT, true
+				else
+					if off > RaceFly.NUDGE_DEG then
+						nudgeOn = true
+					elseif off < RaceFly.NUDGE_OFF then
+						nudgeOn = false
+					end
+					rate = if nudgeOn then RaceFly.NUDGE else 0
+				end
+				if rate > 0 then
+					local d1 = S.steer(
+						{ x = d0.X, y = d0.Y, z = d0.Z },
+						{ x = gx, y = gy, z = gz },
+						rate * dt
+					)
+					face = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
+					base = face
+				end
 			end
 			-- Pitch auto-levels while nobody's tilting (#1902 R12); the same
 			-- rebuild also clears any residual roll out of the heading.
@@ -603,19 +628,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					cam.CFrame = CFrame.lookAt(eye, look)
 					introSeen = introSeen or pose.done
 				else
-					-- The chase (#1902 R11+R12): behind the flight, looking ALONG
-					-- it, raised so pilot AND kite both frame. chaseLook only
-					-- biases toward the ring inside its cone; position and
-					-- rotation lerp apart so turns stay smooth but never lose the
-					-- glider. Eye distance and FOV widen a little with speed.
+					-- The chase (#1902 R11+R12/R15): above the kite's plane looking
+					-- just over it — the kite reads small and the course stays open
+					-- ahead. Position and rotation lerp apart so turns stay smooth
+					-- but never lose the glider. FOV still widens with speed.
 					local speedFrac = math.clamp(speed / (S.SPEED * S.BOOST.speed), 0, 1)
-					local eye = at - d * (12 + 4 * speedFrac) + Vector3.new(0, 5, 0)
-					local lk = S.chaseLook(
-						{ x = at.X, y = at.Y, z = at.Z },
-						{ x = d.X, y = d.Y, z = d.Z },
-						{ x = cps[nextI].X, y = cps[nextI].Y, z = cps[nextI].Z }
-					)
-					local look = Vector3.new(lk.x, lk.y + 4.5, lk.z) -- both pilot and kite sit in frame
+					local eye = at - d * 16 + Vector3.new(0, 9, 0)
+					local look = at + d * 40 + Vector3.new(0, 3, 0)
 					local jumped = lastAt ~= nil and (at - (lastAt :: Vector3)).Magnitude > 100
 					if snapCam or jumped or camPos == nil or camLook == nil then
 						camPos, camLook, snapCam = eye, look, false

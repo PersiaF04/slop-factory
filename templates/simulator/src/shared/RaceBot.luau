@@ -13,7 +13,7 @@ function RaceBot.new(rng: () -> number, name: string?): any
 		name = name or "Pilot",
 		bot = true,
 		u = 0, -- progress along the loop in laps (integer part = laps down)
-		pace = 0.9 + 0.1 * rng(),
+		pace = 1.0 + 0.08 * rng(), -- varied skill; every bot at least track speed (#1902 R15)
 		greed = 0.4 + 0.6 * rng(),
 		boostUntil = -1,
 		draft = 0,

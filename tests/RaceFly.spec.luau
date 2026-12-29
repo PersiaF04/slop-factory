@@ -105,9 +105,10 @@ return function(t)
 		t.expect(fly:find("S.leash(", 1, true) == nil, "no leash: the countdown is the only snap")
 		t.expect(
 			fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
-				and fly:find("S.chaseLook(", 1, true) ~= nil
+				and fly:find("d * 16", 1, true) ~= nil
+				and fly:find("d * 40", 1, true) ~= nil
 				and fly:find("CameraType = Enum.CameraType.Custom", 1, true) ~= nil,
-			"the chase rides the heading and hands back on disarm"
+			"the chase sits above the kite plane and hands back on disarm"
 		)
 	end)
 end
