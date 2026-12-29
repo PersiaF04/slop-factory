@@ -166,6 +166,7 @@ local SPECS = {
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	DefenceWaves = require("./DefenceWaves.spec"),
+	DefenceModifiers = require("./DefenceModifiers.spec"),
 	DefenceTowers = require("./DefenceTowers.spec"),
 	DefenceRun = require("./DefenceRun.spec"),
 	DefenceTutorial = require("./DefenceTutorial.spec"),
