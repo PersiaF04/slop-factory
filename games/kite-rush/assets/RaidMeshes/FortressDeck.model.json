@@ -7,37 +7,8 @@
       "properties": {
         "MeshId": "",
         "TextureID": "",
-        "Size": [
-          60.168,
-          3.5,
-          60.3
-        ],
-        "CFrame": {
-          "CFrame": {
-            "position": [
-              0.0,
-              1.75,
-              0.0
-            ],
-            "orientation": [
-              [
-                1,
-                0,
-                0
-              ],
-              [
-                0,
-                1,
-                0
-              ],
-              [
-                0,
-                0,
-                1
-              ]
-            ]
-          }
-        },
+        "Size": [60.168, 3.5, 60.3],
+        "CFrame": { "CFrame": { "position": [0.0, 1.75, 0.0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
         "Anchored": true,
         "CanCollide": true,
         "CollisionFidelity": "Hull"
