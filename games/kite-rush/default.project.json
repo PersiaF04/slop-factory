@@ -72,6 +72,7 @@
         "RaceBot": { "$path": "../../templates/simulator/src/shared/RaceBot.luau" },
         "RaceGhost": { "$path": "../../templates/simulator/src/shared/RaceGhost.luau" },
         "RaceLoop": { "$path": "../../templates/simulator/src/shared/RaceLoop.luau" },
+        "RaceMeshes": { "$path": "../../templates/simulator/src/shared/RaceMeshes.luau" },
         "RaceSync": { "$path": "../../templates/simulator/src/shared/RaceSync.luau" },
         "RaceTrack": { "$path": "../../templates/simulator/src/shared/RaceTrack.luau" },
         "RaceTracks": { "$path": "../../templates/simulator/src/shared/RaceTracks.luau" },

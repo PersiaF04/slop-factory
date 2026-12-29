@@ -2357,7 +2357,8 @@ end
 			games = Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 		end
-		local course = World.race(Config, MapKit, rbx, games)
+		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
+		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])

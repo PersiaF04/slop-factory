@@ -186,6 +186,7 @@ local SPECS = {
 	ThemeColours = require("./ThemeColours.spec"),
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
+	RaceMeshes = require("./RaceMeshes.spec"),
 	RaceBot = require("./RaceBot.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
 	RaceGhost = require("./RaceGhost.spec"),
