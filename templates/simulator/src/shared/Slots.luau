@@ -133,12 +133,16 @@ end
 -- transient notice and the action stack's corner, and they draw only while joined.
 local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" + "9.9K Breeze"
 defenceLives.text[2] = 2
-local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
-defenceWave.text[2], defenceWave.tap = 2, true
--- Under the wave card: the next wave's drone chips, then the pace row (2x, co-op vote).
-local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- icon "×N" chips + BOSS tab
-local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
+local defenceWave = slot(0.26, 0.16, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + "+25 Breeze early"
+defenceWave.text[2] = 2
+-- The cluster's second row under the card: the pace chips left, the GO disc right.
+-- GO's countdown is the ring around the disc, not digits in it — "GO! 15" overflowed
+-- the card's chip row on every capture, and the pace chip floated detached below.
+local defencePace = slot(0.19, 0.16, 0.86, 0.285, 1, 0, 12) -- "1×" + "Vote to skip"
 defencePace.tap = true
+local defenceGo = slot(0.1, 0.17, 0.98, 0.285, 1, 0, 3) -- the GO disc + countdown ring
+defenceGo.tap = true
+local defenceNext = slot(0.36, 0.06, 0.98, 0.475, 1, 0, 28) -- icon "×N" chips + BOSS tab
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
 -- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
@@ -150,7 +154,16 @@ local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
 -- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
 for _, s in
-	{ defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor, defencePlace }
+	{
+		defenceLives,
+		defenceWave,
+		defenceGo,
+		defenceNext,
+		defencePace,
+		defenceBoss,
+		defenceTutor,
+		defencePlace,
+	}
 do
 	s.overlay, s.group, s.defence = true, "front", true
 end
@@ -304,6 +317,7 @@ return {
 	raceCard = raceCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
+	defenceGo = defenceGo,
 	defenceTray = defenceTray,
 	defenceVote = defenceVote,
 	defenceNext = defenceNext,
