@@ -266,6 +266,7 @@ Defence.TEXT.tray = {
 	place = "Place",
 	cancel = "Cancel",
 	empty = "No critters equipped",
+	equip = "Equip critters",
 	hint = "%s to place",
 }
 
