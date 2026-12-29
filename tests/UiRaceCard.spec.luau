@@ -8,6 +8,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 local function rig(scale: number?)
 	local rbx, made = FakeUi.world()
 	local intents = { again = 0, leave = 0 }
+	local st = { scale = scale } -- mutable: the scale is re-read on every result
 	local card = RaceCard.new({
 		rbx = rbx,
 		theme = Theme,
@@ -19,7 +20,7 @@ local function rig(scale: number?)
 		phone = true,
 		close = "×",
 		scale = scale and function()
-			return scale
+			return st.scale
 		end,
 		motion = { scale = function() end, tween = function() end },
 		again = function()
@@ -36,7 +37,7 @@ local function rig(scale: number?)
 			end
 		end
 	end
-	return { card = card, get = get, intents = intents }
+	return { card = card, get = get, intents = intents, st = st }
 end
 
 return function(t)
@@ -66,7 +67,8 @@ return function(t)
 	end)
 
 	t.test("the medal hero, the paid prize and the device-scale text (#1862)", function()
-		local r = rig(1.7) -- the tablet scale
+		local r = rig(1) -- mount before the device settles; the render lifts it
+		r.st.scale = 1.7 -- the tablet scale (#1914: a captured scale floors at mount)
 		r.card.result({
 			place = 1,
 			time = 92.4,
@@ -89,5 +91,8 @@ return function(t)
 			phone.get("Place").TextSize == 30 and phone.get("Gap").TextSize == 14,
 			"the phone floor"
 		)
+		phone.st.scale = 1.7 -- a late viewport settle re-reads on the next card
+		phone.card.result({ place = 2, time = 1 })
+		t.expect(phone.get("Place").TextSize == 51, "re-read on every render")
 	end)
 end
