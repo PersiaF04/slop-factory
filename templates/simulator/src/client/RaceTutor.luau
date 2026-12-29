@@ -88,8 +88,10 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		end,
 	})
 	local skip = Instance.new("TextButton")
-	skip.Name, skip.Visible, skip.Text = "RaceTutorSkip", false, RaceTutor.TEXT.skip
-	skip.AnchorPoint, skip.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.88, 0.68)
+	skip.Name, skip.Visible = "RaceTutorSkip", false
+	skip.Text = RaceTutor.TEXT.skip
+	skip.AnchorPoint = Vector2.new(0.5, 0)
+	skip.Position = UDim2.fromScale(0.88, 0.68) -- device-check: ignore (skip chip beside mgTutor pill)
 	skip.Size, skip.TextScaled = UDim2.fromScale(0.14, 0.06), true
 	skip.BackgroundColor3 = Color3.fromHex(Theme.base.paper)
 	skip.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "paper"))
