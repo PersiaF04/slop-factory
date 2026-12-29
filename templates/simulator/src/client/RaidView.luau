@@ -88,6 +88,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 		end)
 	end
 	local party = require(script.Parent.ui.RaidParty).mount(d, bar.party)
+	require(script.Parent.RaidTutor).mount(env, d) -- the first-hit coach and practice card
 	d.layer, d.slot = env.layers.get("Panels"), Slots.raidCard
 	local card = require(script.Parent.ui.RaidCard).mount(d)
 	card.ok.Activated:Connect(card.hide)

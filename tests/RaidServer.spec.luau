@@ -41,5 +41,8 @@ return function(t)
 		t.expect(guard and start and start > guard, "started inside the event gate")
 		local server = fs.readFile("templates/simulator/src/server/RaidServer.luau")
 		t.expect(server:find('"RaidSync"', 1, true) and server:find('"RaidTap"', 1, true))
+		local tutor = fs.readFile("templates/simulator/src/client/RaidTutor.luau")
+		t.expect(server:find("PracticeShield") and server:find("tut.done"), "practice lock")
+		t.expect(init:find("tutorials =") and tutor:find("ResultCard"), "tutorial deps")
 	end)
 end

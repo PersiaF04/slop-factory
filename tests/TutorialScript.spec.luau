@@ -32,9 +32,15 @@ return function(t)
 			and TutorialScript.text(first, "gamepad") == first.gamepad
 		local keys = TutorialScript.text(first, nil) == first.text
 		t.expect(picked and keys, "input wording")
+		local hit = (TutorialScript.steps("raid") :: any)[2]
+		local raidInput = TutorialScript.text(hit, "touch") == hit.touch
+			and TutorialScript.text(hit, "gamepad") == hit.gamepad
+		t.expect(raidInput, "raid input wording")
 	end)
 	t.test("advance only moves on the current step's event", function()
 		t.expect(select(1, TutorialScript.advance("rings", 1, "finish")) == 1, "wrong event")
+		t.expect(select(1, TutorialScript.advance("raid", 1, "join")) == 2, "raid joins")
+		t.expect(select(2, TutorialScript.advance("raid", 3, "finish")), "raid finishes")
 		local i, done = TutorialScript.advance("rings", 1, "ring")
 		t.expect(i == 2 and not done, "on to step 2")
 		i, done = TutorialScript.advance("rings", 3, "finish")

@@ -2236,6 +2236,8 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		tutorials = tutorials,
+		hub = _minigameHub,
 	})
 end
 

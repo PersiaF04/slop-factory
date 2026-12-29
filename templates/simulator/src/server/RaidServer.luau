@@ -4,6 +4,9 @@
 -- init.server.luau, which every lane touches; init only calls `start` when the spec has a raid.
 local Raid = require("./Raid")
 local RaidWorld = require("./RaidWorld")
+local RaidPhases = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.RaidPhases)
+	else require("../shared/RaidPhases")
 
 local RaidServer = {}
 RaidServer.PAD = 8 -- studs from a pad's centre that count as standing on it
@@ -185,10 +188,59 @@ function RaidServer.start(ctx: any)
 			sync:FireClient(player, state)
 		end,
 	})
+	-- The practice shield: half health, a first-run quarter reward, and no hourly wait.
+	local practicePad = nil
+	local total = math.max(1, math.floor(Config.event.raid.taps * RaidPhases.PRACTICE.hp))
+	local amount = math.max(1, math.floor(Config.event.raid.win * RaidPhases.PRACTICE.reward + 0.5))
+	local rewards = { { currency = Config.event.currency, amount = amount } }
+	local tut = ctx.tutorials
+	local joined = {} :: { [Player]: number }
+	local function joinPractice(player: Player)
+		local free = ctx.hub.game(player) == nil
+		if free and (tut.active(player, "raid") or tut.enter(player, "raid")) then
+			ctx.hub.begin(player, "raid", "tutorial")
+		end
+		tut.advance(player, "raid", "join") -- only an active first run moves
+	end
+	local function hitPractice(player: Player)
+		joinPractice(player)
+		if ctx.hub.game(player) ~= "raid" and not ctx.hub.begin(player, "raid", "play") then
+			return
+		end
+		joined[player] = joined[player] or 0
+		joined[player] += 1 -- every practice hit weighs one; Hammer weighting stays in the live raid
+		tut.advance(player, "raid", "shield") -- a veteran's advance is a no-op
+		if joined[player] < total then
+			return
+		end
+		local coached = tut.active(player, "raid")
+		tut.advance(player, "raid", "finish") -- a veteran's advance is a no-op
+		local payout = if coached then rewards else {}
+		local result = { score = joined[player], outcome = "win", rewards = payout }
+		ctx.hub.finish(player, "raid", result)
+		joined[player] = nil
+		local dome = practicePad.Dome -- a broken dome fades, then reforms for the next round
+		dome.Transparency = 1
+		task.delay(2, function()
+			dome.Transparency = 0.3
+		end)
+	end
+	ctx.hub.register("raid", {
+		stars = { 1, math.ceil(total / 2), total },
+		again = function() end, -- the shield is already up for another practice round
+	})
+	practicePad = RaidWorld.shields(rbx, site, centre, 1)[1]
+	practicePad.Parent.Name = "PracticeShield"
+	local cf = centre * CFrame.new(-46, 0, -32) -- the west wall pocket, clear of the rings
+	practicePad.CFrame, practicePad.Dome.CFrame = cf, cf
 	ctx.remote("RaidTap", { "boolean?" }, function(player, _, dive)
 		local part = RaidServer.root(player)
+		if part and RaidServer.padAt({ practicePad }, part.Position) then
+			hitPractice(player)
+			return
+		end
 		local index = part and RaidServer.padAt(pads, part.Position)
-		if index then
+		if index and tut.done(player, "raid") then -- the first raid is practice only
 			raid.tap(player, index, dive == true, os.time())
 		end
 	end)
@@ -204,7 +256,10 @@ function RaidServer.start(ctx: any)
 	Players.PlayerAdded:Connect(function(player) -- a late joiner's HUD shows the live raid
 		raid.sync(player, os.time())
 	end)
-	Players.PlayerRemoving:Connect(raid.forget)
+	Players.PlayerRemoving:Connect(function(player)
+		raid.forget(player)
+		joined[player] = nil
+	end)
 
 	local hazard = hazards(rbx, site, centre, Players, CollectionService)
 	task.spawn(function()
@@ -212,6 +267,24 @@ function RaidServer.start(ctx: any)
 			local now = os.time()
 			raid.tick(now)
 			hazard(raid.state(now).phase, now)
+			for _, player in Players:GetPlayers() do -- walking away pauses practice until re-entry
+				local part = RaidServer.root(player)
+				local d = part and part.Position - centre.Position
+				local away = not d
+					or math.max(math.abs(d.X), math.abs(d.Z)) > RaidWorld.SITE.size / 2
+					or math.abs(d.Y) > 20
+				if not away and not tut.active(player, "raid") and not tut.done(player, "raid") then
+					joinPractice(player) -- fortress entry starts the locked first run
+				end
+				if away and tut.active(player, "raid") then
+					tut.leave(player)
+					tut.publish(player)
+				end
+				if ctx.hub.game(player) == "raid" and away then
+					ctx.hub.leave(player)
+					joined[player] = nil
+				end
+			end
 			task.wait(1)
 		end
 	end)
