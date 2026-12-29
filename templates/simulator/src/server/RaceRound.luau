@@ -144,6 +144,9 @@ function RaceRound.new(deps: any)
 						end
 					end
 					local passed = loop.pass(id, pos)
+					if passed == "finish" then
+						loop.place(id)
+					end
 					if passed and not r.bot then
 						tell(id, passed) -- "ring" | "finish"
 						deps.prog(id, r.run) -- RaceNext/RaceLap: server truth (#1902 R14)
