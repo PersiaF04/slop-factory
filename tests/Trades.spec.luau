@@ -119,7 +119,9 @@ return function(t)
 	t.test("every template that trades persists the journal and finishes it on load", function()
 		for _, template in fs.readDir("templates") do
 			local path = `templates/{template}/src/server/init.server.luau`
-			local server = if fs.isFile(path) then fs.readFile(path) else ""
+			local split = `templates/{template}/src/server/TradeServer.luau`
+			local server = (if fs.isFile(path) then fs.readFile(path) else "")
+				.. (if fs.isFile(split) then fs.readFile(split) else "")
 			if string.find(server, "Trades.new(", 1, true) then
 				for _, needed in
 					{ "persist = function", "Trades.recover(", "defaults.pendingTrades = {}" }

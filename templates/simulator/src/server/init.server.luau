@@ -64,7 +64,6 @@ local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
-local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local Tour = require(ReplicatedStorage.Simulator.Tour)
@@ -1182,90 +1181,23 @@ if Config.workshop then
 	end)
 end
 
--- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
--- for both players, and so do paid event critters, item by item in Trades (#1566). A failed
--- lookup counts as not allowed and is retried next time.
-local paidTrading: { [Player]: boolean } = {}
-local function tradingAllowed(player: Player): boolean
-	if paidTrading[player] == nil then
-		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-		if not ok then
-			return false
-		end
-		paidTrading[player] = info.IsPaidItemTradingAllowed == true
-	end
-	return paidTrading[player]
-end
--- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
--- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
-trades = Trades.new({
+-- Pet trading (#93, #583, #1566): the TradeAsk/Offer/Confirm/Cancel intents, TradeSync
+-- pushes and the paid-item policy lookup live in TradeServer (#1756 — the 200-local-register
+-- ceiling); `trades` stays the escrow/recover/leave api the rest of init calls.
+trades = require(script.TradeServer).start({
+	Config = Config,
+	rules = Rules,
+	trades = require(Framework.Trades),
+	validate = Validate,
+	remote = remote,
+	remotes = remotes,
+	players = Players,
+	policy = PolicyService,
+	eggIsPaid = eggIsPaid,
 	inventory = inventory,
-	paidTradingAllowed = tradingAllowed,
-	getData = saves.get,
-	-- Trade journal (#583): the swap waits until both saves hold its record.
-	persist = function(a, b)
-		for _, player in { a, b } do
-			saves.awaitSaved(player, function(saved)
-				return next(saved.pendingTrades or {}) ~= nil
-			end, 10)
-		end
-	end,
-	maxValueRatio = Rules.TRADE.maxValueRatio,
+	inventorySync = inventorySync,
+	saves = saves,
 })
-local asked: { [Player]: Player } = {}
-local tradeOf: { [Player]: any } = {}
-local tradeSync = Instance.new("RemoteEvent")
-tradeSync.Name = "TradeSync"
-tradeSync.Parent = remotes
-local function syncTrade(trade: any, open: boolean)
-	for index, player in trade.players do
-		local other = trade.players[3 - index]
-		tradeOf[player] = if open then trade else nil
-		local view = open and Rules.tradeView(Config, trade, player, other, saves.get(other))
-		tradeSync:FireClient(player, view or nil)
-		local data = saves.get(player)
-		if data then
-			inventorySync:FireClient(player, data.inventory)
-		end
-	end
-end
-
-remote("TradeAsk", { "integer(1,9007199254740992)" }, function(player, _, userId)
-	local other = Players:GetPlayerByUserId(userId)
-	local trade = other
-		and saves.get(other)
-		and Rules.canTrade(eggIsPaid, tradingAllowed, player, other)
-		and Trades.ask(asked, player, other)
-		and trades.open(player, other)
-	if trade then
-		syncTrade(trade, true)
-	end
-end)
-remote(
-	"TradeOffer",
-	{ Validate.list(Validate.string(16), Rules.TRADE.size) },
-	function(player, _, uids)
-		local trade = tradeOf[player]
-		if trade and trades.offer(trade, player, uids) then
-			syncTrade(trade, true)
-		end
-	end
-)
-remote("TradeConfirm", {}, function(player)
-	local trade = tradeOf[player]
-	if trade then
-		trades.confirm(trade, player)
-		local both = trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]
-		syncTrade(trade, not both)
-	end
-end)
-remote("TradeCancel", {}, function(player)
-	local trade = tradeOf[player]
-	if trade then
-		trades.close(trade)
-		syncTrade(trade, false)
-	end
-end)
 
 -- The world from the spec: its art-first map (#755) when it names one that loads with every
 -- marker, else the primitive build (#723): spawn plaza, one gated area per zone climbing upward.
@@ -3223,7 +3155,7 @@ local function onPlayerAdded(player: Player)
 	if not data then
 		return
 	end
-	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
+	trades.recover(data) -- a trade a crash cut short finishes the same on both sides
 	analytics.joined(player)
 	local now = os.time()
 	local returning = data.rebirths > 0
@@ -3321,12 +3253,7 @@ Players.PlayerRemoving:Connect(function(player)
 	if data and data.rebirths > 0 then
 		board.submit(player.UserId, data.rebirths)
 	end
-	local trade = tradeOf[player]
-	if trade then
-		trades.close(trade)
-		syncTrade(trade, false)
-	end
-	paidTrading[player] = nil
+	trades.leave(player) -- an open trade closes and the per-player caches drop
 	lastFumble[player] = nil
 	lastHatch[player] = nil
 	incomeOf[player] = nil
@@ -3335,11 +3262,6 @@ Players.PlayerRemoving:Connect(function(player)
 	combos[player] = nil
 	pulls[player] = nil
 	autoCarry[player] = nil
-	for asker, target in asked do
-		if asker == player or target == player then
-			asked[asker] = nil
-		end
-	end
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
