@@ -59,8 +59,8 @@ function RacePodium.mount(env: any, remotes: any, pad: BasePart)
 		if type(state) ~= "table" or state.id ~= "race" then
 			return
 		end
-		if state.phase ~= "result" or shown then
-			shown = state.phase == "result"
+		if state.phase ~= "result" or not state.result or shown then
+			shown = state.phase == "result" and shown
 			return
 		end
 		shown = true
