@@ -34,7 +34,7 @@ return function(t)
 		})
 		local client = OpenCloud.new({
 			apiKey = "test-key",
-			creator = { userId = "1000001" },
+			creator = { userId = 1000001 },
 			request = request,
 		})
 		t.expect(client.upload(UPLOAD) == 18452070321)
@@ -44,7 +44,16 @@ return function(t)
 		t.expect(
 			string.find(post.headers["content-type"], "multipart/form-data; boundary=", 1, true)
 		)
-		t.expect(string.find(post.body, '"userId":"1000001"', 1, true), "creator in request part")
+		t.expect(
+			string.find(
+				post.body,
+				'name="request"; filename="request.json"\r\nContent-Type: application/json',
+				1,
+				true
+			),
+			"the request part declares JSON"
+		)
+		t.expect(string.find(post.body, '"userId":1000001', 1, true), "creator in request part")
 		t.expect(
 			string.find(
 				post.body,
