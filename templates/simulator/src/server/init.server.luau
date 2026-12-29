@@ -292,6 +292,7 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
 	income = function(player)
@@ -2184,7 +2185,7 @@ end)()
 
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
-	require(script.DefenceServer).start({
+	defenceRun = require(script.DefenceServer).start({
 		Config = Config,
 		Rules = Rules,
 		remotes = remotes,
@@ -2885,6 +2886,8 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			tutorials.enter(player, id)
 			if id == "gust" and starfall then
 				starfall.start(player, starfall.now())
+			elseif id == "defence" and defenceRun then
+				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
 			end
 		end,
 	})
