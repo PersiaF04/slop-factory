@@ -1,7 +1,8 @@
 --!strict
 -- RaceBot (#1756 R2, #1862): the "Patchwork Pilots" — lobby-filler racers that fly the
--- spline at 0.9–1.0 of SPEED, seeded, and spend a boost on the straights. Pure: the
--- server calls step(bot, now, dt) every tick for the bot's position on the tube.
+-- spline at 0.95–1.0 of SPEED, seeded, and spend a boost on the straights (0.9 strung a
+-- two-minute cross-map field 13 s apart, #1756). Pure: the server calls
+-- step(bot, now, dt) every tick for the bot's position on the tube.
 local RaceBot = {}
 
 RaceBot.NAMES = table.freeze({ "Patch", "Wisp", "Gale", "Loft", "Drift", "Kite" })
@@ -12,7 +13,7 @@ function RaceBot.new(rng: () -> number, name: string?): any
 		name = name or "Pilot",
 		bot = true,
 		u = 0, -- progress along the loop in laps (integer part = laps down)
-		pace = 0.9 + 0.1 * rng(),
+		pace = 0.95 + 0.05 * rng(),
 		greed = 0.4 + 0.6 * rng(),
 		boostUntil = -1,
 		draft = 0,

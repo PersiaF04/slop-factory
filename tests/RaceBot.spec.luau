@@ -1,5 +1,6 @@
--- RaceBot (#1862 R2): seeded pace in 0.9–1.0 of SPEED, spline positions, and a burst
--- only on the straights with a cooldown between spends.
+-- RaceBot (#1862 R2): seeded pace in 0.95–1.0 of SPEED (#1756: a tighter field on a
+-- cross-map lap), spline positions, and a burst only on the straights with a cooldown
+-- between spends.
 local RaceBot = require("../templates/simulator/src/shared/RaceBot")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
@@ -16,12 +17,12 @@ end
 return function(t)
 	t.test("the bot rides the spline at its seeded pace", function()
 		local b = RaceBot.new(rng(0.5), "Patch")
-		t.expect(math.abs(b.pace - 0.95) < 1e-9 and b.bot, "paced 0.9–1.0")
+		t.expect(math.abs(b.pace - 0.975) < 1e-9 and b.bot, "paced 0.95–1.0")
 		local p0 = RaceBot.step(b, RaceTrack, track, len, 0, 0, rng(0.9))
 		t.expect(p0.x == track.points[1].x, "starts at point one")
 		local before = b.u
 		RaceBot.step(b, RaceTrack, track, len, 0, 1, rng(0.9))
-		local want = RaceTrack.SPEED * 0.95 / len
+		local want = RaceTrack.SPEED * 0.975 / len
 		t.expect(math.abs(b.u - before - want) < 1e-9, "a second of pace")
 	end)
 
