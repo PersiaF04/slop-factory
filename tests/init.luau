@@ -301,6 +301,7 @@ local SPECS = {
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
 	DailyTrio = require("./DailyTrio.spec"),
+	Trio = require("./Trio.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	QuestCard = require("./QuestCard.spec"),
 	ActionStack = require("./ActionStack.spec"),
