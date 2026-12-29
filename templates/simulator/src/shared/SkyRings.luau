@@ -107,7 +107,7 @@ function SkyRings.flyBy(
 	end
 	local spot = SkyRings.spot(spec, anchor, n, run.next, seed)
 	local radius = spec.radius * (if wide then SkyRings.PRACTICE_SCALE else 1)
-	local x, y, z = kite.x or kite.X, kite.y or kite.Y, kite.z or kite.Z
+	local x, y, z = kite.X or kite.x, kite.Y or kite.y, kite.Z or kite.z
 	local dx, dy, dz = x - spot.x, y - spot.y, z - spot.z
 	if dx * dx + dy * dy + dz * dz > radius * radius then
 		return nil
