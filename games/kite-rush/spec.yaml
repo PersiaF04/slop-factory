@@ -367,7 +367,9 @@ event:
   currency: Static
   devAlways: true
   earn: { perTap: 1, pinataHit: 25, pinataBreak: 500 }
-  raid: { every: 3600, length: 180, warn: 300, shields: 3, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
+  # #1756: the deck grew to 198 studs, so 2 more shields spread over it. Taps and the 180 s
+  # hold: solo is 7 x 40 taps at 5 a second (56 s) plus ~20 s walking 48 studs between pads.
+  raid: { every: 3600, length: 180, warn: 300, shields: 5, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
   kites:
     - { id: frisbee, name: Voidsteel Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
     - { id: hammer, name: Lightning Hammer, cost: 20000, bonus: 2, perk: "Glide x1.6 speed; jump mid-glide to dive", glideSpeed: 1.6, dive: true }

@@ -657,7 +657,7 @@ return {
 			length = 180,
 			perPlayer = 2,
 			perShield = 150,
-			shields = 3,
+			shields = 5,
 			taps = 40,
 			warn = 300,
 			win = 2500,

@@ -396,9 +396,11 @@ return function(t)
 			local low, high = box(part)
 			local dx = math.max(low.X - centre.X, centre.X - high.X, 0)
 			local dz = math.max(low.Z - centre.Z, centre.Z - high.Z, 0)
-			local clear = high.Y <= centre.Y + 1e-3 or math.sqrt(dx * dx + dz * dz) > 36
-			t.expect(clear, `{part.Name} leaves 36 studs round the raid's boss and shields`)
+			-- #1756: the keep grew 1.8x, and so did the clearing round the raid (36 -> 64.8)
+			local clear = high.Y <= centre.Y + 1e-3 or math.sqrt(dx * dx + dz * dz) > 36 * 1.8
+			t.expect(clear, `{part.Name} leaves 64.8 studs round the raid's boss and shields`)
 		end
+		t.expect(near(keep.Deck.Size.X, 198), "the raid's deck is 198 studs (110 grown 1.8x)")
 	end)
 
 	t.test("on the Kite Rush map, the chunks step down off the keep clear of every part", function()
@@ -433,11 +435,20 @@ return function(t)
 		local solid = {}
 		for _, part in shipped:GetDescendants() do
 			if part:IsA("BasePart") then
-				table.insert(solid, { box(part) })
+				local low, high = box(part)
+				table.insert(solid, { low, high, part.CanCollide })
 			end
 		end
+		local map = #solid -- the grown keep (#1756) clears every solid map part (the hub's tower)
 		for _, part in world.PatchworkSky.SovereignFortress:GetChildren() do
-			table.insert(solid, { box(part) })
+			local low, high = box(part)
+			for k = 1, map do
+				local o = solid[k]
+				local apart = not o[3] or o[2].X <= low.X or o[1].X >= high.X or o[2].Y <= low.Y
+				apart = apart or o[1].Y >= high.Y or o[2].Z <= low.Z or o[1].Z >= high.Z
+				t.expect(apart, `the keep's {part.Name} is clear of the map`)
+			end
+			table.insert(solid, { low, high })
 		end
 		for c, chunk in plan.chunks do
 			local at = chunk.at
