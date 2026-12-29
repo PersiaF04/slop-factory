@@ -1699,6 +1699,7 @@ for _, map in workspace:GetChildren() do
 	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
 		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
 		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
+		require(script.IslandDress).tagFx(map) -- Lite mutes the map's own emitters (#1569)
 		require(script.GateWorld).start(map, Config, rbx, plaza) -- the hub's zone gates (#1193)
 	end
 end
