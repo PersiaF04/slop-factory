@@ -147,8 +147,9 @@ local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker
 -- centre beside the level chip.
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
--- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
-local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
+-- The tutorial's hint pill (#1611, #1893): a small line just above the tray, only while
+-- a guided step has words for it — the "Put a critter here" bar is this pill.
+local defenceTutor = slot(0.4, 0.06, 0.5, 0.75, 0.5, 0, 28)
 -- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
 for _, s in
@@ -166,7 +167,7 @@ do
 end
 -- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
-local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
+local defenceTray = slot(0.62, 0.17, 0.5, 0.985, 0.5, 1, 14) -- icon + cost cards; 0.62w clears the thumbstick and jump keep boxes
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- The run-start map vote (#1893 L5): a bottom sheet over the tray spot while the lobby
 -- picks the board — three tiles with live counts, clear of the centre box.
