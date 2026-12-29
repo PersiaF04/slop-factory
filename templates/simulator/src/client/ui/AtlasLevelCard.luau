@@ -13,7 +13,11 @@ AtlasLevelCard.TEXT = table.freeze({
 	star = "★",
 	starOff = "☆",
 })
+AtlasLevelCard.REVEAL_STEP = 0.14
 local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
+function AtlasLevelCard.revealDelay(index: number): number
+	return math.max(0, index - 1) * AtlasLevelCard.REVEAL_STEP
+end
 
 -- The three bars a result is read against, as shared/Atlas.stars counts them.
 local function bars(g: any): { number }
@@ -71,8 +75,14 @@ function AtlasLevelCard.new(d: any)
 	local goal = label(root, "Goal", s(0.06, 0.24), s(0.88, 0.12), 18)
 	goal.TextWrapped = true
 	local stars = label(root, "Stars", s(0.06, 0.38), s(0.5, 0.09), 30)
-	stars.TextColor3 = hex(tokens.premium) -- gold on paper needs the ink outline to read
-	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, stars)
+	stars.TextTransparency = 1
+	local starSlots = {} :: { any }
+	for i = 1, 3 do
+		local st = label(stars, `Star{i}`, s((i - 1) / 3, 0), s(1 / 3, 1), 30)
+		st.TextXAlignment, st.TextColor3 = rbx.Enum.TextXAlignment.Center, hex(tokens.premium)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, st)
+		starSlots[i] = st
+	end
 	local barsLine = label(root, "Bars", s(0.06, 0.47), s(0.88, 0.06), 15)
 	local friends = new("Frame", {
 		Name = "Friends",
@@ -127,8 +137,11 @@ function AtlasLevelCard.new(d: any)
 	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 
 	local api, onPlay = { root = root }, nil :: any
+	local revealSeq, delay: any = 0, d.delay or (if task then task.delay else nil)
 	function api.set(level: any, v: any)
 		local T = AtlasLevelCard.TEXT
+		revealSeq += 1
+		local seq = revealSeq
 		lv.Text = fmt(T.lvl, level.n)
 		typeName.Text = NAMES[level.type] or level.type
 		ribbon.Visible = level.kind == "boss" or level.kind == "bonus"
@@ -145,6 +158,24 @@ function AtlasLevelCard.new(d: any)
 		goal.Text = level.goal.text
 		local lit = math.clamp(v.stars or 0, 0, 3)
 		stars.Text = string.rep(T.star, lit) .. string.rep(T.starOff, 3 - lit)
+		local on = v.reveal and d.motion and d.motion.enabled()
+		for i, slot in starSlots do
+			slot.Text, slot.TextTransparency = if i <= lit then T.star else T.starOff, 0
+			if on and i <= lit then
+				slot.TextTransparency = 1
+				local function pop()
+					if seq == revealSeq then
+						slot.TextTransparency = 0
+						d.motion.scale(slot, "open")
+					end
+				end
+				if i > 1 and delay then
+					delay(AtlasLevelCard.revealDelay(i), pop)
+				else
+					pop()
+				end
+			end
+		end
 		local b = bars(level.goal)
 		barsLine.Text = fmt(T.bars, abbr(b[1]), abbr(b[2]), abbr(b[3]))
 		for i = 1, 3 do

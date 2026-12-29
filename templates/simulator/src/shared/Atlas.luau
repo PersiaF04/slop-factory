@@ -62,6 +62,10 @@ local GOALS: { [string]: (d: number) -> Goal } = {
 	end,
 }
 
+-- The goal for a minigame type at difficulty d (AtlasEpisodes builds hand-tuned levels with it).
+function Atlas.goal(t: string, d: number): Goal
+	return GOALS[t](d)
+end
 -- A small integer hash (xorshift-style over 31 bits): the same everywhere, no Random needed.
 local function hash(a: number, b: number): number
 	local x = bit32.bxor(a % 2147483647, bit32.lrotate(b % 2147483647, 13))

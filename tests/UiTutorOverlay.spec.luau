@@ -3,7 +3,12 @@
 -- frame. A nil step hides it all; a missing target still shows the line.
 local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox") :: any
-local function mount(aims: { [string]: any }, world: ((name: string) -> any?)?, point: any?)
+local function mount(
+	aims: { [string]: any },
+	world: ((name: string) -> any?)?,
+	point: any?,
+	input: (() -> string)?
+)
 	local layer = roblox.Instance.new("Frame")
 	layer.AbsolutePosition, layer.AbsoluteSize =
 		roblox.Vector2.new(0, 0), roblox.Vector2.new(390, 844)
@@ -24,6 +29,7 @@ local function mount(aims: { [string]: any }, world: ((name: string) -> any?)?, 
 		place = function(rect)
 			return { x = rect.x + rect.w / 2, y = rect.y - 10, down = false }
 		end,
+		input = input,
 		aim = function(name)
 			return aims[name]
 		end,
@@ -79,6 +85,16 @@ return function(t)
 		m.api.render(nil)
 		t.expect(not root.Visible, "nil hides")
 	end)
+	t.test("an input-specific line replaces the step's default copy", function()
+		local m = mount({}, nil, nil, function()
+			return "gamepad"
+		end)
+		m.api.render({ text = "Tap it", input = { gamepad = "Press R2" }, index = 1, of = 2 })
+		local line = m.layer.TutorOverlay:FindFirstChild("Line", true)
+		t.expect(line.Text == "Press R2", "gamepad copy")
+		m.api.render({ text = "Tap it", input = { keyboard = "Press F" }, index = 1, of = 2 })
+		t.expect(line.Text == "Tap it", "unknown inputs fall back")
+	end)
 	t.test("the arrow and ring mark a HUD element; no target still shows the line", function()
 		local pad = roblox.Instance.new("TextButton")
 		pad.Name, pad.Visible = "jumpButton", true
@@ -118,6 +134,27 @@ return function(t)
 		at.on = false
 		m.api.render({ text = "And again", aim = "DiveJumpPad", index = 3, of = 4 })
 		t.expect(m.layer.TutorOverlay.Visible and not ring.Visible, "off-screen: line only")
+		t.expect(#m.frame == 2, "an off-screen world target still follows")
+		at.on = true
+		m.frame[2].fn()
+		t.expect(ring.Visible, "the marker appears when the target turns visible")
+	end)
+	t.test("a scaled Stage's markers use its unscaled units", function()
+		local pad = roblox.Instance.new("TextButton")
+		pad.Name, pad.Visible = "jumpButton", true
+		pad.AbsolutePosition, pad.AbsoluteSize =
+			roblox.Vector2.new(100, 200), roblox.Vector2.new(80, 44)
+		local m = mount({ jumpButton = pad })
+		local scale = roblox.Instance.new("UIScale")
+		scale.Name, scale.Scale, scale.Parent = "LayoutScale", 2, m.layer
+		pad.Parent = m.layer
+		m.api.render({ text = "Tap", aim = "jumpButton", index = 1, of = 2 })
+		local ring = m.layer.TutorRing
+		t.expect(
+			ring.Position.X.Offset == 70 and ring.Position.Y.Offset == 111,
+			"screen px / scale"
+		)
+		t.expect(ring.Size.X.Offset == 56, "the target's unscaled size")
 	end)
 	t.test("a target in a hidden ancestor gets no arrow, only the line", function()
 		local pad = roblox.Instance.new("TextButton")
