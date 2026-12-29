@@ -4535,6 +4535,7 @@ if raceSpec then
 	local pad = course:WaitForChild("RacePad") :: BasePart
 	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
 	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
+	require(script.RaceTutor).mount(env, remotes, pad) -- first-run ghost guide + overlay
 end
 
 -- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
