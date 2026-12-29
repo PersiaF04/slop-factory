@@ -1006,6 +1006,7 @@ Rules.MENU_TEXT = {
 	index = "Index",
 	daily = "Spin",
 	play = "Play",
+	atlas = "Sky Atlas", -- the endless level map's card, opened from the top of Play (#1756)
 	codes = "Codes",
 	settings = "Settings",
 }

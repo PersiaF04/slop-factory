@@ -2116,6 +2116,45 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	return hub
 end)()
 
+-- The Sky Atlas (#1756 E2): AtlasPlay starts a level through the Go below; the hub hands each
+-- finished run to atlas.server (goal, pay, AtlasSync { at, stars, result? }). Games read
+-- their level's knobs with atlas.server.params(player, id) (E3).
+local atlas: any = {} -- { go, server }: the Go block below sets go before any remote fires
+do
+	local sync = Instance.new("RemoteEvent")
+	sync.Name, sync.Parent = "AtlasSync", remotes
+	local AtlasServer = require(script.AtlasServer)
+	local server = AtlasServer.new({
+		atlas = require(ReplicatedStorage.Simulator.AtlasEpisodes).new((Config :: any).atlas),
+		data = saves.get,
+		go = function(player, id)
+			return atlas.go(player, id)
+		end,
+		pay = function(player, data, trains)
+			local amount = math.floor(trains * gainOf(player, data))
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.train.currency, amount = amount, reason = "atlas" }
+			)
+		end,
+		push = function(player, payload)
+			sync:FireClient(player, payload)
+		end,
+		now = os.time,
+	})
+	atlas.server = server
+	_minigameHub.onFinish(server.finished)
+	remote("AtlasPlay", { "integer(1,10000000)" }, function(player, _, n)
+		server.start(player, n)
+	end)
+	remote("AtlasHello", {}, function(player, data) -- the map's first paint
+		local state = AtlasServer.state(data)
+		sync:FireClient(player, { at = state.at, stars = state.stars })
+	end)
+	Players.PlayerRemoving:Connect(server.leave)
+end
+
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
 -- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
 -- round checks against the schedule and the player's position in bowl space.
@@ -2988,6 +3027,11 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		local _, _, answer = go.go(player, id, os.time())
 		reply:FireClient(player, answer)
 	end)
+	atlas.go = function(player, id) -- an Atlas level's Play goes the same way, toast and all
+		local ok, _, answer = go.go(player, id, os.time())
+		reply:FireClient(player, answer)
+		return ok, answer
+	end
 	Players.PlayerRemoving:Connect(go.leave)
 end
 
