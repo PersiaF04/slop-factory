@@ -48,7 +48,7 @@ Defence.MODIFIERS = {
 } :: { [string]: Modifier }
 
 local maxSpeed = 0
-for _, enemy in Defence.ENEMIES do
+for _, enemy: any in Defence.ENEMIES do
 	maxSpeed = math.max(maxSpeed, enemy.speed)
 end
 Defence.MAX_SPEED = maxSpeed
@@ -96,11 +96,11 @@ end
 -- maps caller-supplied roll (0..1) into MODIFIER_ORDER with no internal randomness.
 function Defence.modifier(wave: number, roll: number?): string?
 	local endless = wave - #Defence.WAVES
-	if endless <= 0 or endless % Defence.MODIFIER_EVERY ~= 0 or roll == nil then
+	if not roll or endless <= 0 or endless % Defence.MODIFIER_EVERY ~= 0 then
 		return nil
 	end
 	local order = Defence.MODIFIER_ORDER
-	local idx = math.min(math.floor(math.clamp(roll, 0, 1) * #order) + 1, #order)
+	local idx = math.min(math.floor(math.clamp(roll :: number, 0, 1) * #order) + 1, #order)
 	return order[idx]
 end
 
