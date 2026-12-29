@@ -89,4 +89,28 @@ return function(t)
 		l.racer("b").pos = S.ring(track, 2) -- same spot, same gate: a real tie
 		t.expect(l.place("a") == 1 and l.place("b") == 1, "a dead heat ties")
 	end)
+
+	t.test("a recorded on-course lap counts every gate, lap 2 starts (#1902 R14)", function()
+		-- The server's own path: sample the spline at the track's speed in
+		-- 0.1 s ticks, run each sample through the same `bound` cap the
+		-- server's pos() applies, and pass it — every gate must count.
+		local l = RaceLoop.new(S, track)
+		local r = l.join("p")
+		local len, speed, dt = S.length(track), S.speedOf(track), 0.1
+		local u, last, seen = 0, nil, 0
+		for _ = 1, math.ceil(len * 1.2 / (speed * dt)) do
+			u += speed * dt / len
+			local a = S.at(track, u)
+			last = S.bound(last, a, speed * 2 * dt)
+			if l.pass("p", last) then
+				seen += 1
+			end
+			if r.run.lap == 2 then
+				break
+			end
+		end
+		t.expect(seen == S.CHECKPOINTS, "all 12 gates in order")
+		t.expect(r.run.lap == 2 and r.run.next == 1, "lap 2 open at gate 1")
+		t.expect(r.rings == S.CHECKPOINTS, "the card's ring count matches")
+	end)
 end

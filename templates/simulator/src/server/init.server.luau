@@ -2393,6 +2393,8 @@ end
 					table.insert(racers, player)
 					loop.join(player)
 					lastPos[player] = nil -- a fresh round re-anchors the path bound
+					player:SetAttribute("RaceLap", 1)
+					player:SetAttribute("RaceNext", 1)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
 					-- A guided first run: a leading ghost sets the pace and the meter
@@ -2436,6 +2438,10 @@ end
 					lastM[player] = m
 					player:SetAttribute("RaceSpeed", m)
 				end
+			end,
+			prog = function(player, run) -- server progress truth on every pass (#1902 R14)
+				player:SetAttribute("RaceLap", run.lap)
+				player:SetAttribute("RaceNext", run.next)
 			end,
 			sync = function(lobby, field, phase, extra)
 				local loop = field and field.loop

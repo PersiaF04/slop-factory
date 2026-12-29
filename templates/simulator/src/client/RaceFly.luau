@@ -24,12 +24,14 @@ RaceFly.SPRING = 4 -- /s the mouse's virtual stick springs back to zero
 RaceFly.BANK, RaceFly.DEADZONE = 0.35, 0.15 -- roll into a turn; stick dead zone
 RaceFly.DAMP = 12 -- the turn rate chases its target: eased in and out, never instant
 RaceFly.LEVEL = 1.5 -- /s the pitch pulls back to level while nobody's tilting
--- The only assist (#1902 R10): an idle NUDGE rad/s turn toward the next ring, and
--- only after NUDGE_IDLE s of no input — any input wins at once.
-RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.3, 0.4
+-- The only assist (#1902 R10/R14): an idle NUDGE rad/s turn toward the next gate
+-- centre whenever there's no input (NUDGE_IDLE s of stillness first — input wins
+-- at once). 0.9 rad/s is a ~65-stud turn radius at 60 studs/s: it converges well
+-- inside the 250-stud stray bound; the old 0.3 just circled wide forever.
+RaceFly.NUDGE, RaceFly.NUDGE_IDLE = 0.9, 0.4
 -- The GO/respawn seat (#1902 R11): GRACE s of no wrong-way/missed flags while the
 -- nudge runs hot at NUDGE_HOT rad/s, so the racer lands pointed at the gate.
-RaceFly.GRACE, RaceFly.NUDGE_HOT = 2, 0.6
+RaceFly.GRACE, RaceFly.NUDGE_HOT = 2, 1.5
 -- The hang rig (#1902 R12): the kite floats HANG_UP studs up and HANG_FWD ahead,
 -- the pilot hangs under it on a control bar, body trailing TRAIL rad; SWAY is how
 -- far the pilot lags out of a full-rate turn. Wing span caps at KITE_SPAN.
@@ -485,9 +487,17 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				grace = math.max(0, grace - dt)
 				at += d * speed * dt
 				pos = at
+				-- Local pass prediction (#1902 R14): crossing the drawn ring's disc
+				-- advances nextI at once, so the seat/nudge chase the real next gate
+				-- even between syncs — the server's next re-clamps it every push.
+				local ring = cps[nextI]
+				local rd2 = (at.X - ring.X) ^ 2 + (at.Y - ring.Y) ^ 2 + (at.Z - ring.Z) ^ 2
+				if rd2 <= (trackP.radius * S.RING_SCALE) ^ 2 then
+					nextI = nextI % S.CHECKPOINTS + 1
+					ring = cps[nextI]
+				end
 				-- The return rule: past 6 radii or 250 studs from the next ring for
 				-- 3 s, respawn at the last ring — a countdown first, never silent.
-				local ring = cps[nextI]
 				local far2 = S.stray(
 					trackP,
 					{ x = at.X, y = at.Y, z = at.Z },
