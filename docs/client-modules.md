@@ -51,7 +51,7 @@ local it mirrors):
 | 971-1028 | Shop, Critters, Perks, Codes and Minigames cards | ShopView |
 | 1029-1138 | currency pills, `refreshBar` | PillsView |
 | 1139-1180 | perk tree, Train, tap wind, charge ring, jump skin | TrainView |
-| 1181-1256 | Gust Riding: hold-to-pull and gust ribbons | GustView |
+| 1181-1256 | Gust Riding: hold-to-pull and gust ribbons | GustView (moved) |
 | 1257-1321 | Sky Rings trail | RingsView (moved) |
 | 1322-1346 | Shop button and its badge | ShopView |
 | 1347-1441 | Journey bar and zone route | JourneyView |
