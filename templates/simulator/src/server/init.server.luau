@@ -53,7 +53,6 @@ local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
-local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
@@ -1076,81 +1075,22 @@ remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data,
 	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
--- Redeem codes (#843): the Codes row invokes this RemoteFunction; attempts are
--- rate-limited even when they fail, Rules.redeem decides, the server grants.
-local redeemCode = Instance.new("RemoteFunction")
-redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
-local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
-local codeText = Text.new()
-redeemCode.OnServerInvoke = function(player, input)
-	local data = saves.get(player)
-	if not data or not codeLimit:allow(player) then
-		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
-	end
-	local result = Rules.redeem(Config, data, input, os.time())
-	local reward = result.reward
-	if result.ok and reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
-		)
-		local balance = economy:balance(data, reward.currency)
-		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
-	elseif result.ok then
-		inventory:add(data, reward.pet)
-		inventorySync:FireClient(player, data.inventory)
-	end
-	local shown = nil
-	if result.ok then
-		analytics.custom(player, "CodeRedeemed", 1)
-		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and text ~= "" then
-			result.message, shown = `{text} accepted!`, text
-		end
-	else
-		analytics.custom(player, "CodeRejected", 1)
-	end
-	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
-	return {
-		ok = result.ok,
-		message = result.message,
-		kind = result.kind,
-		code = shown,
-		reward = reward,
-	}
-end
--- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
-remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
-	if step == "join" then
-		analytics.custom(player, "GroupJoinPrompted", 1)
-	else
-		analytics.custom(player, "CodesOpened", 1)
-	end
-end)
-local groupReward: any = nil -- the group card (#1211): ClaimGroupReward pays members once
-do
-	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
-	local spec = Config.social and (Config.social :: any).groupReward
-	local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
-	local groupId = CodeDesk.groupId(spec, owner, game.CreatorId)
-	if groupId then
-		groupReward = require(script.GroupReward).mount({
-			spec = spec,
-			groupId = groupId,
-			desk = CodeDesk,
-			remotes = remotes,
-			Instance = Instance,
-			groups = game:GetService("GroupService"),
-			data = saves.get,
-			economy = economy,
-			analytics = analytics,
-			RateLimit = RateLimit,
-			wait = task.wait,
-		})
-	end
-end
+-- Redeem codes (#843) and the group card (#1211): the RedeemCode RemoteFunction, the
+-- CodesFunnel steps and ClaimGroupReward live in CodeServer (#1756 — the register
+-- ceiling); `codes.join` is the group card's join hook for onPlayerAdded.
+local codes = require(script.CodeServer).start({
+	Config = Config,
+	rules = Rules,
+	rateLimit = RateLimit,
+	text = require(Framework.Text),
+	remote = remote,
+	remotes = remotes,
+	saves = saves,
+	economy = economy,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	analytics = analytics,
+})
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -3215,9 +3155,7 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
-	if groupReward then
-		groupReward.join(player, data)
-	end
+	codes.join(player, data) -- the group card's member reward, when a group is set
 	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
