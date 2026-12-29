@@ -8,7 +8,7 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 
 local S, track = RaceTrack, RaceTracks[1]
 
-local function rig(stalled: { [any]: boolean }?)
+local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?)
 	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
 	local round = RaceRound.new({
 		S = S,
@@ -66,6 +66,9 @@ local function rig(stalled: { [any]: boolean }?)
 			speeds[p] = m
 		end,
 		finish = function(p, run)
+			if broken and broken[p] then
+				error("the store is down", 0) -- a finish throw must not strand the round
+			end
 			finishes[p] = run
 			return { place = run.place, time = run.time }
 		end,
@@ -128,5 +131,21 @@ return function(t)
 		round.tick(go, 0.1) -- the flag drops
 		round.tick(go + S.cap(track) + 1, 0.1) -- the cap lands
 		t.expect(finishes.still and finishes.still.dnf == true, "the cap DNFs the straggler")
+	end)
+
+	t.test("a throwing finish still ends the round and frees the seat (#1902 R6)", function()
+		local round, pushes, speeds = rig(nil, { doomed = true })
+		round.ready("doomed", 0)
+		round.tick(RaceRound.FILL, 0.1)
+		round.tick(RaceRound.FILL + RaceRound.COUNT, 0.1)
+		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
+			round.tick(RaceRound.FILL + RaceRound.COUNT + i * 0.1, 0.1)
+		end
+		t.expect(pushes[#pushes].phase == "result", "the result phase still syncs")
+		t.expect(
+			pushes[#pushes].result == nil and speeds.doomed == 1,
+			"no card, but the speed resets"
+		)
+		t.expect(round.ready("doomed", 99), "the seat frees for the next round")
 	end)
 end

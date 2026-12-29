@@ -51,14 +51,19 @@ function RaceRound.new(deps: any)
 	-- `dnf` marks a capped-out run so the card and the ghost treat it honestly.
 	local function result(player: any, now: number, dnf: boolean?)
 		local r = field.loop.racer(player)
-		deps.sync({ [player] = true }, field, "result", {
-			result = deps.finish(player, {
-				place = field.loop.place(player),
-				time = now - t0,
-				rings = r and r.rings or 0,
-				dnf = dnf or nil,
-			}),
+		-- deps.finish can throw (a board store down, a pay step failing): the round
+		-- must still end — a stuck "racing" is worse than a missing card (#1902 R6).
+		local ok, card = pcall(deps.finish, player, {
+			place = field.loop.place(player),
+			time = now - t0,
+			rings = r and r.rings or 0,
+			dnf = dnf or nil,
 		})
+		if not ok then
+			warn("Race finish:", card)
+			card = nil
+		end
+		deps.sync({ [player] = true }, field, "result", { result = card })
 		deps.speed(player, 1)
 		lobby[player] = nil
 		seats -= 1

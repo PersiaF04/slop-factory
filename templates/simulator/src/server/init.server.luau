@@ -2088,7 +2088,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			local key = `{id}_W{week}`
 			weekly[key] = weekly[key]
 				or Leaderboards.new(
-					DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`),
+					store(function()
+						return DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`)
+					end),
 					{
 						pageSize = 5,
 						maxPages = 1,
@@ -2408,7 +2410,12 @@ end);
 			local last = os.clock()
 			while true do
 				local now = os.clock()
-				round.tick(now, now - last)
+				-- A throw inside tick would kill the loop and strand the phase at
+				-- "racing" forever (#1902 R6): warn and keep ticking, like Starfall.
+				local ok, err = pcall(round.tick, now, now - last)
+				if not ok then
+					warn("Race tick:", err)
+				end
 				last = now
 				task.wait(0.1)
 			end

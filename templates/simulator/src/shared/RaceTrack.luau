@@ -19,12 +19,13 @@ RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
 
--- The course's world frame off the pad: 40 studs out and 60 up, yawed 180° so the loop
--- runs away from the plaza (its east-edge obby stairs clipped leg 1, #1902 round 3/4).
--- RaceFly flies it, RaceCourse draws it and the server scores it — one helper so the
--- three can never disagree. `cf` is CFrame (injected: global in game, roblox in specs).
+-- The course's world frame off the pad: yawed 180° so the loop runs away from the plaza
+-- (its east-edge obby stairs clipped leg 1, #1902 R3), then 140 studs out so the loop
+-- clears NextIsland, which sat inside the course volume (#1902 R6). RaceFly flies it,
+-- RaceCourse draws it and the server scores it — one helper so the three can never
+-- disagree. `cf` is CFrame (injected: global in game, roblox in specs).
 function RaceTrack.origin(pad: any, cf: any): any
-	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(40, 60, 0)
+	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(140, 60, 0)
 end
 
 -- The time a fair run can't exceed: three laps at cruising doubled, floored at a minute

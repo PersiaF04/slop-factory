@@ -81,14 +81,16 @@ return function(t)
 			local pad = { CFrame = cf.new(-42, 0.5, 0) }
 			local origin = R.origin(pad, cf)
 			local v = roblox.Vector3.new
-			-- u=0 is the spline's first point; the yawed mouth sits 40 out and 60 up.
+			-- u=0 is the spline's first point; the yawed mouth sits 140 out and 60 up (R6).
 			local w = origin * v(0, 40, 0)
 			t.expect(
-				math.abs(w.X - -82) < 1e-4 and math.abs(w.Y - 100.5) < 1e-4 and math.abs(w.Z) < 1e-4,
+				math.abs(w.X - -182) < 1e-4
+					and math.abs(w.Y - 100.5) < 1e-4
+					and math.abs(w.Z) < 1e-4,
 				`checkpoint 1 lands west of the pad ({w.X}, {w.Y}, {w.Z})`
 			)
 			local ahead = origin * v(100, 40, 0)
-			t.expect(ahead.X < -140, "track +x runs away from the plaza, not over the obby stairs")
+			t.expect(ahead.X < -240, "track +x runs away from the plaza, not over the obby stairs")
 			-- The three rebuild sites call the one helper, so they can never disagree.
 			for _, path in
 				{
@@ -119,5 +121,34 @@ return function(t)
 		t.expect(R.offSpline(SQUARE, p(0, 40, 0)) < 1e-6, "on the line reads zero")
 		t.expect(math.abs(R.offSpline(SQUARE, p(0, 50, 0)) - 10) < 0.5, "ten studs up reads ten")
 		t.expect(R.offSpline(SQUARE, p(500, 40, 500)) > 400, "far away reads far")
+	end)
+
+	t.test("the course clears NextIsland's volume (#1902 R6)", function()
+		-- spec.yaml's arcade shift; the pad poses at (-PLAZA/2 - 12, 0.5, 0) locally.
+		local spec = fs.readFile("games/kite-rush/spec.yaml")
+		t.expect(spec:match("x: 500") ~= nil, "the arcade shift this box is derived from")
+		local pad = { CFrame = roblox.CFrame.new(500 - 42, 100.5, 500) }
+		local origin = R.origin(pad, roblox.CFrame)
+		local world = table.clone(require("../templates/simulator/src/shared/RaceTracks")[1])
+		world.points = {}
+		-- Transform the meadow loop into the world like the three call sites do.
+		for i, q in require("../templates/simulator/src/shared/RaceTracks")[1].points do
+			local w = origin * roblox.Vector3.new(q.x, q.y, q.z)
+			world.points[i] = { x = w.X, y = w.Y, z = w.Z }
+		end
+		-- NextIsland: shift(500,100,500) * (0,150,-160) -> base (500,250,340); the rim
+		-- disc spans 52 across, posts/lintel reach ~22 up, the underside ~12 down.
+		local lo, hi = p(474, 235, 314), p(526, 280, 366)
+		local function boxDist(q)
+			local dx = math.max(lo.x - q.x, q.x - hi.x, 0)
+			local dy = math.max(lo.y - q.y, q.y - hi.y, 0)
+			local dz = math.max(lo.z - q.z, q.z - hi.z, 0)
+			return math.sqrt(dx * dx + dy * dy + dz * dz)
+		end
+		local nearest = math.huge
+		for i = 0, 199 do
+			nearest = math.min(nearest, boxDist(R.at(world, i / 200)))
+		end
+		t.expect(nearest > world.radius, `the tube's wall clears the island ({nearest} studs)`)
 	end)
 end

@@ -31,9 +31,15 @@ function RaceView.mount(env: any, remotes: any)
 	d.pips = require(ui.RacePips).build
 	local read = require(Framework.device.Device).read()
 	d.touch, d.gamepad = read.touch, read.gamepad
-	-- The key glyph shows off touch — PreferredInput, not TouchEnabled: a touchscreen
-	-- laptop's keyboard still wants it (#1902 round 3, SPACE seen on a phone).
-	d.showGlyph = if read.preferred then read.preferred ~= "touch" else not read.touch
+	-- The key glyph shows off touch, read LIVE (#1902 round 6): PreferredInput
+	-- remembers the last-used input at boot — a mount-time read can still say
+	-- keyboard on a phone. RaceBoost re-reads at render and on the changed signal.
+	local Device = require(Framework.device.Device)
+	local input = game:GetService("UserInputService")
+	d.glyphShown = function()
+		return Device.read().preferred ~= "touch"
+	end
+	d.onGlyph = (input :: any):GetPropertyChangedSignal("PreferredInput")
 	local boost = remotes:WaitForChild("RaceBoost")
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()

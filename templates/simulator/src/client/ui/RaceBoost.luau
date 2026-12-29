@@ -107,10 +107,13 @@ function RaceBoost.new(d: any)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, slip)
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, slip)
 	-- The bound key under the button on desktop and gamepad; touch taps the button.
-	-- d.showGlyph rides PreferredInput (~= Touch), falling back to TouchEnabled.
+	-- d.glyphShown() reads PreferredInput LIVE — it can flip after boot (#1902 R6).
+	local function glyphOn(): boolean
+		return if d.glyphShown then d.glyphShown() else not d.touch
+	end
 	local glyph = label("TextLabel", box, {
 		Name = "Glyph",
-		Visible = if d.showGlyph ~= nil then d.showGlyph else not d.touch,
+		Visible = glyphOn(),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(60, 16), -- device-check: ignore (the key chip)
 		Position = UDim2.fromOffset(60, 100), -- device-check: ignore (under the ring)
@@ -118,6 +121,12 @@ function RaceBoost.new(d: any)
 		TextColor3 = hex("chalk"),
 	})
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, glyph)
+	-- PreferredInput flips when the real input lands: hide the glyph the moment it does.
+	if d.onGlyph then
+		(d.onGlyph :: any):Connect(function()
+			glyph.Visible = glyphOn()
+		end)
+	end
 
 	local popGen, lit, drafting = 0, 0, false
 	local api = {}
@@ -140,6 +149,7 @@ function RaceBoost.new(d: any)
 		boost.BackgroundTransparency = if afford then 0 else 0.35
 		slip.Visible = (state.drafted or 0) >= S.DRAFT_AFTER
 		drafting = (state.drafted or 0) > 0
+		glyph.Visible = glyphOn() -- PreferredInput can flip mid-run (#1902 R6)
 	end
 	function api.step(clock: number) -- drafting streams the lit ticks
 		if drafting and lit > 0 then
