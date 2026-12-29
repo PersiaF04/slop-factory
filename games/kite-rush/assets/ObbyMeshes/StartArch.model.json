@@ -1,0 +1,47 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "StartArch",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     18.9,
+     16.641,
+     2.4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       8.321,
+       -0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CollisionFidelity": "Box"
+   }
+  }
+ ]
+}

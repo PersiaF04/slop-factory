@@ -156,4 +156,37 @@ return function(t)
 		t.expect(CutscenePath.text(card) == "New\nReady", "a name card stacks its title")
 		t.expect(CutscenePath.text(CutscenePath.sample(PATH, 1)) == "Hello")
 	end)
+
+	t.test("lookPoints lists each leg's look point once, in leg order (#1569)", function()
+		local points = CutscenePath.lookPoints(PATH)
+		t.expect(#points == 2, "two keys on the hub dedupe")
+		t.expect(points[1] == HUB and points[2].x == 30, "in key order")
+
+		local path = CutscenePath.intro(HUB, ISLANDS, { eye = v(0, 10, 20), look = v(9, 9, 9) })
+		local pts = CutscenePath.lookPoints(path)
+		t.expect(#pts == 5, "hub + 3 of the 4 islands + home")
+		t.expect(pts[1] == HUB and pts[2] == ISLANDS[1].at and pts[4] == ISLANDS[3].at)
+		t.expect(pts[5].x == 9 and pts[5].y == 9, "the last leg looks back home")
+
+		local unlock = CutscenePath.zone("cliffs", "Windy Cliffs", ISLANDS[1].at, HOME)
+		local zp = CutscenePath.lookPoints(unlock)
+		t.expect(#zp == 2 and zp[2] == ISLANDS[1].at, "the island once, though two keys look at it")
+	end)
+
+	t.test("park pulls the eye short of a hit and never inside PARK_MIN (#1569)", function()
+		local look, eye = v(0, 0, 0), v(100, 0, 0)
+		t.expect(CutscenePath.park(look, eye, nil).x == 100, "a clear ray keeps the eye")
+		local parked = CutscenePath.park(look, eye, 40)
+		t.expect(
+			math.abs(parked.x - (40 - CutscenePath.PARK_PAD)) < 1e-6,
+			"4 studs in front of the blocker"
+		)
+		t.expect(parked.y == 0 and parked.z == 0, "on the same ray")
+		local clamped = CutscenePath.park(look, eye, 3)
+		t.expect(clamped.x == CutscenePath.PARK_MIN, "never inside PARK_MIN")
+		local off = CutscenePath.park(look, v(100, 0, 100), 50)
+		local d = (off.x ^ 2 + off.z ^ 2) ^ 0.5
+		t.expect(math.abs(d - (50 - CutscenePath.PARK_PAD)) < 1e-6, "angled ray too")
+		t.expect(CutscenePath.park(look, look, 50) == look, "a degenerate ray is left alone")
+	end)
 end

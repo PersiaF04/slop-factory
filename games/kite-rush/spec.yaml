@@ -213,8 +213,11 @@ liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 150
 nextUpdate: { name: "The Iron Sovereign's Tempest", at: 1799431200 }
 # Day 7 of the streak also gives the gift-only Mythic kite critter, once a save (#888).
 streakGift: { day: 7, pet: sunday_sunkite }
-# Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
-rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
+# Sky Rings (#852): a 15-ring trail every minute for 40 s; each ring pays 13 Trains, x2 for all.
+# #1756 upscale (was 5 rings, 20 s, 20 a ring): the trail snakes ~330-405 studs (SkyRings.SKY),
+# 25 s at a 16 walk (11 s at the 36 glide), so 40 s still leaves the old ~2x slack; a full
+# trail pays 390 for 2x the window where it paid 200, so it pays for the time, not just size.
+rings: { every: 60, open: 40, count: 15, radius: 8, pay: 13, full: 2, rare: 0.05 }
 # Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
 tangle: { reach: 6, period: 1.2, window: 3, cooldown: 30, bonus: 5 }
 # Critter Defence (#1611): a minigame-pad tower-defence session; the title is for clearing
@@ -390,7 +393,9 @@ event:
   currency: Static
   devAlways: true
   earn: { perTap: 1, pinataHit: 25, pinataBreak: 500 }
-  raid: { every: 3600, length: 180, warn: 300, shields: 3, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
+  # #1756: the deck grew to 198 studs, so 2 more shields spread over it. Taps and the 180 s
+  # hold: solo is 7 x 40 taps at 5 a second (56 s) plus ~20 s walking 48 studs between pads.
+  raid: { every: 3600, length: 180, warn: 300, shields: 5, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
   kites:
     - { id: frisbee, name: Voidsteel Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
     - { id: hammer, name: Lightning Hammer, cost: 20000, bonus: 2, perk: "Glide x1.6 speed; jump mid-glide to dive", glideSpeed: 1.6, dive: true }

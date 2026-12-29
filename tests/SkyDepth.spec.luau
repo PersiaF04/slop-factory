@@ -61,6 +61,10 @@ return function(t)
 			t.expect(world:FindFirstChild("SkyDepth") == root, "Workspace.SkyDepth")
 			local lod = shipped.Zones["1_Meadow_Hub"].LevelOfDetail.Name
 			t.expect(lod ~= "Automatic", `islands ask for a far stand-in: {lod}`)
+			t.expect(
+				shipped.Zones["1_Meadow_Hub"].ModelStreamingMode.Name == "Atomic",
+				"a far island streams in whole (#1569)"
+			)
 			local parts = 0
 			for _, island in root.FarIslands:GetChildren() do
 				t.expect(island.ModelStreamingMode.Name == "Persistent", "far islands stay in view")

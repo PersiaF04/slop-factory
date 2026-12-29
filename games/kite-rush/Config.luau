@@ -884,7 +884,7 @@ return {
 			length = 180,
 			perPlayer = 2,
 			perShield = 150,
-			shields = 3,
+			shields = 5,
 			taps = 40,
 			warn = 300,
 			win = 2500,
@@ -1051,9 +1051,9 @@ return {
 	},
 	minigames = {
 		defence = { title = "Anchor Warden" },
-		gust = { every = 600, pay = 15, stars = 30, window = 30 },
+		gust = { every = 600, pay = 8, stars = 120, window = 60 },
 		obby = { cooldown = 600, reward = 40 },
-		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		pinata = { every = 600, hits = 150, orbs = 30, pot = 90, window = 60 },
 		race = {
 			course = 1500,
 			currency = "Gems",
@@ -1493,7 +1493,7 @@ return {
 		},
 		reset = { "Breeze" },
 	},
-	rings = { count = 5, every = 60, full = 2, open = 20, pay = 20, radius = 8, rare = 0.05 },
+	rings = { count = 15, every = 60, full = 2, open = 40, pay = 13, radius = 8, rare = 0.05 },
 	saveVersion = 8,
 	slug = "kite-rush",
 	social = {

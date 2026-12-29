@@ -38,7 +38,8 @@ return function(t)
 		local s, lift = SkyRings.SKY.span, SkyRings.SKY.lift
 		for i = 1, SPEC.count do
 			local spot = SkyRings.spot(SPEC, ANCHOR, 3, i, 7)
-			t.expect(math.abs(spot.x - ANCHOR.x) <= s.x and math.abs(spot.z - ANCHOR.z) <= s.z)
+			local mid = ANCHOR.x + SkyRings.SKY.ahead -- #1756: the box sits `ahead` east of the pad
+			t.expect(math.abs(spot.x - mid) <= s.x and math.abs(spot.z - ANCHOR.z) <= s.z)
 			t.expect(math.abs(spot.y - lift) <= s.y, "around the lift height")
 		end
 	end)
