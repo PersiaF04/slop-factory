@@ -66,17 +66,20 @@ return function(t)
 		t.expect(not DefenceServer.keepsSession(false, false, true), "dropped from the run")
 	end)
 
-	t.test("on the island: the footprint plus a 14 stud lip, 24 studs up or down", function()
+	t.test("on the island: the footprint box plus a 14 stud lip, 24 studs up or down", function()
 		local v = function(x, y, z)
 			return { X = x, Y = y, Z = z }
 		end
-		local centre, size = v(100, 50, -200), v(200, 10, 160) -- r = 100 + 14
-		t.expect(Defence.onIsland(centre :: any, size :: any, v(100, 54, -200) :: any), "centre")
-		t.expect(Defence.onIsland(centre :: any, size :: any, v(213, 54, -200) :: any), "lip")
-		t.expect(
-			not Defence.onIsland(centre :: any, size :: any, v(215, 54, -200) :: any),
-			"past it"
-		)
-		t.expect(not Defence.onIsland(centre :: any, size :: any, v(100, 75, -200) :: any), "above")
+		-- The live arena's box (Studio, 12-29): centre (160, 98, -180.5), 180 x 28.5 x 141.
+		local centre, size = v(160, 98, -180.5), v(180, 28.5, 141)
+		local function on(x, y, z)
+			return Defence.onIsland(centre :: any, size :: any, v(x, y, z) :: any)
+		end
+		t.expect(on(160, 104, -180.5), "centre")
+		t.expect(on(80, 106, -246), "the join pad, near a corner (outside the old circle's reach)")
+		t.expect(on(78, 106, -248), "the pad with a landing wobble")
+		t.expect(on(160 + 90 + 14, 104, -180.5), "the lip's edge")
+		t.expect(not on(160 + 90 + 15, 104, -180.5), "past the lip")
+		t.expect(not on(160, 98 + 24, -180.5), "above")
 	end)
 end

@@ -2277,7 +2277,69 @@ task.spawn(function()
 			ObbySession.mark(session, courses, player, root and root.Position)
 		end
 	end
-end);
+end)
+-- Patchwork Climb's run (#1800 O2): session bounds over each zone's SkyObby course —
+-- Step{k} touches count in order, the ObbyChest finishes, falls/walk-offs/drops end it —
+-- and the ObbySync push that feeds the Game-layer ObbyHud.
+if Rules.minigames(Config).obby then
+	local obbySync = Instance.new("RemoteEvent")
+	obbySync.Name, obbySync.Parent = "ObbySync", remotes
+	local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
+	local function courseOf(zone: string): any?
+		local chest = world.chests[zone]
+		return chest and chest.Parent
+	end
+	local obby = require(script.Obby).new({
+		session = MinigameSession,
+		send = function(player, state)
+			obbySync:FireClient(player, state)
+		end,
+		now = os.clock,
+		at = function(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			return root and (root :: BasePart).Position
+		end,
+		course = courseOf,
+		stage = function(zone)
+			return table.find(zoneIds, zone) or 1
+		end,
+		steps = function(zone)
+			local n, course = 0, courseOf(zone)
+			for _, part in if course then course:GetChildren() else {} do
+				if part.Name:match("^Step%d+$") then
+					n += 1
+				end
+			end
+			return n
+		end,
+	})
+	for zone, chest in world.chests do
+		for _, part in chest.Parent:GetChildren() do
+			local k = tonumber(part.Name:match("^Step(%d+)$"))
+			if k and part:IsA("BasePart") then
+				part.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					if player then
+						obby.step(player, zone, k)
+					end
+				end)
+			end
+		end
+		chest.Touched:Connect(function(hit)
+			local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				obby.chest(player, zone)
+			end
+		end)
+	end
+	Players.PlayerRemoving:Connect(obby.leave)
+	task.spawn(function() -- the run clock and the bounds check, once a second
+		while true do
+			obby.tick()
+			task.wait(1)
+		end
+	end)
+end
 (function() -- the IIFE keeps this block's locals out of the chunk's register budget
 	-- Kite Race (#1756 R2, #1862): the pad is Ready — a 15 s lobby, bots fill to four, the
 	-- 3-2-1 starts the run on the first track's tube. RaceLoop owns progress/draft/meter,

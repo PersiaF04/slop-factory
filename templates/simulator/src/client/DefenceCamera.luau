@@ -1,24 +1,32 @@
 --!strict
 -- The Defence run camera (#1893): while MinigameSession carries "defence" the run plays on
--- a fixed high three-quarter frame over the arena — the whole path, its ledges and the
--- build pads read at a glance instead of the dark wall the follow camera faces. The shot
--- is Scriptable only for the session; Custom again when it clears and on respawn (the
+-- a fixed high three-quarter frame over the board — the whole path (the routes' own bounds,
+-- not the arena bbox with its trees) centred in the screen area the HUD leaves free: the
+-- top chip strip, ~120 px of side cards each side and the bottom tray. The shot is
+-- Scriptable only for the session; Custom again when it clears and on respawn (the
 -- character the frame was computed against is gone).
+local DefenceMaps = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceMaps)
+	else require("../shared/DefenceMaps")
+
 local DefenceCamera = {}
 
 DefenceCamera.ATTR = "Minigame" -- MinigameSession.ATTR, kept a literal so specs need no game
 DefenceCamera.ID = "defence"
 DefenceCamera.NAME = "DefenceCamera" -- the render-step binding's name
-DefenceCamera.PITCH = math.rad(55)
+DefenceCamera.PITCH = math.rad(60) -- steep enough that the lanes don't foreshorten
 DefenceCamera.YAW = math.rad(18) -- swung off south so the Seam reads top-left
 DefenceCamera.FIT = 1.08 -- margin so the board's far corners don't crop on small screens
+DefenceCamera.SIDE = 120 -- px of HUD side cards kept clear, each side
+DefenceCamera.TOP = 0.24 -- the chip strip's share of the viewport's height
+DefenceCamera.TRAY = 0.2 -- the bottom tray's largest share
 
 export type Deps = {
 	rbx: { Enum: any, CFrame: any, Vector3: any },
 	camera: () -> any?, -- workspace.CurrentCamera, read each step (it can be replaced)
-	arena: () -> any?, -- the DefenceArena model, whatever streamed in (GetBoundingBox)
+	arena: () -> any?, -- the DefenceArena model: its Channel part's centre is board (0, 0)
 	fov: () -> number,
-	aspect: () -> number,
+	viewport: () -> (number, number), -- the camera's ViewportSize in px
 	active: () -> string?, -- the session attribute now
 	watch: (fn: () -> ()) -> (), -- attr changed
 	respawn: (fn: () -> ()) -> (),
@@ -26,39 +34,77 @@ export type Deps = {
 	unbind: (name: string) -> (),
 }
 
--- The camera's offset (as x, y, z) from the board centre for an `x` by `z` board in `fov`
--- at `aspect`: far enough that the board fits the narrower of the two view angles, pitched
--- PITCH down and swung YAW off due south (the Anchor side, so the Seam reads top-left).
+-- The path's board-space bounds: every route point padded by the path's half width and the
+-- board's build margin (the Seam arch and Anchor face sit inside it). Returns the bounds'
+-- centre (x, z) and half-extents (hx, hz).
+function DefenceCamera.bounds(map: any): (number, number, number, number)
+	local pad = DefenceMaps.PATH_WIDTH / 2 + DefenceMaps.MARGIN
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, route in map.routes do
+		for _, p in route do
+			x0, x1 = math.min(x0, p[1] - pad), math.max(x1, p[1] + pad)
+			z0, z1 = math.min(z0, p[2] - pad), math.max(z1, p[2] + pad)
+		end
+	end
+	return (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+end
+
+-- The shot for a board of half-extents `hx` by `hz` on a `vw` by `vh` px viewport with
+-- vertical `fov`: how far out the camera stands so the board fits the area the HUD leaves
+-- (the SIDE px card columns, the TOP and TRAY strips), and the NDC offset (nx, ny) the
+-- board's centre should project at so it centres in that area.
 function DefenceCamera.frame(
-	x: number,
-	z: number,
+	hx: number,
+	hz: number,
 	fov: number,
-	aspect: number
+	vw: number,
+	vh: number
 ): (number, number, number)
-	local v = math.rad(fov / 2)
-	local h = math.atan(math.tan(v) * math.max(aspect, 0.2))
-	local need =
-		math.max((x / 2) / math.tan(h), (z / 2 * math.cos(DefenceCamera.PITCH)) / math.tan(v))
-	local d = need * DefenceCamera.FIT
-	local flat = d * math.cos(DefenceCamera.PITCH)
-	return flat * math.sin(DefenceCamera.YAW),
-		d * math.sin(DefenceCamera.PITCH),
-		flat * math.cos(DefenceCamera.YAW)
+	local usableW = math.max(vw - 2 * DefenceCamera.SIDE, vw * 0.2)
+	local usableH = math.max(vh * (1 - DefenceCamera.TOP - DefenceCamera.TRAY), vh * 0.2)
+	local tanV = math.tan(math.rad(fov / 2))
+	local tanH = tanV * (vw / math.max(vh, 1))
+	local need = math.max(
+		hx / (tanH * usableW / vw),
+		(hz * math.cos(DefenceCamera.PITCH)) / (tanV * usableH / vh)
+	)
+	local nx = ((DefenceCamera.SIDE + usableW / 2) / vw) * 2 - 1
+	local ny = 1 - ((DefenceCamera.TOP * vh + usableH / 2) / vh) * 2
+	return need * DefenceCamera.FIT, nx, ny
 end
 
 function DefenceCamera.new(deps: Deps)
 	local held = false
+	local map = DefenceMaps.MAPS[DefenceMaps.ORDER[1]]
+	local cx, cz, hx, hz = DefenceCamera.bounds(map)
 
 	local function step()
 		local cam, model = deps.camera(), deps.arena()
-		if not (cam and model) then
+		local channel = model and (model :: any):FindFirstChild("Channel")
+		if not (cam and channel) then
 			return -- the arena hasn't streamed in yet: hold the shot for next frame
 		end
-		local cf, size = (model :: any):GetBoundingBox()
-		local ox, oy, oz = DefenceCamera.frame(size.X, size.Z, deps.fov(), deps.aspect())
-		local at: any = cf.Position + deps.rbx.Vector3.new(ox, oy, oz)
+		local v3 = deps.rbx.Vector3
+		local centre = channel.Position + v3.new(cx, 0, cz)
+		local vw, vh = deps.viewport()
+		local d, nx, ny = DefenceCamera.frame(hx, hz, deps.fov(), vw, vh)
+		local flat = d * math.cos(DefenceCamera.PITCH)
+		local eye = centre
+			+ v3.new(
+				flat * math.sin(DefenceCamera.YAW),
+				d * math.sin(DefenceCamera.PITCH),
+				flat * math.cos(DefenceCamera.YAW)
+			)
+		-- Aim just off the centre so it projects where the HUD-free area centres.
+		local tanV = math.tan(math.rad(deps.fov() / 2))
+		local tanH = tanV * (vw / math.max(vh, 1))
+		local fwd = (centre - eye).Unit
+		local right = fwd:Cross(v3.new(0, 1, 0)).Unit
+		local up = right:Cross(fwd).Unit
+		local aim = eye
+			+ (fwd + right * (tanH * nx) + up * (tanV * ny)).Unit * (centre - eye).Magnitude
 		local shot: any = cam
-		shot.CFrame = deps.rbx.CFrame.lookAt(at, cf.Position)
+		shot.CFrame = deps.rbx.CFrame.lookAt(eye, aim)
 	end
 
 	local function release()
@@ -107,11 +153,10 @@ function DefenceCamera.roblox(player: Player, root: Instance): Deps
 			local cam = workspace.CurrentCamera
 			return if cam then cam.FieldOfView else 70
 		end,
-		aspect = function()
+		viewport = function()
 			local cam = workspace.CurrentCamera
-			return if cam and cam.ViewportSize.Y > 0
-				then cam.ViewportSize.X / cam.ViewportSize.Y
-				else 1
+			local v = if cam then cam.ViewportSize else Vector2.new(800, 360)
+			return v.X, v.Y
 		end,
 		active = function()
 			return player:GetAttribute(DefenceCamera.ATTR) :: string?
