@@ -620,6 +620,7 @@ local SPECS = {
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
 	DailyPick = require("./DailyPick.spec"),
+	UiDailyCard = require("./UiDailyCard.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
 }
 
