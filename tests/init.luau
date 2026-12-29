@@ -609,6 +609,7 @@ local SPECS = {
 	ZoneGen = require("./ZoneGen.spec"),
 	ZoneKit = require("./ZoneKit.spec"),
 	ZonePath = require("./ZonePath.spec"),
+	ZonePool = require("./ZonePool.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
 }
