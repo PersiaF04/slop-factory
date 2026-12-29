@@ -134,6 +134,7 @@
       "KiteMeshes": { "$path": "assets/KiteMeshes" },
       "ObbyMeshes": { "$path": "assets/ObbyMeshes" },
       "PetMeshes": { "$path": "assets/PetMeshes" },
+      "RaceMeshes": { "$path": "assets/RaceMeshes" },
       "RaidMeshes": { "$path": "assets/RaidMeshes" },
       "StarfallArena": { "$path": "assets/StarfallArena" },
       "StarfallMeshes": { "$path": "assets/StarfallMeshes" },

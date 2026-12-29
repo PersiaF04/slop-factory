@@ -126,7 +126,10 @@ local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +
 raceCard.text[2] = 4
 -- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
 local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
-for _, s in { raceCount, raceCard, raceAlerts } do
+-- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
+local raceLobby = slot(0.6, 0.36, 0.5, 0.035, 0.5, 0, 21) -- "Patchwork Pilot · BOT"
+raceLobby.text[2] = 5
+for _, s in { raceCount, raceCard, raceAlerts, raceLobby } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -325,6 +328,7 @@ return {
 	raceCount = raceCount,
 	raceCard = raceCard,
 	raceAlerts = raceAlerts,
+	raceLobby = raceLobby,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,
