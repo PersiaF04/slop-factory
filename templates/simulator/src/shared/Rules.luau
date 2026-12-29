@@ -1630,7 +1630,7 @@ function Rules.pinataHits(config: any): number
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
-	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+	return math.max(1, math.floor((pinata.pot or 90) / (pinata.orbs or 30))) -- spec defaults
 end
 -- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
 function Rules.obbyReward(config: any): number
