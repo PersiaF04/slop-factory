@@ -151,7 +151,8 @@ return function(t)
 	)
 
 	t.test("the client draws the ribbon locally and drops it on a low-end frame rate", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		-- The ribbon moved to client/GustView with the pull (#1756 split).
+		local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 		local function has(text: string)
 			t.expect(client:find(text, 1, true) ~= nil, text)
 		end
@@ -226,11 +227,21 @@ return function(t)
 	t.test(
 		"the client holds to pull: PullStart on press, PullRelease on let-go (#852 B)",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- Train's tap stays in init; the pull moved to client/GustView (#1756 split).
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			local function has(text: string)
 				t.expect(client:find(text, 1, true) ~= nil, text)
 			end
-			has("if not Config.train.gust then -- Gust Riding pulls instead (below)")
+			t.expect(
+				init:find(
+					"if not Config.train.gust then -- Gust Riding pulls instead (below)",
+					1,
+					true
+				),
+				"tap"
+			)
+			t.expect(init:find("require(script.GustView).mount(env)", 1, true) ~= nil, "mounted")
 			has("trainButton.MouseButton1Down:Connect(function()\n\t\tpull(true)")
 			has("trainButton.MouseButton1Up:Connect(function()\n\t\tpull(false)")
 			has("trainButton.MouseLeave:Connect(") -- a thumb sliding off still lets go
