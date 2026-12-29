@@ -2218,26 +2218,93 @@ if spec.event and spec.event.raid then
 	})
 end
 
--- Sky Obby (#888): each zone's course ends at a chest on a per-player cooldown (server
--- clock, kept on the save); the pay runs through gainOf so every multiplier stacks.
-for zoneId, chest in world.chests do
-	chest.Touched:Connect(function(hit)
-		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		local data = player and saves.get(player)
-		if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
-			data.obby = data.obby or {}
-			data.obby[zoneId] = os.time()
-			local gain = gainOf(player, data) * Rules.obbyReward(Config)
-			economy:apply(
-				player,
-				data,
-				{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-			)
-			rush.earned(player, gain, os.time())
-			questProgress(player, data, "earn", gain)
+(function() -- the IIFE keeps this block's locals out of the chunk's register budget
+	-- Patchwork Climb (#1756 O2): each zone's SkyObby model is a run course — its Step
+	-- parts are the flags and the ObbyChest the finish. A run enters on the first flag,
+	-- counts each next flag in order, finishes at the chest with stars, re-flags the
+	-- climber on a fall, and ends on a walk-out, a respawn or a drop. ObbySync carries
+	-- the run's HUD feed; the chest still pays on the save's per-zone cooldown (#888).
+	local obbySync = Instance.new("RemoteEvent")
+	obbySync.Name, obbySync.Parent = "ObbySync", remotes
+	local obbyCourses: { [string]: any } = {}
+	for zoneId, chest in world.chests do
+		local steps, floor = {}, math.huge
+		for _, part in chest.Parent:GetChildren() do
+			local k = tonumber(string.match(part.Name, "^Step(%d+)$"))
+			if k then
+				steps[k] = { x = part.Position.X, y = part.Position.Y, z = part.Position.Z }
+				floor = math.min(floor, part.Position.Y)
+			end
+		end
+		obbyCourses[zoneId] = {
+			n = table.find(zoneIds, zoneId) or 1,
+			steps = steps,
+			floor = floor - 2,
+			radius = 120,
+		}
+	end
+	local obby =
+		require(script.Obby).new(require(ReplicatedStorage.Simulator.ObbyStage), obbyCourses, {
+			at = rootAt,
+			place = function(player, at)
+				local character = player.Character
+				if character then
+					character:PivotTo(CFrame.new(at.x, at.y + 2, at.z))
+				end
+			end,
+			send = function(player, state)
+				obbySync:FireClient(player, state)
+			end,
+			session = require(ReplicatedStorage.Simulator.MinigameSession),
+			now = os.clock,
+			finished = function(player, zoneId) -- the #888 pay, on the same per-zone cooldown
+				local data = saves.get(player)
+				if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
+					data.obby = data.obby or {}
+					data.obby[zoneId] = os.time()
+					local gain = gainOf(player, data) * Rules.obbyReward(Config)
+					economy:apply(
+						player,
+						data,
+						{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+					)
+					rush.earned(player, gain, os.time())
+					questProgress(player, data, "earn", gain)
+				end
+			end,
+			seed = function(zoneId)
+				return MapKit.seed(`{Config.name}/{zoneId}/obby`)
+			end,
+		})
+	-- The flags and the chest drive the run; a half-second tick pushes the clock and
+	-- catches falls and walk-outs; a drop clears the run with no result.
+	for zoneId, chest in world.chests do
+		for _, part in chest.Parent:GetChildren() do
+			local k = tonumber(string.match(part.Name, "^Step(%d+)$"))
+			if k then
+				part.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					if player then
+						obby.step(player, zoneId, k)
+					end
+				end)
+			end
+		end
+		chest.Touched:Connect(function(hit)
+			local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				obby.chest(player, zoneId)
+			end
+		end)
+	end
+	task.spawn(function()
+		while true do
+			obby.tick()
+			task.wait(0.5)
 		end
 	end)
-end
+	Players.PlayerRemoving:Connect(obby.leave)
+end)()
 -- Which of those chests each player could claim now, for the client's glow (#1143): the
 -- cooldown stays the server's; ObbyReady only names the zones, once a second.
 task.spawn(function()
