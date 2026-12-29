@@ -116,6 +116,7 @@ local SPECS = {
 	SkyRings = require("./SkyRings.spec"),
 	KiteFade = require("./KiteFade.spec"),
 	DefenceCamera = require("./DefenceCamera.spec"),
+	SimulatorObby = require("./SimulatorObby.spec"),
 	KiteRows = require("./KiteRows.spec"),
 	KitePaint = require("./KitePaint.spec"),
 	KiteString = require("./KiteString.spec"),
