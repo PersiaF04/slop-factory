@@ -133,7 +133,9 @@ function TapWind.mount(env: any, o: Opts)
 		return label
 	end
 
+	local tapped = -math.huge -- os.clock() of the player's last tap
 	function api.tap()
+		tapped = os.clock()
 		WindTap.add(taps, 1, os.clock())
 		if not o.numberOnly then
 			swoosh(point())
@@ -155,6 +157,11 @@ function TapWind.mount(env: any, o: Opts)
 		end
 		if o.counter then
 			motion.scale(o.counter, "pulse")
+		end
+		-- Only a gain that answers the player's own tap pops a number: Auto Train pays every
+		-- second, and its "+24" sat on screen forever, the race included (Persia, 12-29).
+		if os.clock() - tapped > WindTap.WINDOW * 2 then
+			return
 		end
 		if not motion.ui() then -- reduced motion: the counter just updates
 			if current then
