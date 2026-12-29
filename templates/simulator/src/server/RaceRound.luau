@@ -58,7 +58,25 @@ function RaceRound.new(deps: any)
 	-- A finisher (or a straggler at the cap): deps.finish makes the card and pays;
 	-- `dnf` marks a capped-out run so the card and the ghost treat it honestly.
 	local function result(player: any, now: number, dnf: boolean?)
-		local r = field.loop.racer(player)
+		local r, standings = field.loop.racer(player), {}
+		for _, id in field.racers do
+			local it = field.loop.racer(id)
+			if it then
+				local who = if it.bot
+					then it.bot.name or "Pilot"
+					elseif type(id) == "string" then id
+					else id.DisplayName or id.Name
+				standings[#standings + 1] = {
+					place = field.loop.place(id),
+					name = who,
+					bot = it.bot ~= nil,
+					you = id == player,
+				}
+			end
+		end
+		table.sort(standings, function(a, b)
+			return a.place < b.place
+		end)
 		-- deps.finish can throw (a board store down, a pay step failing): the round
 		-- must still end — a stuck "racing" is worse than a missing card (#1902 R6).
 		local ok, card = pcall(deps.finish, player, {
@@ -66,6 +84,7 @@ function RaceRound.new(deps: any)
 			time = now - t0,
 			rings = r and r.rings or 0,
 			dnf = dnf or nil,
+			standings = standings,
 		})
 		if not ok then
 			warn("Race finish:", card)

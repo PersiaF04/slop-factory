@@ -610,6 +610,7 @@ local SPECS = {
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	ClientSplit = require("./ClientSplit.spec"),
+	RacePodium = require("./RacePodium.spec"),
 }
 
 local passed, failed = 0, 0
