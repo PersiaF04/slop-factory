@@ -203,7 +203,9 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		drones.render(state)
 		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
-		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
+		-- The tutorial line + arrow, only for a player in the run: DefenceSync reaches the
+		-- whole server, and its "place" step drew over the plaza (#1922 capture).
+		tutor.render(if session.inRun() then state and state.step else nil)
 	end)
 	me.CharacterAdded:Connect(function()
 		session.reset()
