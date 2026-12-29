@@ -35,17 +35,40 @@ function RaceTrack.cap(track: Track): number
 	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
 end
 
--- Distance from p to the tube's centreline, sampled along the closed spline — the client
--- leash's per-frame check, so callers can trade steps for speed (#1902 round 5).
+-- Distance from p to the tube's centreline — the client leash's per-frame check, so
+-- callers trade `steps` for speed (#1902 round 5). `steps` coarse samples find the nearest
+-- stretch, then REFINE chords either side of it are measured: on #1756's cross-map lap
+-- 48 coarse samples sit 160 studs apart, and the nearest sample alone read a racer dead
+-- on the line as up to 80 off, past the 2x-radius leash.
+RaceTrack.REFINE = 24
 function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
 	local n = steps or RaceTrack.CHECKPOINTS * 8
-	local best = math.huge
+	local function d2(q: P): number
+		return (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+	end
+	local best, at = math.huge, 0
 	for i = 0, n - 1 do
-		local q = RaceTrack.at(track, i / n)
-		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		local d = d2(RaceTrack.at(track, i / n))
 		if d < best then
-			best = d
+			best, at = d, i
 		end
+	end
+	-- Point-to-chord over the two coarse spans beside the best sample.
+	local m = RaceTrack.REFINE
+	local prev = RaceTrack.at(track, (at - 1) / n)
+	for j = 1, 2 * m do
+		local q = RaceTrack.at(track, (at - 1 + j / m) / n)
+		local ex, ey, ez = q.x - prev.x, q.y - prev.y, q.z - prev.z
+		local len2 = ex * ex + ey * ey + ez * ez
+		local s = if len2 > 0
+			then math.clamp(
+				((p.x - prev.x) * ex + (p.y - prev.y) * ey + (p.z - prev.z) * ez) / len2,
+				0,
+				1
+			)
+			else 0
+		best = math.min(best, d2({ x = prev.x + ex * s, y = prev.y + ey * s, z = prev.z + ez * s }))
+		prev = q
 	end
 	return math.sqrt(best)
 end

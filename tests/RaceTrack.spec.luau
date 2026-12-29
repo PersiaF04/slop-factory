@@ -122,6 +122,15 @@ return function(t)
 		t.expect(R.offSpline(SQUARE, p(0, 40, 0)) < 1e-6, "on the line reads zero")
 		t.expect(math.abs(R.offSpline(SQUARE, p(0, 50, 0)) - 10) < 0.5, "ten studs up reads ten")
 		t.expect(R.offSpline(SQUARE, p(500, 40, 500)) > 400, "far away reads far")
+		-- A long lap (#1756's cross-map course): the leash's coarse 48 samples sit ~120 studs
+		-- apart here, yet on the line must still read on the line, not half a sample off.
+		local long = table.clone(big)
+		long.points = { p(0, 40, 0), p(1500, 40, 0), p(1500, 40, 1500), p(0, 40, 1500) }
+		local mid = R.at(long, 0.37)
+		local on = R.offSpline(long, mid, 48)
+		t.expect(on < 1, `on a long lap the line reads zero ({on})`)
+		local up = R.offSpline(long, p(mid.x, mid.y + 30, mid.z), 48)
+		t.expect(math.abs(up - 30) < 1, `thirty up reads thirty ({up})`)
 	end)
 
 	t.test("the course clears NextIsland's volume (#1902 R6)", function()
