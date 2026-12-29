@@ -52,10 +52,7 @@ return function(t)
 			"the Lite ring draws fewer segments"
 		)
 		RingBodies.tint(body, rbx, RingBodies.COLORS.next, true)
-		t.expect(
-			body.parts[1].part.Material == rbx.Enum.Material.Neon,
-			"the next ring's Neon rim"
-		)
+		t.expect(body.parts[1].part.Material == rbx.Enum.Material.Neon, "the next ring's Neon rim")
 		RingBodies.tint(body, rbx, RingBodies.COLORS.far)
 		t.expect(
 			body.parts[1].part.Material == rbx.Enum.Material.SmoothPlastic,
