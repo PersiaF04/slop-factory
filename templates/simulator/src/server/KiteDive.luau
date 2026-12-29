@@ -21,11 +21,23 @@ export type Deps = {
 	send: (player: Player, kind: string, payload: any) -> (), -- DiveSync to one player
 	broadcast: (kind: string, payload: any) -> (), -- DiveSync to everyone
 	session: any?, -- shared/MinigameSession: marks the diver "in a game" (plaza HUD hides)
+	-- The Sky Atlas (#1756 E3): a pending level's params, and the dive's report when it ends.
+	atlas: ((player: Player) -> any?)?,
+	report: ((player: Player, run: any) -> ())?,
 }
 
 KiteDive.STAND = 8 -- studs over the pad the character's root stands when on it
 KiteDive.STILL = 0.75 -- seconds without falling that mean the character has come to rest
 KiteDive.RATE = 2 -- studs/s of movement (any way) that still counts as at rest
+
+-- A Sky Atlas level's dive at difficulty d: a higher drop, blown further off the pad, with
+-- the time limit stretched to match. Rings and flare bands stay, so the client's path holds.
+function KiteDive.level(spec: any, d: number): any
+	local s = table.clone(spec)
+	s.height, s.drift = spec.height * (1 + 0.08 * d), spec.drift * (1 + 0.12 * d)
+	s.limit = spec.limit * (1 + 0.08 * d)
+	return s
+end
 
 -- How a dive stands at the sample `at`: "landed" once at rest on the target pad, "out" at rest
 -- off it, below its level or past the limit, else nil while it goes on.
@@ -58,10 +70,13 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		if math.sqrt(dx * dx + dy * dy + dz * dz) > spec.pad + KiteDive.STAND then
 			return false, "not on the jump pad"
 		end
-		local seed = deps.seed()
-		local drop = Skydive.drop(spec, land, jump)
+		local level = deps.atlas and deps.atlas(player)
+		local s = if level then KiteDive.level(spec, level.difficulty) else spec
+		local seed = if level then level.seed else deps.seed()
+		local drop = Skydive.drop(s, land, jump)
 		local path = Skydive.path(spec, drop, land, seed)
 		runs[player] = { land = land, path = path, passed = {}, count = 0, t0 = now, still = 0 }
+		runs[player].spec, runs[player].level = s, level
 		if deps.session then
 			deps.session.enter(player, "dive")
 		end
@@ -91,6 +106,10 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		ready[player] = now + spec.cooldown
 		local result =
 			{ rings = run.count, grade = DiveScore.grade(spec, run.flare), landed = landed }
+		if run.level and deps.report then
+			local score = DiveScore.score(result)
+			deps.report(player, { score = score, outcome = "done", metrics = { score = score } })
+		end
 		local breeze = DiveScore.payout(spec, result, deps.gain(player))
 		if breeze > 0 then
 			deps.pay(player, breeze)
@@ -108,8 +127,12 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	end
 
 	function self.cancel(player: Player, why: string)
-		if runs[player] then
+		local run = runs[player]
+		if run then
 			runs[player] = nil
+			if run.level and deps.report then
+				deps.report(player, { score = 0, outcome = "lose" })
+			end
 			if deps.session then
 				deps.session.leave(player, "dive")
 			end
@@ -151,7 +174,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 				run.last, run.gap = at, 0
 			end
 			local still = run.still + run.gap -- no news counts as rest: a body at rest goes quiet
-			local outcome = KiteDive.settle(spec, run.land, at, still, elapsed)
+			local outcome = KiteDive.settle(run.spec, run.land, at, still, elapsed)
 			if outcome then
 				finish(player, run, outcome == "landed")
 			end

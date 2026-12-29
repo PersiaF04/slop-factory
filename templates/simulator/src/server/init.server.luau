@@ -1888,6 +1888,10 @@ if Config.tangle then
 	end)
 end
 
+-- The Sky Atlas (#1756): { go, server }, set further down (AtlasServer, then the Go block)
+-- before any remote fires; games read their level through it, so it's declared above them.
+local atlas: any = {}
+
 -- Kite skydiving (#1167, spec dive): a prompt on the `from` island's ZoneSpawn drops the player
 -- over the hub's target pad, and KiteDive judges the fall from the server's own samples: rings,
 -- the flare's height and the landing. DiveSync tells the diver what the server saw (start, ring,
@@ -1946,6 +1950,12 @@ if (Config :: any).dive then
 			end,
 			-- the plaza HUD hides while a dive is live
 			session = require(ReplicatedStorage.Simulator.MinigameSession),
+			atlas = function(player) -- a Sky Atlas dive (#1756 E3): its drop and the goal check
+				return atlas.server.params(player, "dive")
+			end,
+			report = function(player, run)
+				atlas.server.finished(player, "dive", run)
+			end,
 		}
 	)
 	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
@@ -2119,7 +2129,6 @@ end)()
 -- The Sky Atlas (#1756 E2): AtlasPlay starts a level through the Go below; the hub hands each
 -- finished run to atlas.server (goal, pay, AtlasSync { at, stars, result? }). Games read
 -- their level's knobs with atlas.server.params(player, id) (E3).
-local atlas: any = {} -- { go, server }: the Go block below sets go before any remote fires
 do
 	local sync = Instance.new("RemoteEvent")
 	sync.Name, sync.Parent = "AtlasSync", remotes
