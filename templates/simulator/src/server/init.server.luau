@@ -2187,6 +2187,9 @@ local starfall = (function()
 		seed = function()
 			return Random.new():NextInteger(1, 2 ^ 30)
 		end,
+		atlas = function(player) -- a Sky Atlas level's round (#1756 E3)
+			return atlas.server.params(player, "gust")
+		end,
 		now = clock,
 		exit = function(player) -- back to the train pad on the plaza
 			local home = markers() and markers().cframe("TrainPad")

@@ -101,10 +101,11 @@ function StarfallView.mount(deps: Deps)
 			return
 		end
 		if state.phase == "intro" and state.seed then
-			t0, drops, taken = deps.now() + (state.left or 3), S.round(state.seed), {}
+			t0, drops = deps.now() + (state.left or 3), S.round(state.seed, state.difficulty)
+			taken = {}
 		elseif state.phase == "play" then
 			if state.seed and t0 == nil then
-				t0, drops, taken = deps.now(), S.round(state.seed), {}
+				t0, drops, taken = deps.now(), S.round(state.seed, state.difficulty), {}
 			end -- a play Sync without a seed is a HUD push: keep drawing
 		else
 			parkAll() -- result or anything past play: the round's over

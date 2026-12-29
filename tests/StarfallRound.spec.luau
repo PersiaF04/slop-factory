@@ -68,5 +68,15 @@ return function(t)
 			finished.score == 1 and finished.rewards[1].amount == StarfallRound.PAY,
 			"ends, pays"
 		)
+		t.expect(finished.metrics.score == 1, "the Atlas goal counts stars caught")
+		local level = StarfallRound.new({ -- a Sky Atlas level's round (#1756 E3)
+			Starfall = Starfall,
+			hub = hub,
+			atlas = function()
+				return { seed = 777, difficulty = 6 }
+			end,
+		} :: any)
+		level.start({}, 0)
+		t.expect(phases[#phases][2].seed == 777 and phases[#phases][2].difficulty == 6, "drawn")
 	end)
 end

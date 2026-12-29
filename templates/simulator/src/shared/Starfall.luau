@@ -42,9 +42,12 @@ end
 local rng = require("./Seeded")
 
 -- One pattern's drops, starting at `t0`: 8 to 12 drops, one in eight golden, one in ten a shard.
-function Starfall.pattern(name: string, seed: number, t0: number): { Drop }
-	local r, drops = rng(seed), {}
-	local n, turn = 8 + math.floor(r() * 5), r() * math.pi * 2 -- each pattern spins its own way
+-- A Sky Atlas level's difficulty (#1756 E3) adds a drop per 2 and shards up to SHARD_CAP.
+Starfall.SHARD_CAP = 0.28
+function Starfall.pattern(name: string, seed: number, t0: number, level: number?): { Drop }
+	local r, drops, lv = rng(seed), {}, level or 0
+	local n, turn = 8 + math.floor(r() * 5) + lv // 2, r() * math.pi * 2 -- each spins its own way
+	local shard = math.min(Starfall.SHARD_CAP, 0.1 + 0.02 * lv)
 	for i = 1, n do
 		local f = (i - 1) / n
 		local x, z
@@ -61,7 +64,10 @@ function Starfall.pattern(name: string, seed: number, t0: number): { Drop }
 			x, z = math.cos(a) * d, math.sin(a) * d
 		end
 		local roll = r()
-		local kind: Kind = if roll < 0.1 then "shard" elseif roll < 0.225 then "gold" else "star"
+		local kind: Kind = if roll < shard
+			then "shard"
+			elseif roll < shard + 0.125 then "gold"
+			else "star"
 		table.insert(
 			drops,
 			{ kind = kind, x = x, z = z, at = t0 + i * (if name == "ring" then 0.1 else 0.35) }
@@ -70,14 +76,15 @@ function Starfall.pattern(name: string, seed: number, t0: number): { Drop }
 	return drops
 end
 
--- A whole round: a pattern every 4 s, cycling through all four in a seeded order.
-function Starfall.round(seed: number): { Drop }
+-- A whole round: a pattern every 4 s, cycling through all four in a seeded order; an Atlas
+-- level passes its difficulty, which the client draws from too.
+function Starfall.round(seed: number, lv: number?): { Drop }
 	local r, drops = rng(seed + 7), {}
 	local t, k = 1, 0
 	while t < Starfall.ROUND - Starfall.FALL do
 		k += 1
 		local name = Starfall.PATTERNS[(k + math.floor(r() * 4)) % 4 + 1]
-		for _, d in Starfall.pattern(name, seed * 31 + k, t) do
+		for _, d in Starfall.pattern(name, seed * 31 + k, t, lv) do
 			if d.at < Starfall.ROUND - Starfall.FALL then
 				table.insert(drops, d)
 			end
