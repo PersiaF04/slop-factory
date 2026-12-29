@@ -22,8 +22,11 @@ CutscenePath.HOLD = table.freeze({ intro = 1.2, zone = 1.6 }) -- zone: Motion.WO
 CutscenePath.ISLANDS = 3 -- the intro flies past at most this many islands
 
 CutscenePath.EASES = table.freeze({ "Linear", "Sine", "Quad", "Cut" }) -- Cut: no glide (reduced)
+CutscenePath.CLEAR = 40 -- studs a parked eye keeps above an island's bounding top
 
-export type V3 = { x: number, y: number, z: number }
+-- `top` (optional): the bounding top of the island the point sits on — the server stamps it
+-- beside CutsceneAt_ — so a parked eye can lift clear of the whole island, not just the pad.
+export type V3 = { x: number, y: number, z: number, top: number? }
 export type Key = { t: number, eye: V3, look: V3, ease: string?, caption: string?, title: string? }
 export type Shot = { eye: V3, look: V3 } -- where the camera already is
 export type Path = { id: string, keys: { Key }, hold: number }
@@ -129,6 +132,13 @@ function CutscenePath.ids(config: any): { string }
 	return ids
 end
 
+-- The height a parked eye sits at: 55 studs above its look point, or CLEAR above the
+-- island's bounding top when the map stamps one — a shell over every part keeps the frame
+-- off trees and slabs a look-point-side offset can land inside (#1569).
+local function lift(at: V3): number
+	return math.max(55, (at.top or -1e9) - at.y + CutscenePath.CLEAR)
+end
+
 -- The first-join fly-over: high over the hub, past up to ISLANDS islands still to unlock
 -- (`islands`, nearest first, each { at, name }), then down to `home`, the camera's own view.
 function CutscenePath.intro(hub: V3, islands: { { at: V3, name: string } }, home: Shot): Path
@@ -145,7 +155,7 @@ function CutscenePath.intro(hub: V3, islands: { { at: V3, name: string } }, home
 		local at = islands[i].at
 		local d = flat(hub, at) -- parked short of the island, off to one side, looking at it
 		t += T.leg
-		local eye = add(at, v(-d.x * 90 - d.z * 70, 55, -d.z * 90 + d.x * 70))
+		local eye = add(at, v(-d.x * 90 - d.z * 70, lift(at), -d.z * 90 + d.x * 70))
 		local caption = string.format(CutscenePath.TEXT.ahead, islands[i].name)
 		table.insert(keys, { t = t, eye = eye, look = at, caption = caption })
 	end
@@ -162,7 +172,7 @@ function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot)
 	local T = CutscenePath.TIMING
 	local toward = flat(home.eye, island)
 	local up = add(home.eye, v(0, 60, 0))
-	local near = add(island, v(-toward.x * 90, 55, -toward.z * 90))
+	local near = add(island, v(-toward.x * 90, lift(island), -toward.z * 90))
 	return {
 		id = CutscenePath.zoneId(zoneId),
 		keys = {
@@ -196,10 +206,10 @@ function CutscenePath.lookPoints(path: Path): { V3 }
 	return out
 end
 
-CutscenePath.PARK_PAD = 4 -- studs the camera stops short of a blocker
+CutscenePath.PARK_PAD = 10 -- studs the camera stops short of a blocker (its sweep is 6)
 CutscenePath.PARK_MIN = 8 -- and it never parks closer than this to its look point
 
--- Where an eye parks so the line from `look` is clear (#1569): `clear` is the raycast
+-- Where an eye parks so the line from `look` is clear (#1569): `clear` is the cast
 -- distance from look to the first blocker (nil = nothing in the way). An eye parked
 -- inside a tree crown reads as the canopy filling the frame, so it pulls to just short
 -- of the hit — never nearer than PARK_MIN studs out.

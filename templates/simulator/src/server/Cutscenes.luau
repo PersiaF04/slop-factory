@@ -18,6 +18,7 @@ export type Deps = {
 	remote: (name: string, schema: { any }, handler: (any, any, ...any) -> ()) -> (),
 	analytics: any,
 	at: (index: number) -> any?, -- a zone's landing CFrame, or nil while the map loads
+	top: ((index: number) -> number?)?, -- the zone model's bounding top, stamped beside it
 	world: any, -- workspace
 	spawn: (() -> ()) -> (),
 	wait: (seconds: number) -> (),
@@ -52,6 +53,10 @@ function Cutscenes.start(d: Deps)
 					local ok, at = pcall(d.at, index)
 					if ok and at then
 						d.world:SetAttribute(name, at.Position)
+						local top = d.top and d.top(index)
+						if top then -- parked eyes lift CLEAR studs over the island's box
+							d.world:SetAttribute(`CutsceneTop_{zone.id}`, top)
+						end
 					else
 						missing += 1
 					end

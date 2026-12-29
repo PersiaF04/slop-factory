@@ -1,7 +1,8 @@
 --!strict
 -- CutsceneBars (#1216): a cutscene's letterbox, made once and reused for every beat. Two ink
 -- bars at the top and bottom of a full-bleed layer, the beat's caption centred in the bottom
--- one, and a paper Skip button (a 44 pt tap) at its right, kept clear of a landscape notch.
+-- one, and the race's Skip chip (a 44 pt tap over a 30 px ink chip) at its right, kept clear
+-- of a landscape notch.
 --
 --   local bars = CutsceneBars.new(env, layers.get("Transition"))
 --   bars.show(true); bars.place(notch)       -- px the safe area stops short of the right edge
@@ -49,19 +50,27 @@ function CutsceneBars.new(env: Env, layer: any)
 	make("UITextSizeConstraint", caption).MinTextSize = 14 -- never below 14 on a phone
 
 	local s = CutsceneBars.SKIP
+	-- RaceTutor's chip shape: a transparent 44 px hit pad with a 30 px ink chip in it.
 	local skip = make("TextButton", bars[2])
 	skip.AnchorPoint, skip.ZIndex = Vector2.new(1, 0.5), 11
 	skip.Size = UDim2.new(0.12, 0, 0, 44) -- an eighth of the bar, 44 px tall
+	skip.BackgroundTransparency = 1
 	make("UISizeConstraint", skip).MinSize = Vector2.new(96, 44) -- the touch floor
-	skip.Text, skip.AutoButtonColor = env.text.skip, true
-	skip.BackgroundColor3 = rbx.Color3.fromHex(Theme.base.paper)
-	skip.TextColor3 = rbx.Color3.fromHex(Theme.textOn(Theme.base, "paper"))
-	skip.FontFace = Theme.font("label", rbx.Font, rbx.Enum)
-	skip.TextSize = Theme.size("label", phone)
-	make("UICorner", skip).CornerRadius = rbx.UDim.new(0, Theme.radius.small)
-	local stroke = make("UIStroke", skip)
-	stroke.Color, stroke.Thickness = ink, Theme.stroke.regular
-	stroke.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border
+	local chip = make("Frame", skip)
+	chip.AnchorPoint = Vector2.new(0.5, 0.5)
+	chip.Position = UDim2.fromScale(0.5, 0.5)
+	chip.Size = UDim2.new(1, 0, 0, 30)
+	chip.BackgroundColor3 = ink
+	make("UICorner", chip).CornerRadius = rbx.UDim.new(0, Theme.radius.small)
+	local stroke = make("UIStroke", chip)
+	stroke.Color = rbx.Color3.fromHex(Theme.base.chalk)
+	stroke.Thickness = Theme.stroke.regular
+	local tag = make("TextLabel", chip)
+	tag.BackgroundTransparency = 1
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.Text, tag.TextSize = env.text.skip, 14 -- the chip's own px size, like RaceTutor's
+	tag.TextColor3 = rbx.Color3.fromHex(Theme.textOn(Theme.base, "ink"))
+	tag.FontFace = Theme.font("label", rbx.Font, rbx.Enum)
 
 	local out = { skip = skip, caption = caption, bars = bars }
 	function out.show(on: boolean)

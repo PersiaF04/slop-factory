@@ -31,6 +31,9 @@ local function started(ready: boolean)
 		at = function(index)
 			return if ready or index == 1 then { Position = index * 10 } else nil
 		end,
+		top = function(index)
+			return index * 10 + 5
+		end,
 		world = h.world,
 		spawn = function(fn)
 			fn()
@@ -73,8 +76,10 @@ return function(t)
 	t.test("islands publish once the map has them, retrying while it loads", function()
 		local h = started(false)
 		t.expect(h.world.attrs.CutsceneAt_meadow == 10, "the hub at once")
+		t.expect(h.world.attrs.CutsceneTop_meadow == 15, "its bounding top beside it")
 		t.expect(h.world.attrs.CutsceneAt_cliffs == nil and h.waits == Cutscenes.TRIES)
 		local ok = started(true)
 		t.expect(ok.world.attrs.CutsceneAt_cliffs == 20 and ok.waits == 0)
+		t.expect(ok.world.attrs.CutsceneTop_cliffs == 25, "the island's top too (#1569)")
 	end)
 end

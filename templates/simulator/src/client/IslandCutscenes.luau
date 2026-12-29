@@ -19,10 +19,21 @@ Mount.SETTLE = 5 -- seconds after join before a Zone_ change counts as a new unl
 Mount.LOADING = 20 -- seconds at most to wait for the loading screen (its cap is 12)
 Mount.RETRY = table.freeze({ wait = 3, tries = 10 }) -- while another scene has the camera
 Mount.STREAM = 1 -- seconds a leg's stream request may wait; the scene never blocks on it
+Mount.SWEEP = 6 -- studs: the eye's clearance sphere on its look-to-eye cast
 
 local function point(id: string): CutscenePath.V3?
 	local at = workspace:GetAttribute(`CutsceneAt_{id}`)
-	return if typeof(at) == "Vector3" then { x = at.X, y = at.Y, z = at.Z } else nil
+	if typeof(at) ~= "Vector3" then
+		return nil
+	end
+	-- the island's bounding top, stamped beside CutsceneAt_: parked eyes lift above it
+	local top = workspace:GetAttribute(`CutsceneTop_{id}`)
+	return {
+		x = at.X,
+		y = at.Y,
+		z = at.Z,
+		top = if typeof(top) == "number" then top else nil,
+	}
 end
 
 function Mount.mount(env: any)
@@ -34,8 +45,9 @@ function Mount.mount(env: any)
 	-- Streaming (#1569): the islands sit outside the 512-stud target radius, so each leg's
 	-- look point is requested while the legs before it play; a late request never holds
 	-- the scene (each wait is capped and the pass runs off the scene's thread). After a
-	-- point's request the leg's eye ray is cast — a parked eye can sit inside a tree
-	-- crown, so it pulls short of whatever the ray hits.
+	-- point's request the leg's eye line is spherecast — a parked eye can sit inside a
+	-- tree crown or a thin slab a zero-width ray slips past, so it pulls short of
+	-- whatever the sweep hits.
 	local stream = env.stream
 		or function(at: CutscenePath.V3)
 			pcall(function()
@@ -48,7 +60,7 @@ function Mount.mount(env: any)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { me.Character }
-			local hit = workspace:Raycast(a, b - a, params)
+			local hit = workspace:Spherecast(a, Mount.SWEEP, b - a, params)
 			return hit and hit.Distance
 		end
 	local function prefetch(path: CutscenePath.Path)

@@ -1,5 +1,7 @@
 -- CutscenePath (#1215): path timing, easing, captions, the reduced cut, the saved ids, and the
 -- intro and zone unlock paths.
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
 local CutscenePath = require("../templates/simulator/src/shared/CutscenePath")
 
 local function v(x, y, z)
@@ -179,7 +181,7 @@ return function(t)
 		local parked = CutscenePath.park(look, eye, 40)
 		t.expect(
 			math.abs(parked.x - (40 - CutscenePath.PARK_PAD)) < 1e-6,
-			"4 studs in front of the blocker"
+			"PARK_PAD studs in front of the blocker"
 		)
 		t.expect(parked.y == 0 and parked.z == 0, "on the same ray")
 		local clamped = CutscenePath.park(look, eye, 3)
@@ -188,5 +190,73 @@ return function(t)
 		local d = (off.x ^ 2 + off.z ^ 2) ^ 0.5
 		t.expect(math.abs(d - (50 - CutscenePath.PARK_PAD)) < 1e-6, "angled ray too")
 		t.expect(CutscenePath.park(look, look, 50) == look, "a degenerate ray is left alone")
+	end)
+
+	t.test("parked key eyes keep CLEAR studs off each island's bounding box (hand map)", function()
+		local shipped =
+			roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+		-- Lune reads the saved pivot by this name; it has no GetBoundingBox, so each
+		-- zone model's bounds come from its parts (matching the server's stamp)
+		local boxes, ats = {}, {}
+		for _, zone in shipped.Zones:GetChildren() do
+			zone.WorldPivot = zone.WorldPivotData
+			local n = tonumber(zone.Name:match("^(%d+)_"))
+			if n then
+				local lo, hi = v(1e9, 1e9, 1e9), v(-1e9, -1e9, -1e9)
+				for _, part in zone:GetDescendants() do
+					if part:IsA("BasePart") then
+						local p, s = part.CFrame.Position, part.Size / 2
+						lo.x = math.min(lo.x, p.X - s.X)
+						lo.y = math.min(lo.y, p.Y - s.Y)
+						lo.z = math.min(lo.z, p.Z - s.Z)
+						hi.x = math.max(hi.x, p.X + s.X)
+						hi.y = math.max(hi.y, p.Y + s.Y)
+						hi.z = math.max(hi.z, p.Z + s.Z)
+					end
+				end
+				boxes[n] = { lo = lo, hi = hi }
+			end
+		end
+		for _, part in shipped:GetDescendants() do
+			if part:IsA("BasePart") and part:HasTag("ZoneSpawn") then
+				local n, p = part:GetAttribute("zone"), part.CFrame.Position
+				ats[n] = v(p.X, p.Y, p.Z)
+				ats[n].top = boxes[n].hi.y -- the server's CutsceneTop_ stamp
+			end
+		end
+		local function gap(p, box)
+			local dx = math.max(box.lo.x - p.x, 0, p.x - box.hi.x)
+			local dy = math.max(box.lo.y - p.y, 0, p.y - box.hi.y)
+			local dz = math.max(box.lo.z - p.z, 0, p.z - box.hi.z)
+			return (dx * dx + dy * dy + dz * dz) ^ 0.5
+		end
+		local hub = v(0, 100, 300)
+		local home = { eye = v(0, 120, 340), look = hub }
+		-- every parked island eye: each zone's glide-in key and the intro's keys
+		local eyes = {}
+		for n, at in ats do
+			table.insert(eyes, CutscenePath.zone(`z{n}`, `z{n}`, at, home).keys[3].eye)
+		end
+		local islands = {}
+		for n, at in ats do
+			table.insert(islands, { at = at, name = `z{n}` })
+		end
+		table.sort(islands, function(a, b) -- nearest first, like the client's queue
+			return (a.at.x - hub.x) ^ 2 + (a.at.z - hub.z) ^ 2
+				< (b.at.x - hub.x) ^ 2 + (b.at.z - hub.z) ^ 2
+		end)
+		local intro = CutscenePath.intro(hub, islands, home)
+		for i = 3, #intro.keys - 1 do -- after open + welcome, before the home leg
+			table.insert(eyes, intro.keys[i].eye)
+		end
+		for _, eye in eyes do
+			for n, box in boxes do
+				local g = gap(eye, box)
+				t.expect(
+					g >= CutscenePath.CLEAR - 1e-3,
+					`eye ({eye.x},{eye.y},{eye.z}) is {g} studs from island {n}`
+				)
+			end
+		end
 	end)
 end

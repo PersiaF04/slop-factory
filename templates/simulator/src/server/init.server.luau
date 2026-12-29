@@ -1745,6 +1745,20 @@ require(script.Cutscenes).start({
 		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
 		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
 	end,
+	-- the zone model's bounding top (#1569): a cutscene's parked eyes lift CLEAR studs
+	-- above it, so they can't park inside an island's trees or slabs
+	top = function(index: number): number?
+		local pad = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
+		local model = pad
+		while model and model.Parent and model.Parent.Name ~= "Zones" do
+			model = model.Parent
+		end
+		if model and model:IsA("Model") then
+			local cf, size = model:GetBoundingBox()
+			return cf.Position.Y + size.Y / 2 -- the hand maps' zone models are axis-aligned
+		end
+		return nil
+	end,
 	world = workspace,
 	spawn = task.spawn,
 	wait = task.wait,
