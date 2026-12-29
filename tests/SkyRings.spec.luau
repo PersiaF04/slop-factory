@@ -95,7 +95,10 @@ return function(t)
 	end)
 
 	t.test("the client draws rings where the server judges them and sends PassRing", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		-- The ring trail moved to client/RingsView (#1756 split); init only mounts it.
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(init:find("require(script.RingsView).mount(env)", 1, true) ~= nil, "mounted")
+		local client = fs.readFile("templates/simulator/src/client/RingsView.luau")
 		local server = fs.readFile("templates/simulator/src/server/Rings.luau")
 		for _, needle in
 			{ "SkyRings.spot(spec, anchor, n, i, seed)", "passRing:FireServer(through)" }
