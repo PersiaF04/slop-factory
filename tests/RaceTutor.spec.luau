@@ -24,6 +24,18 @@ return function(t)
 		t.expect(RT.advance(st, "steer") and RT.current(st).id == "ring" and RT.advance(st, "ring"))
 		t.expect(RT.current(st).id == "boost" and RT.advance(st, "boost") and not RT.current(st))
 		t.expect(RT.advance(sk, "skip") and RT.current(sk) == nil)
+		-- #1902 R13: a step that never gets its signal times out — the banner
+		-- suppresses off-course flags while it shows, so it can't sit forever.
+		local tm = RT.new()
+		t.expect(
+			RT.timeout(tm)
+				and RT.current(tm).id == "ring"
+				and RT.timeout(tm)
+				and RT.timeout(tm)
+				and not RT.current(tm),
+			"timeout walks every step and ends the tutorial"
+		)
+		t.expect(not RT.timeout(tm), "a finished tutorial times out nothing")
 	end)
 	t.test("client mounts on Game (never HUD), reuses TutorOverlay, wires signals", function()
 		local mount = fs.readFile("templates/simulator/src/client/RaceMount.luau")
@@ -36,5 +48,9 @@ return function(t)
 		t.expect(m and g and not view:find('"HUD"', 1, true))
 		t.expect(view:find("TutorialSync", 1, true) and view:find('"RaceBoost"', 1, true))
 		t.expect(fly:find("onRaceTutor", 1, true) and rv:find("onRaceTutor", 1, true))
+		t.expect(
+			view:find("STEP_SECS", 1, true) and view:find("RaceTutor.timeout(", 1, true),
+			"steps time out instead of sitting forever"
+		)
 	end)
 end

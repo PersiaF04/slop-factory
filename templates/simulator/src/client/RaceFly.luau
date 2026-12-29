@@ -19,6 +19,8 @@ local UserInputService = game:GetService("UserInputService")
 local RaceFly = {}
 
 RaceFly.YAW, RaceFly.PITCH = 2.0, 1.4 -- rad/s turn caps on keys/stick/mouse (#1902 R12 pace)
+RaceFly.MOUSE_K = 0.006 -- mouse delta px -> virtual stick units (lock-centre steering)
+RaceFly.SPRING = 4 -- /s the mouse's virtual stick springs back to zero
 RaceFly.BANK, RaceFly.DEADZONE = 0.35, 0.15 -- roll into a turn; stick dead zone
 RaceFly.DAMP = 12 -- the turn rate chases its target: eased in and out, never instant
 RaceFly.LEVEL = 1.5 -- /s the pitch pulls back to level while nobody's tilting
@@ -59,6 +61,8 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local pos: Vector3?, base: CFrame? = nil, nil -- the racer's spot and heading
 	local held = { left = 0, right = 0, up = 0, down = 0 }
 	local stickX, stickY = 0, 0 -- the left stick, analog (pad and phone share it)
+	local vstickX, vstickY = 0, 0 -- the mouse's delta-driven virtual stick (R13)
+	local mouseLocked = false -- MouseBehavior.LockCenter while racing on KB+M
 	-- Damped turn rates, the pilot's lateral lag and the kite's lagged roll.
 	local yawV, pitchV, sway, roll = 0, 0, 0, 0
 	-- Stray clock, wrong-way clock (held 2 s, #1902 R12), input clock, grace.
@@ -108,7 +112,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		local s = S.seat(trackP, nextI)
 		local at_ = Vector3.new(s.x, s.y, s.z)
 		pos, base = at_, CFrame.lookAt(at_, cps[nextI])
-		far, wrongT, stickX, stickY, grace = 0, 0, 0, 0, RaceFly.GRACE
+		far, wrongT, stickX, stickY, vstickX, vstickY, grace = 0, 0, 0, 0, 0, 0, RaceFly.GRACE
 		yawV, pitchV, sway, roll = 0, 0, 0, 0 -- no held turn survives a seat
 		snapCam = true -- GO / a re-park re-seats the camera hard, no lerp (#1902 R11)
 	end
@@ -309,6 +313,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			armed = true
 			park()
 			steer(true)
+			if UserInputService.MouseEnabled and Device.read().preferred == "keyboard" then
+				-- Flight-style steering (#1902 R13): the cursor locks to centre and
+				-- the mouse feeds a virtual stick by DELTA — a parked, unfocused or
+				-- corner-sitting cursor can no longer hold a turn forever.
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+				mouseLocked = true
+			end
 		else
 			wantArm = true
 		end
@@ -320,6 +331,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		end
 		armed, live = false, false
 		steer(false)
+		if mouseLocked then -- hand the cursor back on every exit path (#1902 R13)
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			mouseLocked = false
+		end
+		vstickX, vstickY = 0, 0
 		local root0 = rootPart()
 		if root0 then
 			mountRig(root0, false)
@@ -397,6 +413,16 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			stickX = if math.abs(io.Position.X) > RaceFly.DEADZONE then io.Position.X else 0
 			stickY = if math.abs(io.Position.Y) > RaceFly.DEADZONE then io.Position.Y else 0
 		end
+		if mouseLocked and io.UserInputType == Enum.UserInputType.MouseMovement then -- device-check: ignore (lock-centre delta steering)
+			vstickX = math.clamp(vstickX + io.Delta.X * RaceFly.MOUSE_K, -1, 1)
+			vstickY = math.clamp(vstickY + io.Delta.Y * RaceFly.MOUSE_K, -1, 1)
+		end
+	end)
+	UserInputService.WindowFocusReleased:Connect(function()
+		-- A dropped window can hold held/stick values forever (their ending
+		-- events never arrive); zero every channel so the kite flies straight.
+		vstickX, vstickY, stickX, stickY = 0, 0, 0, 0
+		held.left, held.right, held.up, held.down = 0, 0, 0, 0
 	end)
 	RunService.RenderStepped:Connect(function(dt)
 		if wantArm then
@@ -407,19 +433,14 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			local at, face, anchor, rig = pos, base, root, character
 			local speed = S.SPEED * (player:GetAttribute("RaceSpeed") or 1)
 			local cam = workspace.CurrentCamera
-			-- Screen-relative steering (#1902 R12): keys, the stick and the mouse's
-			-- offset from centre all feed ONE -1..1 offset per axis through
-			-- S.mouseTurn's deadzone->cap curve; the rate then eases in and out.
-			local mx, my = 0, 0
-			if UserInputService.MouseEnabled and Device.read().preferred == "keyboard" and cam then
-				local vp = cam.ViewportSize
-				local m = UserInputService:GetMouseLocation()
-				mx = math.clamp((m.X - vp.X / 2) / math.max(1, vp.X / 2), -1, 1)
-				my = math.clamp((m.Y - vp.Y / 2) / math.max(1, vp.Y / 2), -1, 1)
-			end
+			-- Screen-relative steering (#1902 R12/R13): keys, the stick and the
+			-- mouse's springy virtual stick all feed ONE -1..1 offset per axis
+			-- through S.mouseTurn's deadzone->cap curve; the rate eases in and
+			-- out. The stick decays first so no input means no sustained turn.
+			vstickX, vstickY = S.stickDecay(vstickX, vstickY, RaceFly.SPRING, dt)
 			local invY = if _env.invertY and _env.invertY() then -1 else 1
-			local ox = math.clamp(held.left - held.right - stickX - mx, -1, 1)
-			local oy = math.clamp((held.up - held.down + stickY - my) * invY, -1, 1)
+			local ox = math.clamp(held.left - held.right - stickX - vstickX, -1, 1)
+			local oy = math.clamp((held.up - held.down + stickY - vstickY) * invY, -1, 1)
 			local yawT = S.mouseTurn(ox, RaceFly.YAW)
 			local pitchT = S.mouseTurn(oy, RaceFly.PITCH)
 			local dampK = 1 - math.exp(-RaceFly.DAMP * dt)

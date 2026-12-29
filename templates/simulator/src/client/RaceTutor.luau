@@ -7,17 +7,21 @@ RaceTutor.TEXT = table.freeze({
 	boost = "Tap BOOST when charged",
 	skip = "Skip",
 })
+RaceTutor.STEP_SECS = 12 -- a step that never gets its signal advances anyway:
+-- the banner suppresses off-course flags while it shows, so it can't sit forever
 RaceTutor.STEPS = table.freeze({
 	{ id = "steer", text = RaceTutor.TEXT.steer, aim = "nextRing", ["until"] = "steer" },
 	{ id = "ring", text = RaceTutor.TEXT.ring, aim = "nextRing", ["until"] = "ring" },
-	{ id = "boost", text = RaceTutor.TEXT.boost, aim = "raceBoost", ["until"] = "boost" },
-})
+	{ id = "boost", text = RaceTutor.TEXT.boost, ["until"] = "boost" }, -- no aim: the
+	-- arrow/ring over BOOST covered the keep zone in the #1902 R13 capture
+} :: { any })
 function RaceTutor.shouldRun(sync: any): boolean
 	local done = type(sync) == "table" and type(sync.done) == "table" and sync.done.race == true
 	return type(sync) == "table" and sync.active == "race" and not done
 end
 function RaceTutor.new()
-	return { index = 1, skipped = false, done = false }
+	return { index = 1, skipped = false, done = false, t = 0 } -- t: os.clock() of the
+	-- current step's start; the mount resets it and times the step out at STEP_SECS
 end
 function RaceTutor.current(st: any): any?
 	local s = not (st.done or st.skipped) and RaceTutor.STEPS[st.index] or nil
@@ -30,6 +34,16 @@ function RaceTutor.advance(st: any, sig: string): boolean
 	end
 	local s = not (st.done or st.skipped) and RaceTutor.STEPS[st.index] or nil
 	if s and s["until"] == sig then
+		st.index += 1
+		st.done = st.index > #RaceTutor.STEPS
+		return true
+	end
+	return false
+end
+-- The STEP_SECS escape: advance whatever step is showing, signal or not.
+function RaceTutor.timeout(st: any): boolean
+	local s = not (st.done or st.skipped) and RaceTutor.STEPS[st.index] or nil
+	if s then
 		st.index += 1
 		st.done = st.index > #RaceTutor.STEPS
 		return true
@@ -92,7 +106,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	skip.Name, skip.Visible = "RaceTutorSkip", false
 	skip.Text = RaceTutor.TEXT.skip
 	skip.AnchorPoint = Vector2.new(0.5, 0)
-	skip.Position = UDim2.fromScale(0.88, 0.68) -- device-check: ignore (skip chip beside mgTutor pill)
+	skip.Position = UDim2.fromScale(0.51, 0.19) -- device-check: ignore (skip chip beside the raceTutor pill)
 	skip.Size, skip.TextScaled = UDim2.fromScale(0.14, 0.06), true
 	skip.BackgroundColor3 = Color3.fromHex(Theme.base.paper)
 	skip.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "paper"))
@@ -114,6 +128,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 	end
 	env.onRaceTutor = function(ev: string)
 		if eligible and racing and RaceTutor.advance(run, ev) then
+			run.t = os.clock()
 			syncUi()
 		end
 	end
@@ -131,6 +146,7 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 			if racing ~= was then
 				if racing then
 					run, ghostU, lap, nextCp = RaceTutor.new(), 0, st.lap or 1, nxt
+					run.t = os.clock()
 				end
 				syncUi()
 			elseif racing and (st.lap ~= lap or nxt ~= nextCp) then
@@ -140,11 +156,20 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		end
 	end)
 	Run.RenderStepped:Connect(function(dt: number)
-		if eligible and racing and RaceTutor.current(run) ~= nil then
-			ghostU = (ghostU + S.SPEED * 0.95 * dt / lapLen) % 1
-			local a, b =
-				RaceTutor.ghostAt(S, track, ghostU), RaceTutor.ghostAt(S, track, ghostU + 0.01)
-			ghost.CFrame = CFrame.lookAt(toW(a), toW(b))
+		if eligible and racing then
+			local step = RaceTutor.current(run)
+			if step and os.clock() - (run.t or 0) > RaceTutor.STEP_SECS then
+				if RaceTutor.timeout(run) then
+					run.t = os.clock()
+					syncUi()
+				end
+			end
+			if RaceTutor.current(run) ~= nil then
+				ghostU = (ghostU + S.SPEED * 0.95 * dt / lapLen) % 1
+				local a, b =
+					RaceTutor.ghostAt(S, track, ghostU), RaceTutor.ghostAt(S, track, ghostU + 0.01)
+				ghost.CFrame = CFrame.lookAt(toW(a), toW(b))
+			end
 		end
 	end)
 end

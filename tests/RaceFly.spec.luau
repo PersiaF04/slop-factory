@@ -34,11 +34,19 @@ return function(t)
 			"the server bounds the path"
 		)
 		t.expect(fly:find('GetAttribute("RaceSpeed")', 1, true) ~= nil, "the server's multiplier")
-		-- #1902 R12: screen-offset steering — the mouse by its offset from centre,
-		-- keys/stick/thumbstick through the same deadzone->cap curve; no swipes.
+		-- #1902 R12/R13: the mouse locks to centre and steers a delta-fed virtual
+		-- stick that springs to zero — keys/stick share the deadzone->cap curve.
 		t.expect(
-			fly:find("GetMouseLocation()", 1, true) and fly:find("S.mouseTurn(", 1, true),
-			"the mouse steers by its offset from screen centre"
+			fly:find("MouseBehavior.LockCenter", 1, true)
+				and fly:find("UserInputType.MouseMovement", 1, true)
+				and fly:find("WindowFocusReleased", 1, true)
+				and fly:find("S.mouseTurn(", 1, true)
+				and fly:find("S.stickDecay(", 1, true),
+			"lock-centre delta steering into a spring stick"
+		)
+		t.expect(
+			fly:find("GetMouseLocation", 1, true) == nil,
+			"no raw cursor offset: a parked cursor held a turn forever"
 		)
 		t.expect(fly:find("TouchSwipe", 1, true) == nil, "no swipe steering: the left stick steers")
 		t.expect(fly:find("RaceFlyLeft", 1, true) and fly:find("DPadDown", 1, true), "steer binds")

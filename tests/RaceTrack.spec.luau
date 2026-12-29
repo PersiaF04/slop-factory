@@ -249,6 +249,19 @@ return function(t)
 		t.expect(math.abs(R.mouseTurn(0.5, 1.4) - 1.4 * (0.5 - 0.12) / 0.88) < 1e-9, "proportional")
 	end)
 
+	t.test("stickDecay springs the mouse's virtual stick to zero (#1902 R13)", function()
+		local x, y = R.stickDecay(0.8, 0.6, 4, 0.1)
+		t.expect(x ~= nil and x > 0 and x < 0.8 and y > 0 and y < 0.6, "decays toward zero")
+		t.expect(
+			math.abs(math.sqrt(x * x + y * y) - (1 - 0.4)) < 1e-9,
+			"the magnitude drops by rate*dt"
+		)
+		x, y = R.stickDecay(0.3, 0, 4, 0.1)
+		t.expect(x == 0 and y == 0, "inside one step snaps home")
+		x, y = R.stickDecay(0, 0, 4, 0.1)
+		t.expect(x == 0 and y == 0, "zero input stays zero: no sustained turn")
+	end)
+
 	t.test("steer turns at most the asked radians toward the goal", function()
 		local flat = R.steer(p(0, 0, -1), p(0, 0, 1), 0.5)
 		local snap = R.steer(p(0, 0, -1), p(0, 1, 0), 2)

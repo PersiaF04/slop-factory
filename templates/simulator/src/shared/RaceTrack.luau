@@ -252,6 +252,19 @@ function RaceTrack.mouseTurn(off: number, cap: number): number
 	return math.sign(off) * cap * math.min(1, (a - RaceTrack.TURN_DZ) / (1 - RaceTrack.TURN_DZ))
 end
 
+-- The mouse's virtual stick springs home at `rate` studs of magnitude per
+-- second (#1902 R13): zero input means a zero stick, so a hands-off racer
+-- never holds a turn — the old GetMouseLocation offset read (-1,-1) outside
+-- the window and circled forever.
+function RaceTrack.stickDecay(x: number, y: number, rate: number, dt: number): (number, number)
+	local m = math.sqrt(x * x + y * y)
+	if m <= rate * dt then
+		return 0, 0
+	end
+	local k = (m - rate * dt) / m
+	return x * k, y * k
+end
+
 -- The GO / stray-respawn seat (#1902 R11): ~SEAT_BACK studs BEFORE the required
 -- ring along the closed spline — never on or past its gate plane, so a hands-off
 -- racer flies through it and the server counts the pass. Seating ON the gate was
