@@ -2230,6 +2230,7 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
 
