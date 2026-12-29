@@ -606,6 +606,7 @@ local SPECS = {
 	UiWurmWarn = require("./UiWurmWarn.spec"),
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
+	ZoneEndless = require("./ZoneEndless.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
 	ZoneKit = require("./ZoneKit.spec"),
 	ZonePath = require("./ZonePath.spec"),
