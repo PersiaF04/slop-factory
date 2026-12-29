@@ -236,12 +236,12 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 				and not nearJoin
 			then
 				if tree then
-					local h = roll(12, 17) -- studs tall: a board tree, not the map's 70 stud one
+					local high = roll(12, 17) -- studs tall: a board tree, not the map's 70 stud one
 					local t = tree:Clone()
 					t.Name, t.Anchored = "Tree", true
 					t.CanCollide, t.CanQuery, t.CanTouch = false, false, false
-					t.Size = tree.Size * (h / tree.Size.Y)
-					t.CFrame = cf(DefenceWorld.world(rbx, tx, tz, h / 2 - 0.3))
+					t.Size = tree.Size * (high / tree.Size.Y)
+					t.CFrame = cf(DefenceWorld.world(rbx, tx, tz, high / 2 - 0.3))
 						* ang(0, roll(0, 2 * math.pi), 0)
 					t.Parent = model
 					continue
