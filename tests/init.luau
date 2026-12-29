@@ -300,6 +300,7 @@ local SPECS = {
 	PatchworkFlight = require("./PatchworkFlight.spec"),
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
+	DailyTrio = require("./DailyTrio.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	QuestCard = require("./QuestCard.spec"),
 	ActionStack = require("./ActionStack.spec"),

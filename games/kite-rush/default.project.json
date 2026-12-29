@@ -25,6 +25,7 @@
         "Cutscene": { "$path": "../../templates/simulator/src/shared/Cutscene.luau" },
         "CutscenePath": { "$path": "../../templates/simulator/src/shared/CutscenePath.luau" },
         "DailyPick": { "$path": "../../templates/simulator/src/shared/DailyPick.luau" },
+        "DailyTrio": { "$path": "../../templates/simulator/src/shared/DailyTrio.luau" },
         "Defence": { "$path": "../../templates/simulator/src/shared/Defence.luau" },
         "DefenceForks": { "$path": "../../templates/simulator/src/shared/DefenceForks.luau" },
         "DefenceKeys": { "$path": "../../templates/simulator/src/shared/DefenceKeys.luau" },
