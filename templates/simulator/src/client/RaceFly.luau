@@ -180,6 +180,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				-- pilot — it mustn't ride the rig's weld and lag a physics step.
 				pt.Anchored, pt.CanCollide = true, false
 				pt.CanQuery, pt.CanTouch = false, false
+				-- See-through for the LOCAL pilot only: the kite fills the frame
+				-- centre otherwise; peers and bots rig through RaceRigs, opaque.
+				pt.LocalTransparencyModifier = 0.65
 			end
 		end
 		km.Parent = workspace
@@ -212,6 +215,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				b.Width0, b.Width1 = 0.07, 0.07
 				b.Segments = 8
 				b.FaceCamera = true
+				b.Transparency = NumberSequence.new(0.65) -- see-through like the kite
 				b.Parent = bar
 				beams[#beams + 1] = b
 				-- Wind streaks off the wingtips (Lite/reduced-motion drops them).
@@ -628,13 +632,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 					cam.CFrame = CFrame.lookAt(eye, look)
 					introSeen = introSeen or pose.done
 				else
-					-- The chase (#1902 R11+R12/R15): above the kite's plane looking
-					-- just over it — the kite reads small and the course stays open
-					-- ahead. Position and rotation lerp apart so turns stay smooth
-					-- but never lose the glider. FOV still widens with speed.
+					-- The chase (#1902 R11+R12/R15): low behind the kite, which hangs
+					-- see-through in the upper third — the course reads open under it.
+					-- Position and rotation lerp apart so turns stay smooth but never
+					-- lose the glider. FOV still widens with speed.
 					local speedFrac = math.clamp(speed / (S.SPEED * S.BOOST.speed), 0, 1)
-					local eye = at - d * 16 + Vector3.new(0, 9, 0)
-					local look = at + d * 40 + Vector3.new(0, 3, 0)
+					local eye = at - d * 14 + Vector3.new(0, 4, 0)
+					local look = at + d * 50 + Vector3.new(0, 6, 0)
 					local jumped = lastAt ~= nil and (at - (lastAt :: Vector3)).Magnitude > 100
 					if snapCam or jumped or camPos == nil or camLook == nil then
 						camPos, camLook, snapCam = eye, look, false

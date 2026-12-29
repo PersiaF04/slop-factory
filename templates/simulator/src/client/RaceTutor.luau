@@ -84,21 +84,32 @@ function RaceTutor.mount(env: any, remotes: any, pad: BasePart)
 		layer = layer,
 		slim = true, -- one dark line, no dots, no reticle deps (#1902 R15)
 	})
-	-- A kit-styled chip beside the pill: dark face, chalk rim, rounded corner.
+	-- A kit-styled chip hanging off the pill's right end: a 44 px hit button with a
+	-- ~30 px dark chip inside it, one 14 px bold line — no TextScaled (#1902 R15).
 	local skip = Instance.new("TextButton")
 	skip.Name, skip.Visible = "RaceTutorSkip", false
-	skip.Text = RaceTutor.TEXT.skip
-	skip.Position = UDim2.fromScale(0.355, 0.2) -- device-check: ignore (skip chip beside the raceTutor pill)
-	skip.Size, skip.TextScaled = UDim2.fromScale(0.075, 0.05), true
-	skip.BackgroundColor3 = Color3.fromHex(Theme.base.ink)
-	skip.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "ink"))
-	skip.FontFace, skip.Parent = Theme.font("label", Font, Enum), layer
-	Instance.new("UICorner", skip).CornerRadius = UDim.new(0, Theme.radius.small)
+	skip.BackgroundTransparency = 1
+	skip.AnchorPoint = Vector2.new(0, 0.5)
+	skip.Position = UDim2.new(1, 8, 0.5, 0) -- device-check: ignore (8 px right of the pill)
+	skip.Size = UDim2.fromOffset(56, 44) -- device-check: ignore (44 px hit pad, chip inside)
+	skip.Parent = overlay.root
+	Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(44, 44)
+	local chip = Instance.new("Frame")
+	chip.AnchorPoint = Vector2.new(0, 0.5)
+	chip.Position = UDim2.fromScale(0, 0.5) -- device-check: ignore (inside the hit pad)
+	chip.Size = UDim2.new(1, 0, 0, 30) -- device-check: ignore (the chip's own px height)
+	chip.BackgroundColor3 = Color3.fromHex(Theme.base.ink)
+	chip.Parent = skip
+	Instance.new("UICorner", chip).CornerRadius = UDim.new(0, Theme.radius.small)
 	local edge = Instance.new("UIStroke")
 	edge.Color, edge.Thickness = Color3.fromHex(Theme.base.chalk), Theme.stroke.regular
-	edge.Parent = skip
-	Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(44, 44)
-	Instance.new("UITextSizeConstraint", skip).MinTextSize = 14
+	edge.Parent = chip
+	local tag = Instance.new("TextLabel")
+	tag.BackgroundTransparency = 1
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.Text, tag.TextSize = RaceTutor.TEXT.skip, 14
+	tag.TextColor3 = Color3.fromHex(Theme.textOn(Theme.base, "ink"))
+	tag.FontFace, tag.Parent = Theme.font("label", Font, Enum), chip
 	local ghost = Instance.new("Part")
 	ghost.Name, ghost.Anchored, ghost.CanCollide = "RaceTutorGhost", true, false
 	ghost.CastShadow, ghost.Transparency, ghost.Material = false, 0.55, Enum.Material.Neon

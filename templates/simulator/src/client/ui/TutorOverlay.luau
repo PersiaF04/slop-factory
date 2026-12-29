@@ -129,7 +129,7 @@ function TutorOverlay.mount(d: any)
 	new("UIStroke", { Color = hex(tokens.accent), Thickness = Theme.stroke.bold }, ring)
 	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, ring) -- a circle round the target
 
-	local api = {}
+	local api = { root = root } -- root exposed so a caller can hang a chip off the pill
 	local token, following = 0, nil :: any -- the live onFrame connection, if a world target
 	local function track(rect: { x: number, y: number, w: number, h: number })
 		local size = d.layer.AbsoluteSize
