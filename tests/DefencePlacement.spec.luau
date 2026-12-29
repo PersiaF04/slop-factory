@@ -64,6 +64,7 @@ return function(t)
 			gate = function(on)
 				table.insert(gates, on)
 			end,
+			tutorialPad = Defence.TUTORIAL.pad,
 		}, Layout.PADS)
 		return c, tray, function()
 			return shown
@@ -78,6 +79,28 @@ return function(t)
 		t.expect(gates[#gates] == true, "opening enables the Placement context")
 		c.step(Layout.PADS[1].x + 40, Layout.PADS[1].z)
 		t.expect(shown() == nil and gates[#gates] == false, "walking away bails + disables")
+	end)
+	t.test("a tapped pad's tray holds while the player stands far off it", function()
+		local c, _, shown = rig()
+		c.setItems(ITEMS)
+		c.tap(1) -- the overview tap, dozens of studs from the pad
+		-- The old pad-distance check bailed this tray the next Heartbeat — the A06's
+		-- "tray never opened". The leave radius now reads the player's anchor instead.
+		c.step(Layout.PADS[1].x + 200, Layout.PADS[1].z)
+		t.expect(shown() ~= nil, "standing still keeps the tapped tray open")
+		c.step(Layout.PADS[1].x + 260, Layout.PADS[1].z) -- 60 studs off the anchor
+		t.expect(shown() == nil, "walking away from the anchor still bails")
+	end)
+	t.test("the guided run's place and buy steps arm the lit pad's tray", function()
+		local c, _, shown, _, ghosts = rig()
+		c.setItems(ITEMS)
+		c.setState({ step = "place", towers = {} })
+		t.expect(
+			shown() ~= nil and ghosts[#ghosts].pad.id == Defence.TUTORIAL.pad,
+			"the place step opens the tray on the lit pad"
+		)
+		c.setState({ step = "watch", towers = {} }) -- open trays aren't re-armed
+		t.expect(shown() ~= nil, "watch leaves the tray as the player left it")
 	end)
 	t.test(
 		"✓ sends place(uid, padId) on a free pad; an owned pad goes red and swallows it",
