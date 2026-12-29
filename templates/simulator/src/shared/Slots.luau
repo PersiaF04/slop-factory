@@ -175,6 +175,10 @@ defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- picks the board — three tiles with live counts, clear of the centre box.
 local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
 defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
+-- The tower sheet (#1812): bottom-anchored over the tray spot, hugging its rows; a tap
+-- on a placed stand opens it, a sell or despawn slides it back down.
+local defenceUpgrade = slot(0.56, 0.34, 0.5, 0.985, 0.5, 1, 30) -- "DPS 23.1 → 25.2 · Range 20 → 20"
+defenceUpgrade.overlay, defenceUpgrade.group, defenceUpgrade.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
@@ -325,6 +329,7 @@ return {
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	defencePlace = defencePlace,
+	defenceUpgrade = defenceUpgrade,
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgCatch = mgCatch,

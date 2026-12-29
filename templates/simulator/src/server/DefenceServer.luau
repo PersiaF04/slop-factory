@@ -160,6 +160,10 @@ function DefenceServer.start(ctx: any)
 	-- The pad prompt's join, also GoMinigame's `entered` for "defence" (a Go is already a
 	-- join intent; making the player press the prompt after the move takes two presses).
 	local function joinRun(player: Player)
+		local save = ctx.saves.get(player)
+		if save then -- the sheet's fork gate reads this level client-side (#1812)
+			player:SetAttribute("DefenceWarden", MinigameStats.entry(save, "defence").level)
+		end
 		if not solo[player] and ctx.tutorials and ctx.tutorials.enter(player, "defence") then
 			local body = bodies() -- the pad's prompt, first time: a solo guided run
 			local tApi, tRun = DefenceRun.new(DefenceServer.deps(ctx, body, true))
