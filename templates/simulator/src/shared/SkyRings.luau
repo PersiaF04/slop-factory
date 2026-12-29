@@ -49,8 +49,7 @@ SkyRings.SKY = {
 	span = { x = 60, y = 3, z = 30 }, -- half-size of the box the rings wander in
 	reach = 34, -- how far a kite flies from its player (PlayerKites: up to about 33, #1170)
 }
--- The guided first trail uses a quarter-wider pass radius: same course, gentler judgment.
-SkyRings.PRACTICE_SCALE = 1.25
+SkyRings.PRACTICE_SCALE = 1.25 -- guided pass radius: same course, gentler judgment
 
 -- Ring `i` of trail `n` in world studs above `anchor`.
 function SkyRings.spot(spec: Spec, anchor: Ring, n: number, i: number, seed: number): Ring

@@ -1832,8 +1832,7 @@ if Config.rings then
 			local rewards = { { currency = Config.train.currency, amount = amount } }
 			local zone = zoneOf[player] or Config.zones[1].id
 			local critter = rare and SkyRings.critter(Config, zone, math.random())
-			if critter then
-				inventory:add(data, critter)
+			if critter and inventory:add(data, critter) then -- add returns nil when inventory is full
 				table.insert(rewards, { item = Rules.petName(Config, critter) })
 				inventorySync:FireClient(player, data.inventory)
 			end
