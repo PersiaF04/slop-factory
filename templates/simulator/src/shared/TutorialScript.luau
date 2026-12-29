@@ -21,8 +21,9 @@ TutorialScript.STEPS = table.freeze({
 	dive = {
 		S("jump", "Step on the jump pad", "DiveJumpPad", "launch"),
 		S("ring", "Steer through a glowing ring", nil, "ring"),
-		S("flare", "Hold jump to flare before landing", "jumpButton", "flare"),
-		S("land", "Land on the pad for a bonus", "DiveLandPad", "finish"),
+		S("near", "Get ready to open the kite", "DiveTargetPad", "band"),
+		S("flare", "Hold jump to flare before landing", "DiveFlare", "flare"),
+		S("land", "Land on the pad for a bonus", "DiveTargetPad", "finish"),
 	},
 	rings = {
 		S("first", "Fly through the first ring", nil, "ring"),
