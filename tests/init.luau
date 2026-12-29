@@ -312,6 +312,7 @@ local SPECS = {
 	UiQuestNote = require("./UiQuestNote.spec"),
 	UiQuestBoard = require("./UiQuestBoard.spec"),
 	Race = require("./Race.spec"),
+	RaceHud = require("./RaceHud.spec"),
 	RaceView = require("./RaceView.spec"),
 	RaceFly = require("./RaceFly.spec"),
 	RaceCourse = require("./RaceCourse.spec"),

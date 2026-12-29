@@ -4528,11 +4528,11 @@ end
 -- BOOST takes the jump inputs while racing. The server owns progress, places, gems.
 local raceSpec = Rules.minigames(Config).race
 if raceSpec then
-	require(script.RaceView).mount(env, remotes)
 	-- The course streams Persistent (#1630): wait on it before layers.mount and hand
-	-- RaceFly the pad — its CFrame aims the tube the mover flies.
+	-- RaceFly and RaceView the pad — its CFrame aims the tube the mover flies.
 	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
 	local pad = course:WaitForChild("RacePad") :: BasePart
+	require(script.RaceView).mount(env, remotes, pad)
 	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
 	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
 end
