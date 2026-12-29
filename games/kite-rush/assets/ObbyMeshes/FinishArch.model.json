@@ -1,0 +1,47 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "FinishArch",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     20.273,
+     19.98,
+     2.4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       9.99,
+       -0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CollisionFidelity": "Box"
+   }
+  }
+ ]
+}

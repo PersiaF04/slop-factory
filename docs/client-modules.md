@@ -52,7 +52,7 @@ local it mirrors):
 | 1029-1138 | currency pills, `refreshBar` | PillsView |
 | 1139-1180 | perk tree, Train, tap wind, charge ring, jump skin | TrainView |
 | 1181-1256 | Gust Riding: hold-to-pull and gust ribbons | GustView |
-| 1257-1321 | Sky Rings trail | RingsView |
+| 1257-1321 | Sky Rings trail | RingsView (moved) |
 | 1322-1346 | Shop button and its badge | ShopView |
 | 1347-1441 | Journey bar and zone route | JourneyView |
 | 1442-1733 | level bar and Kite Road | LevelView |
@@ -88,7 +88,7 @@ local it mirrors):
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
 | 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
 | 4540-4549 | Patchwork Climb | ObbyView |
-| 4551-4637 | Tangle duel bar | TangleView |
+| 4551-4637 | Tangle duel bar | TangleView (moved) |
 | 4639-4649 | Kite Dive | ui/DiveMount (exists) |
 | 4651-4654 | Critter Defence | DefenceView (exists) |
 | 4656-4711 | onboarding hint, tour, goal hints | TourView |

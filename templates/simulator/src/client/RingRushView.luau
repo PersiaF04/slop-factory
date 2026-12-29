@@ -1,8 +1,9 @@
 --!strict
 -- Ring Rush's course view (#1756 G3, #1815): the ring string drawn in the sky from
 -- (seed, difficulty) — the server holds no ring parts. The intro Sync carries the seed;
--- RingCourse.course(seed, difficulty) lists 20 rings relative to the start hoop
--- (`start()`'s pivot, heading +z). Each ring is a pooled body of SEG small parts plus a
+-- RingCourse.course(seed, difficulty) lists RINGS (40) rings relative to the start hoop
+-- (`start()`'s pivot, heading +z); the pool draws the next LIVE, passed rings' bodies serving
+-- the ones beyond. Each ring is a pooled body of SEG small parts plus a
 -- faint inner disc (the perfect target), facing along the course. Swaying rings drift on
 -- RingCourse.at on the injected game clock, so hit-stop bends them.
 --

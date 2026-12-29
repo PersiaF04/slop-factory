@@ -1,10 +1,9 @@
 --!strict
 -- RaceView (#1756 R2, #1862): mounts the R3 race HUD on the MinigameHub's race sync —
--- RaceHud's lobby/countdown/lap line over the pips and the overtake arrow, RaceBoost's
+-- RaceLobbyCard owns lobby/3-2-1; RaceHud keeps the racing line, RaceBoost's
 -- gust meter + BOOST + ring pops + the slipstream streak, and RaceCard on your result.
 -- While racing, BOOST sits on the jump inputs (a bound action sinks Space/ButtonA from
--- the character's jump); Again / Leave ride MinigameIntent. The 3-2-1 and the lobby's
--- "Race in …" tick locally between the server's one-a-second pushes.
+-- the character's jump); Again / Leave ride MinigameIntent.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -123,8 +122,7 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 		end)
 	end
 
-	-- The sync pushes at most once a second; the lobby and the 3-2-1 tick locally.
-	local phase, ready, countTo = nil, 0, 0
+	local phase = nil
 	local lap, nextCp = 1, 1
 	-- The plaza HUD and menu icons hide for the whole session through PlazaHide
 	-- (init.client), the rule every minigame shares; the race UI lives on Panels.
@@ -134,11 +132,7 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 		end
 		phase = state.phase
 		bind(phase == "racing")
-		if state.countdown then
-			ready, countTo = state.ready or 0, os.clock() + state.countdown
-		end
 		if phase == "lobby" or phase == "count" then
-			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })
 			meter.render(nil)
 		elseif phase == "racing" then
 			hud.render(state)
@@ -165,9 +159,6 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 	RunService.RenderStepped:Connect(function()
 		hud.step(os.clock()) -- the next checkpoint's pip pulses
 		meter.step(os.clock())
-		if (phase == "lobby" or phase == "count") and countTo > os.clock() then
-			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })
-		end
 	end)
 	return {
 		hud = hud,
