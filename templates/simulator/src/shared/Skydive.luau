@@ -25,6 +25,7 @@ export type Spec = {
 Skydive.WANDER = 70
 Skydive.GRACE = 0.5 -- seconds after the drop before samples count (the move replicates)
 Skydive.SLACK = 8 -- studs of replication jitter the speed check allows each sample
+Skydive.PRACTICE_SEED = 605 -- the guided drop's near-straight ring line
 
 local function flat(a: V, b: V): (number, number)
 	local dx, dz = b.x - a.x, b.z - a.z

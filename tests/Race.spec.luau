@@ -63,7 +63,10 @@ return function(t)
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		-- World builders take an Instance parent: `world` is the built table, `world.root` the Model.
 		t.expect(server:find("World.pinata(Config, MapKit, rbx, world.root)", 1, true) ~= nil)
-		t.expect(server:find("World.race(Config, MapKit, rbx, games)", 1, true) ~= nil)
+		t.expect(
+			server:find("World.race(Config, MapKit, rbx, games, raceMeshes)", 1, true) ~= nil,
+			"the race gets the RaceMeshes store"
+		)
 		-- #1862: the new race round on the tube; the steer remote is gone with the lanes.
 		t.expect(
 			server:find('"RaceBoost"', 1, true) ~= nil
