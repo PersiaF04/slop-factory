@@ -243,7 +243,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(io: InputObject)
-		if io.KeyCode == Enum.KeyCode.Thumbstick1 then
+		if io.KeyCode == Enum.KeyCode.Thumbstick1 then -- device-check: ignore (the gamepad stick)
 			stickX = if math.abs(io.Position.X) > RaceFly.DEADZONE then io.Position.X else 0
 			stickY = if math.abs(io.Position.Y) > RaceFly.DEADZONE then io.Position.Y else 0
 		end

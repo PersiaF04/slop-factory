@@ -34,6 +34,21 @@ end
 function RaceTrack.cap(track: Track): number
 	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
 end
+-- Distance from p to the tube's centreline, sampled along the closed spline — the client
+-- leash's per-frame check, so callers can trade steps for speed (#1902 round 5).
+function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
+	local n = steps or RaceTrack.CHECKPOINTS * 8
+	local best = math.huge
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best = d
+		end
+	end
+	return math.sqrt(best)
+end
+
 function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
 	local out = {}
 	for _, t in tracks do
@@ -143,20 +158,6 @@ function RaceTrack.frame(track: Track, u: number): Frame
 		z = right.x * tan.y - right.y * tan.x,
 	}
 	return { at = RaceTrack.at(track, u), tan = tan, right = right, up = up }
-end
-
--- How far `p` sits off the centreline (a coarse spline scan): the return rule's
--- "more than 6 radii off the tube" leg. Back for R9's stray check.
-function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
-	local n, best = steps or RaceTrack.CHECKPOINTS * 4, math.huge
-	for i = 0, n - 1 do
-		local q = RaceTrack.at(track, i / n)
-		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
-		if d < best then
-			best = d
-		end
-	end
-	return math.sqrt(best)
 end
 
 -- Turn `dir` at most `max` radians toward `goal` in their shared plane — the idle
