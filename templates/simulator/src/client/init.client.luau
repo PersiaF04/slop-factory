@@ -20,7 +20,6 @@ local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
-local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -1181,7 +1180,10 @@ require(script.ui.JumpSkin).mount({
 	wait = task.wait,
 })
 -- Gust Riding (#852, spec train.gust): client/GustView holds Train to pull and draws ribbons.
-env.trainButton = trainButton
+env.trainButton, env.hue = trainButton, HUE -- HUE: the menu colour families
+env.settings = function() -- the live Accessibility settings (a sync replaces the table)
+	return settings
+end
 require(script.GustView).mount(env)
 -- Sky Rings (#852 lane D, spec rings): client/RingsView draws the trail and sends PassRing.
 require(script.RingsView).mount(env)
@@ -3728,40 +3730,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- GustCombo (a miss drops it to 0), so every rise is a burst on Train and a short notice.
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local perfects = player:GetAttribute("GustCombo") or 0
-		player:GetAttributeChangedSignal("GustCombo"):Connect(function()
-			local combo = player:GetAttribute("GustCombo") or 0
-			if combo > perfects then
-				local burst = Gust.burst(combo)
-				note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
-				local opts =
-					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
-				Feedback.play(gui, "Perfect", burst.kind, opts)
-				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, not motion.enabled())
-				local camera = workspace.CurrentCamera
-				if edge and camera then
-					local view = camera.ViewportSize
-					local rim = make("Frame", {
-						Name = "WindBurst",
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						ZIndex = 20,
-					}, gui.Parent) -- the screen's edge, not the Stage box's
-					local stroke = make("UIStroke", {
-						Color = Color3.new(1, 1, 1),
-						Thickness = edge.width * math.min(view.X, view.Y),
-						Transparency = 0.2,
-					}, rim)
-					local fade = TweenInfo.new(edge.seconds)
-					game:GetService("TweenService")
-						:Create(stroke, fade, { Transparency = 1 })
-						:Play()
-					task.delay(edge.seconds, rim.Destroy, rim)
-				end
-			end
-			perfects = combo
-		end)
+		require(script.GustView).burst(env) -- the Perfect burst on Train (#1756 split)
 		-- Gust Catch (#888): CatchSync carries your star count; the notice pill shows the window
 		-- countdown and your haul while stars rain.
 	end
