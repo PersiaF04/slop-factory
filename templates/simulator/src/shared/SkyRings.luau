@@ -49,6 +49,8 @@ SkyRings.SKY = {
 	span = { x = 60, y = 3, z = 30 }, -- half-size of the box the rings wander in
 	reach = 34, -- how far a kite flies from its player (PlayerKites: up to about 33, #1170)
 }
+-- The guided first trail uses a quarter-wider pass radius: same course, gentler judgment.
+SkyRings.PRACTICE_SCALE = 1.25
 
 -- Ring `i` of trail `n` in world studs above `anchor`.
 function SkyRings.spot(spec: Spec, anchor: Ring, n: number, i: number, seed: number): Ring
@@ -93,9 +95,10 @@ function SkyRings.flyBy(
 	spec: Spec,
 	run: Run,
 	n: number,
-	kite: Ring,
+	kite: any, -- a Ring table or a Vector3 (the client passes KiteAt straight through)
 	anchor: Ring,
-	seed: number
+	seed: number,
+	wide: any? -- a guided run's pass radius reads wider, as the server judges it
 ): number?
 	if run.trail ~= n then
 		run.trail, run.next = n, 1
@@ -104,8 +107,10 @@ function SkyRings.flyBy(
 		return nil
 	end
 	local spot = SkyRings.spot(spec, anchor, n, run.next, seed)
-	local dx, dy, dz = kite.x - spot.x, kite.y - spot.y, kite.z - spot.z
-	if dx * dx + dy * dy + dz * dz > spec.radius * spec.radius then
+	local x, y, z = kite.x or kite.X, kite.y or kite.Y, kite.z or kite.Z
+	local radius = spec.radius * (if wide then SkyRings.PRACTICE_SCALE else 1)
+	local dx, dy, dz = x - spot.x, y - spot.y, z - spot.z
+	if dx * dx + dy * dy + dz * dz > radius * radius then
 		return nil
 	end
 	run.next += 1

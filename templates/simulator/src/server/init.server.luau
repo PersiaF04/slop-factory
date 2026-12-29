@@ -1821,21 +1821,24 @@ if Config.rings then
 		pay = function(player, breeze, rare)
 			local data = saves.get(player)
 			if not data then
-				return
+				return {}
 			end
-			local shower = {
+			local amount = breeze * (perksOfData(data).goldenBreeze and 2 or 1) -- #976 Golden Breeze
+			economy:apply(player, data, {
 				currency = Config.train.currency,
-				amount = breeze * (perksOfData(data).goldenBreeze and 2 or 1), -- #976 Golden Breeze
+				amount = amount,
 				reason = "Gameplay",
-			}
-			economy:apply(player, data, shower)
+			})
+			local rewards = { { currency = Config.train.currency, amount = amount } }
 			local zone = zoneOf[player] or Config.zones[1].id
 			local critter = rare and SkyRings.critter(Config, zone, math.random())
 			if critter then
 				inventory:add(data, critter)
+				table.insert(rewards, { item = Rules.petName(Config, critter) })
 				inventorySync:FireClient(player, data.inventory)
 			end
 			dropPart(player, data) -- a finished run may drop a Workshop part too
+			return rewards
 		end,
 		roll = math.random,
 	})
@@ -2118,6 +2121,20 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 end)()
 if dive then
 	dive.wire(tutorials)
+end
+if rings then -- the guided first trail scores rings passed and ends on the shared card
+	rings.wire(tutorials, function(player, score)
+		local data = saves.get(player)
+		return data
+			and require(ReplicatedStorage.Simulator.MinigameStats).record(data, {
+				id = "rings",
+				score = score,
+				outcome = "done",
+				spec = { stars = { 3, 4, 5 } },
+			}, os.time())
+	end, function(player, result)
+		(remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(player, result)
+	end)
 end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
