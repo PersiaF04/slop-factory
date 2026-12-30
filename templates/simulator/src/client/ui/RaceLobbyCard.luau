@@ -3,12 +3,14 @@
 local PaperKit = require("./PaperKit")
 local RaceLobbyCard = {}
 RaceLobbyCard.SEATS = 8
+RaceLobbyCard.PAINT_EVERY = 0.2 -- s between countdown repaints (it shows whole seconds)
 RaceLobbyCard.TEXT = table.freeze({
 	bot = "Patchwork Pilot · BOT",
 	fallback = "Sky Race",
 	fill = "0:%02d",
 	go = "GO!",
 	racer = "Racer %d",
+	tod = "Track of the Day · %s",
 })
 local TEXT = RaceLobbyCard.TEXT
 function RaceLobbyCard.clock(phase: string?, left: number): string
@@ -39,15 +41,21 @@ function RaceLobbyCard.new(d: any)
 	local root = k.box(d.layer, K.paper, Theme.radius.large, Theme.stroke.regular)
 	root.Name, root.Visible = "RaceLobbyCard", false
 	d.fit(root, d.slots.raceLobby)
-	local track = at(k.label(root, "heading", K.ink), 0.04, 0.04, 0.6, 0.22)
+	local track = at(k.label(root, "heading", K.ink), 0.04, 0.03, 0.6, 0.19)
 	track.Name, track.TextXAlignment, track.TextTruncate =
 		"Track", rbx.Enum.TextXAlignment.Left, rbx.Enum.TextTruncate.AtEnd
 	local countBox =
-		at(k.box(root, K.accent, Theme.radius.small, Theme.stroke.hairline), 0.68, 0.05, 0.28, 0.2)
+		at(k.box(root, K.accent, Theme.radius.small, Theme.stroke.hairline), 0.68, 0.04, 0.28, 0.19)
 	countBox.Name = "Countdown"
 	local count = at(k.label(countBox, "number", K.ink), 0, 0, 1, 1)
 	count.Name = "Text"
-	local grid = at(k.box(root), 0.04, 0.3, 0.92, 0.66)
+	-- The daily banner over the seats: d.tod names today's pick (RaceTrackOfDay
+	-- until the RaceTrackGen API lands).
+	local tod = at(k.label(root, "label", K.chalk), 0.04, 0.24, 0.92, 0.11)
+	tod.Name, tod.TextXAlignment, tod.TextTruncate =
+		"TrackOfDay", rbx.Enum.TextXAlignment.Left, rbx.Enum.TextTruncate.AtEnd
+	tod.Text = string.format(TEXT.tod, if d.tod then d.tod() else TEXT.fallback)
+	local grid = at(k.box(root), 0.04, 0.36, 0.92, 0.6)
 	grid.Name, grid.BackgroundTransparency = "Seats", 1
 	for i = 1, RaceLobbyCard.SEATS do
 		local cell = k.box(grid, K.kraft, Theme.radius.small, Theme.stroke.hairline)
@@ -67,7 +75,7 @@ function RaceLobbyCard.new(d: any)
 		root.Visible = true
 		track.Text = d.trackName(state.track) or TEXT.fallback
 		count.Text = if go then TEXT.go else RaceLobbyCard.clock(state.phase, state.left or 0)
-		grid.Visible = not go
+		grid.Visible, tod.Visible = not go, not go
 		local seats = RaceLobbyCard.seats(state.ready, state.of)
 		for i = 1, RaceLobbyCard.SEATS do
 			local cell, seat = grid[`Seat{i}`], seats[i]
@@ -97,6 +105,10 @@ function RaceLobbyCard.mount(env: any)
 		trackName = function(id: string?)
 			return id and names[id] or nil
 		end,
+		tod = function()
+			local pick = require(Sim.RaceTrackOfDay).today()
+			return pick and pick.name
+		end,
 	})
 	local phase, ready, trackId, endsAt, racerCount = nil, 0, nil, 0, 0
 	local function paint()
@@ -115,10 +127,20 @@ function RaceLobbyCard.mount(env: any)
 		end
 		paint()
 	end)
-	RunService.RenderStepped:Connect(function()
-		if phase == "lobby" or phase == "count" then
-			paint()
+	-- The countdown shows whole seconds, so a 5 Hz repaint keeps every value right while
+	-- skipping the 55 no-op paints a second a per-frame loop ran (the sync still paints
+	-- on each push).
+	local since = RaceLobbyCard.PAINT_EVERY
+	RunService.RenderStepped:Connect(function(dt)
+		if phase ~= "lobby" and phase ~= "count" then
+			return
 		end
+		since += dt
+		if since < RaceLobbyCard.PAINT_EVERY then
+			return
+		end
+		since = 0
+		paint()
 	end)
 	return card
 end

@@ -3,6 +3,8 @@
 -- box — the critter floats on the panel: a static thumbnail (letter glyph, or an image
 -- when the game ships one), a tilted paper tag carrying the rarity word on its colour,
 -- small equipped and favourite badges, and an outlined xN when the player owns dupes.
+-- tag.frame (#1756) opts the cell into a rounded frame in the rarity's colour with a
+-- gated shine sweep — off under reduced motion or Effects: Lite.
 -- Breathing is a per-cell sway the caller drives on the shared cords loop, gated by
 -- env.motion like the card sails, so a still grid costs nothing.
 --
@@ -24,11 +26,14 @@ export type Env = {
 	on: ((node: any, event: string, fn: any) -> ())?, -- Ui.on; specs inject a recorder
 	countText: string?, -- string-table format for the dupes badge (Rules.HUD_TEXT.copies)
 	cue: any?, -- client/ui/RarityCue: the colour-blind pattern and icon on the tag (#1196)
+	shine: ((cell: any) -> ())?, -- env.idle.shine: the soft band that sweeps the frame (#1756)
+	motion: any?, -- env.motion: the shine attaches only while enabled() (Lite keeps it off)
 }
 
 export type Opts = {
 	name: string,
-	tag: { hex: string, word: string, rarity: string? }, -- rarity colour + word (+ its cue)
+	-- rarity colour + word (+ its cue); frame rounds the cell in that colour (#1756)
+	tag: { hex: string, word: string, rarity: string?, frame: boolean? },
 	equipped: boolean?,
 	favourite: boolean?, -- an "invested" critter (fused or enchanted today)
 	count: number?, -- copies owned; the xN outline shows from 2
@@ -61,6 +66,21 @@ function CritterCell.new(env: Env, opts: Opts): (any, (number, number) -> ())
 	})
 	inst("UIAspectRatioConstraint", { AspectRatio = 1 }, cell) -- square grid cells
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, cell)
+
+	-- The rarity frame (#1756): a rounded border in the tag's colour, swept by a soft shine
+	-- band while motion runs. Under Lite or reduced motion the band is never attached;
+	-- IdleMotion's own check would rest it anyway.
+	if opts.tag.frame then
+		inst("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, cell)
+		inst("UIStroke", {
+			ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border,
+			Color = rbx.Color3.fromHex(opts.tag.hex),
+			Thickness = Theme.stroke.bold,
+		}, cell)
+		if env.shine and (not env.motion or env.motion.enabled()) then
+			env.shine(cell)
+		end
+	end
 
 	-- The floating art: sways on the wind; the badges and hit area never move.
 	local art = inst("Frame", {

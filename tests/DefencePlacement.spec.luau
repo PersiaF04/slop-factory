@@ -3,6 +3,7 @@
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefencePlacement = require("../templates/simulator/src/client/DefencePlacement")
 local Layout = require("../templates/simulator/src/shared/DefenceLayout")
+local Theme = require("../templates/simulator/src/shared/Theme")
 
 return function(t)
 	local fx = {
@@ -138,5 +139,27 @@ return function(t)
 		t.expect(DefencePlacement.padId("DefencePad") == nil, "join slab → nil")
 		t.expect(DefencePlacement.padId("DefenceArena") == nil, "arena → nil")
 		t.expect(DefencePlacement.padId("Baseplate") == nil, "ground → nil")
+	end)
+	t.test("range ring reads tower spec radius, Theme colours, and clears on bail", function()
+		for id, spec in Defence.TOWERS do
+			local ok = DefencePlacement.ring(spec, true, Theme.base)
+			local bad = DefencePlacement.ring(spec, false, Theme.base)
+			t.expect(
+				ok ~= nil and ok.radius == spec.range and ok.diameter == spec.range * 2,
+				`{id} ring matches spec range`
+			)
+			t.expect(ok ~= nil and ok.color == Theme.base.buy, `{id} valid ring uses Theme.buy`)
+			t.expect(
+				bad ~= nil and bad.color == Theme.base.close,
+				`{id} blocked ring uses Theme.close`
+			)
+		end
+		t.expect(DefencePlacement.ring(nil, true, Theme.base) == nil, "missing spec → nil")
+		local c, tray, _, _, ghosts = rig()
+		c.setItems(ITEMS)
+		c.tap(1)
+		t.expect(ghosts[#ghosts].pad ~= nil, "ring active while placing")
+		tray.cancel()
+		t.expect(ghosts[#ghosts].pad == nil, "ring hidden the moment placement ends")
 	end)
 end

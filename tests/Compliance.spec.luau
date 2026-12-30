@@ -9,7 +9,8 @@ local Store = require("../templates/simulator/src/shared/Store")
 -- What each product grant action gives. A new action must be added here, which means
 -- deciding whether it is a paid random item and, if it is, gating it on RandomPolicy.
 local FIXED = { boost = true, crate = true, raidRevive = true, skipHurricane = true }
-local GATED = { extraSpin = "Rules.spinIsPaid(Config) and policy.restricted(player)" }
+-- ProductsServer's api name (#1756) sits in the gate expression the Spin remote runs.
+local GATED = { extraSpin = "Rules.spinIsPaid(Config) and products.policy.restricted(player)" }
 
 -- Off-platform links or asks a player could see (rbxasset:// and rbxassetid:// are Roblox's).
 local OFF = { "https?://", "www%.", "%.com%f[%W]", "%.gg%f[%W]", "discord", "youtube", "tiktok" }

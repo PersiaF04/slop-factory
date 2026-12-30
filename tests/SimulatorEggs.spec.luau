@@ -96,7 +96,7 @@ return function(t)
 		end
 		local meadow = Rules.pityPool(config, "meadow")
 		t.expect(#meadow.rarities == 0 and #meadow.collectibles == 0, "no pity pool to roll")
-		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local server = fs.readFile("templates/simulator/src/server/HatchServer.luau")
 		t.expect(string.find(server, "if #pity.rarities > 0 then", 1, true), "server skips it")
 		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 1, "Legendary above its Rare")
 	end)

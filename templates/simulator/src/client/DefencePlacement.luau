@@ -51,6 +51,7 @@ end
 
 local OPEN_STUDS = 10 -- a pad's 7-stud square plus a step of wiggle
 local LEAVE_STUDS = 24 -- walking this far out closes the tray
+local STEP_EVERY = 0.2 -- s between proximity polls: a tray answering inside 0.2 s reads instant
 
 -- The state machine: d = { tray, fx, send(uid, padId), ghost(pad, card, ok) or
 -- ghost(nil) }. pad rows carry { id, x, z } plateau-local; the mount turns them world.
@@ -147,6 +148,20 @@ DefencePlacement.DRAG_STUDS = 24
 
 function DefencePlacement.dragged(dx: number, dy: number): boolean
 	return dx * dx + dy * dy >= DefencePlacement.DRAG_STUDS ^ 2
+end
+
+-- Ground-projected range ring dimensions and Theme colour from a tower spec.
+function DefencePlacement.ring(spec: { range: number }?, ok: boolean, tokens: any): any?
+	local r: number = (spec and spec.range) or 0
+	if r <= 0 then
+		return nil
+	end
+	return {
+		radius = r,
+		diameter = r * 2,
+		thickness = 0.2,
+		color = if ok then tokens.buy else tokens.close,
+	}
 end
 
 -- The pad id a world part reports, or nil for any other part. The arena builds
@@ -250,15 +265,17 @@ function DefencePlacement.mount(
 			ghostModel:PivotTo(CFrame.new(pos + Vector3.new(0, 2, 0)))
 			ghostModel.Parent = workspaceRoot
 		end
-		local range = Defence.TOWERS[card.id].range
-		ring = Instance.new("Part")
-		ring.Name, ring.Anchored, ring.CanCollide, ring.Transparency =
-			"DefenceRange", true, false, 0.7
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Size = Vector3.new(0.2, range * 2, range * 2)
-		ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
-		ring.Color = if ok then Color3.fromRGB(120, 220, 120) else Color3.fromRGB(230, 90, 90)
-		ring.Parent = workspaceRoot
+		local r = DefencePlacement.ring(Defence.TOWERS[card.id], ok == true, Theme.base)
+		if r then
+			ring = Instance.new("Part")
+			ring.Name, ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch =
+				"DefenceRange", true, false, false, false
+			ring.Transparency, ring.Shape = 0.7, Enum.PartType.Cylinder
+			ring.Size = Vector3.new(r.thickness, r.diameter, r.diameter)
+			ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+			ring.Color = Color3.fromHex(r.color)
+			ring.Parent = workspaceRoot
+		end
 	end
 	local uis = game:GetService("UserInputService")
 	-- The Input Action System context (#1611 steer): "Placement", higher Priority with
@@ -327,7 +344,13 @@ function DefencePlacement.mount(
 	local run: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
 	inv.OnClientEvent:Connect(c.setItems)
 	run.OnClientEvent:Connect(c.setState)
-	game:GetService("RunService").Heartbeat:Connect(function()
+	local sinceStep = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+		sinceStep += dt
+		if sinceStep < STEP_EVERY then
+			return
+		end
+		sinceStep = 0
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 		local a = root and arena()
 		if a then

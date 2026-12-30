@@ -313,4 +313,86 @@ return function(t)
 		t.expect(popped, "the kill pop and its sound sit over the arena's seam")
 		t.expect(beamed, "the volley beam ends are on the arena too")
 	end)
+
+	t.test("tower hit flash pulses on hp drop, releases after FLASH_SECONDS", function()
+		t.expect(DefenceFx.flashActive(0, 0) and DefenceFx.flashActive(0, 0.11), "flash active")
+		t.expect(
+			not DefenceFx.flashActive(0, DefenceFx.FLASH_SECONDS)
+				and not DefenceFx.flashActive(nil, 0),
+			"ended"
+		)
+		local rbx, made = fakeRbx()
+		local parent, stand, pending = rbx.Instance.new("Folder"), { tower = "u1" }, {}
+		local ex, ez = DefenceLayout.at("main", 12)
+		local fx = DefenceFx.mount({}, {
+			rbx = rbx,
+			parent = parent,
+			fx = pool(rbx),
+			layout = DefenceLayout,
+			towerSpec = Defence.TOWERS,
+			towerAdornee = function(uid)
+				return if uid == "u1" then stand else nil
+			end,
+			delay = function(_, fn)
+				table.insert(pending, fn)
+			end,
+		})
+		local towers = { { seq = 1, uid = "u1", towerId = "thunder_ray", x = ex + 4, z = ez } }
+		local function push(hp: number)
+			fx.render({
+				phase = "wave",
+				lives = 20,
+				wave = 1,
+				enemies = { { id = 1, typeId = "scout", d = 12, hp = hp, maxHp = 20 } },
+				towers = towers,
+			})
+		end
+		push(20)
+		push(10)
+		local towerHl
+		for _, o in made do
+			if o.ClassName == "Highlight" and o.Adornee == stand then
+				towerHl = o
+			end
+		end
+		t.expect(towerHl and towerHl.FillColor == DefenceFx.VOLLEY.thunder_ray.color, "flashed")
+		for _, fn in pending do
+			fn()
+		end
+		t.expect(towerHl.Parent == nil and towerHl.Adornee == nil, "tower flash released")
+	end)
+
+	t.test("drone death bursts scale for bosses and skip on env.motion.lite()", function()
+		t.expect(DefenceFx.burstCount(false, false) == 4 and DefenceFx.burstCount(true, false) == 8)
+		t.expect(DefenceFx.burstCount(true, true) == 0, "lite skips bursts")
+		for _, lite in { true, false } do
+			local rbx, made = fakeRbx()
+			local liteFn = function()
+				return lite
+			end
+			local fx = DefenceFx.mount({ motion = { lite = liteFn } }, {
+				rbx = rbx,
+				parent = rbx.Instance.new("Folder"),
+				fx = pool(rbx, false),
+				layout = DefenceLayout,
+				towerSpec = Defence.TOWERS,
+				delay = function() end,
+			})
+			fx.render({
+				phase = "wave",
+				lives = 20,
+				wave = 5,
+				enemies = {
+					{ id = 1, typeId = "walker", d = 4, hp = 10, maxHp = 500, boss = true },
+				},
+				towers = {},
+			})
+			fx.render({ phase = "wave", lives = 20, wave = 5, enemies = {}, towers = {} })
+			local emitted = 0
+			for _, o in made do
+				emitted += if o.ClassName == "ParticleEmitter" then (o.emitted or 0) else 0
+			end
+			t.expect(emitted == (if lite then 0 else 8), `lite={lite}: emitted {emitted}`)
+		end
+	end)
 end

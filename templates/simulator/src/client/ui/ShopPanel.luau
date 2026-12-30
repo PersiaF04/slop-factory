@@ -65,11 +65,11 @@ function ShopPanel.mount(env: any, o: any)
 		for name, b in tabs do
 			local on = name == shop.tab
 			local hue = r.Color3.fromHex(ShopPanel.HUE[name] or "#8a5cff")
-			b.BackgroundColor3 = hue -- every tab its full bright colour; a white ring marks the open one
-			local ring = b:FindFirstChild("OnRing") or r.Instance.new("UIStroke")
-			ring.Name, ring.ApplyStrokeMode, ring.Color =
-				"OnRing", r.Enum.ApplyStrokeMode.Border, r.Color3.new(1, 1, 1)
-			ring.Thickness, ring.Enabled, ring.Parent = 4, on, b
+			b.BackgroundColor3 = hue -- every tab its full bright colour; chalk underlines the open one
+			local line = b:FindFirstChild("TabLine")
+			if line then
+				line.Visible = on
+			end
 			b.BackgroundTransparency = if on then 0 else 0.12
 			b.TextColor3 = r.Color3.new(1, 1, 1)
 			if not b:FindFirstChild("Ink") then
@@ -102,6 +102,15 @@ function ShopPanel.mount(env: any, o: any)
 		local edge = r.Instance.new("UIStroke") -- the cut edge of the paper tab
 		edge.ApplyStrokeMode, edge.Color = r.Enum.ApplyStrokeMode.Border, hex("ink")
 		edge.Thickness, edge.Parent = tk.stroke.regular, b
+		local line = r.Instance.new("Frame") -- the chalk underline marking the open tab (#1756)
+		line.Name, line.Visible, line.ZIndex = "TabLine", false, 14
+		line.AnchorPoint = r.Vector2.new(0.5, 1)
+		line.Position = UDim2.new(0.5, 0, 1, -4) -- device-check: ignore (under the tab's label)
+		line.Size = UDim2.new(0.5, 0, 0, 4)
+		line.BackgroundColor3, line.BorderSizePixel = hex("chalk"), 0
+		local lineRound = r.Instance.new("UICorner")
+		lineRound.CornerRadius, lineRound.Parent = r.UDim.new(1, 0), line
+		line.Parent = b
 		local badge = r.Instance.new("TextLabel")
 		badge.Name, badge.Visible, badge.ZIndex = "Badge", false, 14
 		badge.AnchorPoint, badge.Position = r.Vector2.new(0.5, 0.5), UDim2.new(1, -4, 0, 4) -- device-check: ignore (a corner badge on its tab)

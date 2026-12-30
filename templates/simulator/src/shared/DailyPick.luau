@@ -7,6 +7,8 @@ DailyPick.TEXT = table.freeze({
 	title = "Daily Picks", kite = "Daily Kite", track = "Track of the Day",
 	play = "Play", race = "Race", soon = "Soon", lvl = "Lv %d · %s",
 	reset = "Resets in %s", best = "Friends' best: %s · %s", empty = "Friends' best: —",
+	streak = "Streak day %d", claim = "Claim", claimed = "Claimed",
+	today = "Today: +%s", tomorrow = "Tomorrow: +%s",
 })
 local function toDay(day: number | string): number
 	if type(day) == "number" then

@@ -66,6 +66,25 @@ return function(t)
 		t.expect(r.get("RaceCard").Visible == false, "hide drops it")
 	end)
 
+	t.test("the personal-best line renders, accents a new best and hides without one", function()
+		local r = rig()
+		r.card.result({ place = 2, time = 92.4, gap = 3.6, best = 88.2 })
+		t.expect(r.get("Best").Visible, "the PB line shows")
+		t.expect(r.get("Best").Text == "Best 1:28.20", "the saved best")
+		t.expect(
+			r.get("Best").TextColor3 ~= r.get("Again").BackgroundColor3,
+			"a standing best stays in ink"
+		)
+		r.card.result({ place = 1, time = 88.2, gap = -0.6, best = 88.2, newBest = true })
+		t.expect(r.get("Best").Text == "Best 1:28.20", "the PB updates when beaten")
+		t.expect(
+			r.get("Best").TextColor3 == r.get("Again").BackgroundColor3,
+			"a new best goes accent"
+		)
+		r.card.result({ place = 5, time = 0, tip = "ran out of time" })
+		t.expect(not r.get("Best").Visible, "no recorded best hides the line")
+	end)
+
 	t.test("the medal hero, the paid prize and the device-scale text (#1862)", function()
 		local r = rig(1) -- mount before the device settles; the render lifts it
 		r.st.scale = 1.7 -- the tablet scale (#1914: a captured scale floors at mount)

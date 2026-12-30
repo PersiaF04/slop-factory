@@ -103,6 +103,10 @@ function FxPool.new(env: Env)
 		return live[kind] or 0
 	end
 
+	-- True on Effects: Lite only, so a module without a Motion handle (DefenceFx's pooled
+	-- volley Beams) can drop its juice under the same gate that withholds highlights.
+	fx.lite = env.motion.lite
+
 	-- A one-shot burst of at most BUDGET.particles; none under reduced motion or Lite.
 	function fx.particles(emitter: any, count: number): number
 		local n = if env.motion.enabled()
