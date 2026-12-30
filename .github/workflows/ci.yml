@@ -51,7 +51,26 @@ jobs:
               --ignore="**/vendor/**" --sourcemap=sourcemap.json src)
           done
       - name: Test
-        run: lune run tests
+        # pipefail is the default run shell on ubuntu runners; lune's exit code stays authoritative.
+        run: lune run tests 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+      - name: Slowest spec suites
+        # Best-effort job summary of the 10 slowest specs from the TIME lines tests/init.luau prints.
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/test-output.log"
+          {
+            echo "### Slowest spec suites"
+            echo
+            if [ -f "$LOG" ] && grep -q '^TIME ' "$LOG"; then
+              echo "| # | Suite | Time (s) |"
+              echo "| --- | --- | --- |"
+              grep '^TIME ' "$LOG" | sed -E 's/^TIME (.*): ([0-9.]+)s$/\2|\1/' \
+                | sort -t'|' -k1,1 -rn | head -10 \
+                | awk -F'|' '{printf "| %d | %s | %s |\n", NR, $2, $1}'
+            else
+              echo "No spec timings captured (tests may have failed before printing TIME lines)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Market brief staleness
         # Warns when docs/market/market.yaml's as_of is over 45 days old, fails at 90 (#294).
         run: lune run tools/factory market
