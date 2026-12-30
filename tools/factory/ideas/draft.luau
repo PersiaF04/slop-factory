@@ -55,9 +55,9 @@ local function remake(value: any, key: any, roll: () -> number, factor: number):
 	local copy = {}
 	for _, childKey in keys do
 		local child = value[childKey]
-		-- Pass perks and grants are tuned against framework limits, so they keep their numbers.
-		copy[childKey] =
-			remake(child, childKey, roll, if childKey == "monetization" then 1 else factor)
+		-- Pass perks, grants and Atlas episodes (#1756) are tuned, so they keep their numbers.
+		local keep = childKey == "monetization" or childKey == "atlas"
+		copy[childKey] = remake(child, childKey, roll, if keep then 1 else factor)
 	end
 	if type(value.id) == "string" and type(value.name) == "string" then
 		copy.name = `{word(roll)} {word(roll)}`

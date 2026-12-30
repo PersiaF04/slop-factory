@@ -68,7 +68,13 @@ return function(t)
 		})
 		t.expect(next(schema:fresh().minigames) == nil, "fresh")
 		local data = schema:load({ _version = 6, rebirths = 2, tutorials = { race = true } }) :: any
-		t.expect(data._version == 7 and data.rebirths == 2 and data.tutorials.race, "kept")
+		t.expect(
+			data._version == Config.saveVersion and data.rebirths == 2 and data.tutorials.race,
+			"kept"
+		)
 		t.expect(type(data.minigames) == "table" and next(data.minigames) == nil, "empty table")
+		t.expect(data.atlas.at == 1 and next(data.atlas.stars) == nil, "v8: Sky Atlas level 1")
+		local v7 = schema:load({ _version = 7, atlas = { at = 9, stars = { ["1"] = 3 } } }) :: any
+		t.expect(v7.atlas.at == 9 and v7.atlas.stars["1"] == 3, "an existing atlas is kept")
 	end)
 end

@@ -10,7 +10,7 @@ local CONFIG = { train = { currency = "Breeze" }, event = EVENT }
 
 local function make(shields: number?)
 	RAID.shields = shields or 1
-	local paid, log = {}, {}
+	local paid, log, attr, left = {}, {}, {}, {}
 	local raid = Raid.new(CONFIG, Rules, {
 		players = function()
 			return { ana, bo }
@@ -33,8 +33,17 @@ local function make(shields: number?)
 		publish = function(p, state)
 			log.state, log[p.Name], log.sends = state, state, (log.sends or 0) + 1
 		end,
+		session = { -- shared/MinigameSession's shape, recorded per player
+			enter = function(player, id)
+				attr[player] = id
+			end,
+			leave = function(player, id)
+				attr[player] = nil
+				left[player] = id -- the guarded leave takes the game's id (#1939)
+			end,
+		},
 	})
-	return raid, paid, log
+	return raid, paid, log, attr, left
 end
 
 return function(t)
@@ -85,6 +94,27 @@ return function(t)
 			raid.tap(bo, 1, false, 10 + i)
 		end
 		t.expect(log[2] == "won 2" and paid["ana:Static"] == 100, "the win pays the revived")
+	end)
+	t.test("joining marks the session; the raid's end or a drop clears it", function()
+		local raid, _, _, attr = make(2)
+		raid.tap(ana, 1, false, 10)
+		t.expect(attr[ana] == "raid", "the first tap marks the raider")
+		raid.rejoin(bo)
+		t.expect(attr[bo] == "raid", "a revived raider marks too")
+		raid.forget(bo)
+		t.expect(not attr[bo], "a drop clears the mark")
+		for i = 2, 4 do
+			raid.tap(ana, 1, false, 10 + i)
+		end
+		for i = 1, 4 do
+			raid.tap(ana, 2, false, 20 + i)
+		end
+		t.expect(not attr[ana], "the last shield down ends every mark")
+		-- A raid that times out unmarks too.
+		local raid2, _, _, attr2 = make(2)
+		raid2.tap(ana, 1, false, 10)
+		raid2.tick(120)
+		t.expect(not attr2[ana], "a lost raid clears the mark")
 	end)
 	t.test("RaidSync batches taps: one sync a second, with the party and your rank", function()
 		local raid, _, log = make(3)
