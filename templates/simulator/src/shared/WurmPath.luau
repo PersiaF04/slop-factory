@@ -6,10 +6,18 @@
 local WurmPath = {}
 
 WurmPath.CENTRE = { 0, 750 } -- the dune place's breach pit (DuneWorld.REGIONS.breachPit)
+WurmPath.PIT = { radius = 140, up = 60 } -- its bowl: a sphere's cap carved from the sand
 WurmPath.SPEED = 0.12 -- radians a second around the island
 WurmPath.RING_ORBIT, WurmPath.RING_SPIN = 12, 1.6 -- ring distance from the head, radians/s
 WurmPath.SEGMENT = 0.6 -- seconds of path between body segments (about 8 studs)
 WurmPath.SEGMENTS = 14
+
+-- The ground's height at (x, z): the pit's bowl, else the sand at y = 0.
+function WurmPath.floor(x: number, z: number): number
+	local p, pit = WurmPath.CENTRE, WurmPath.PIT
+	local d2 = (x - p[1]) ^ 2 + (z - p[2]) ^ 2
+	return if d2 < pit.radius ^ 2 - pit.up ^ 2 then pit.up - math.sqrt(pit.radius ^ 2 - d2) else 0
+end
 
 -- The head at `now` for the eruption with `seed` (its window index): 95-125 studs out from CENTRE,
 -- height 15-75 studs, a different start angle and wave each eruption.
