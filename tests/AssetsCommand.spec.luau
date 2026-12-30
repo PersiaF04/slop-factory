@@ -27,7 +27,10 @@ return function(t)
 				return { ok = true, statusCode = 200, body = "mp3" }
 			end
 			nextId += 1
-			table.insert(uploads, string.match(options.body, 'filename="([^"]+)"'))
+			table.insert(
+				uploads,
+				string.match(options.body, 'name="fileContent"; filename="([^"]+)"')
+			)
 			return {
 				ok = true,
 				statusCode = 200,
@@ -57,7 +60,10 @@ return function(t)
 	t.test("keeps ids the spec has and uploads only the missing ones", function()
 		local uploads = {}
 		local function request(options)
-			table.insert(uploads, string.match(options.body, 'filename="([^"]+)"'))
+			table.insert(
+				uploads,
+				string.match(options.body, 'name="fileContent"; filename="([^"]+)"')
+			)
 			return {
 				ok = true,
 				statusCode = 200,
@@ -85,7 +91,7 @@ return function(t)
 	t.test("committed store art wins over a drawing; scenes wait for theirs (#1568)", function()
 		local sent = {}
 		local function request(options)
-			local name = string.match(options.body, 'filename="([^"]+)"')
+			local name = string.match(options.body, 'name="fileContent"; filename="([^"]+)"')
 			sent[name] = string.match(options.body, "\r\n\r\n(ART:%w+)\r\n")
 			return {
 				ok = true,

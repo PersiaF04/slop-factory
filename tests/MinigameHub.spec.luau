@@ -44,7 +44,7 @@ return function(t)
 				return 1000000
 			end,
 		})
-		hub.register("rings", { stars = { 10, 20, 30 } })
+		hub.register("rings", { stars = { 10, 20, 30 }, card = true })
 		local p = player(7)
 		t.expect(hub.begin(p, "rings"), "joins")
 		t.expect(
@@ -60,6 +60,7 @@ return function(t)
 			{ score = 25, outcome = "win", rewards = { { currency = "Breeze", amount = 50 } } }
 		)
 		t.expect(result and result.stars == 2 and result.newBest, "two stars, a first best")
+		t.expect(result.card == true, "the shared card only when the game opts in")
 		t.expect(save.minigames.rings.plays == 1, "the save records the run")
 		t.expect(#paid == 1 and paid[1].amount == 50, "the reward pays")
 		t.expect(
@@ -78,11 +79,20 @@ return function(t)
 		hub.finish(p, "rings", { score = 9, metrics = { time = 41 } })
 		t.expect(heard[1] == p and heard[2] == "rings" and heard[3] == 41, "the run")
 		t.expect(pushes[#pushes][2].atlas.stars == 3, "its answer is on the result")
+		-- A game that ends its own runs (the obby, E3) reads its level and reports through it.
+		t.expect(hub.params(p, "obby") == nil, "no params before the Atlas hands them over")
+		hub.onFinish(function(_, id)
+			return id
+		end, function(who, id)
+			return { who = who, id = id }
+		end)
+		t.expect(hub.params(p, "obby").id == "obby", "the level's params")
+		t.expect(hub.report(p, "obby", {}) == "obby", "the report reaches the listener")
 	end)
 	t.test(
 		"the result card's Again restarts through the game and Leave clears the session",
 		function()
-			local pushes, again, left = {}, 0, 0
+			local pushes, again, left, exits = {}, 0, 0, 0
 			local hub = MinigameHub.new({
 				session = MinigameSession,
 				stats = MinigameStats,
@@ -94,6 +104,9 @@ return function(t)
 				end,
 				now = function()
 					return 0
+				end,
+				exit = function()
+					exits += 1
 				end,
 			})
 			hub.register("rings", {
@@ -117,7 +130,7 @@ return function(t)
 			hub.finish(p, "rings", { score = 6 })
 			hub.intent(p, "leave")
 			t.expect(
-				MinigameSession.active(p) == nil and left == 1,
+				MinigameSession.active(p) == nil and left == 1 and exits == 1,
 				"Leave clears and tells the game"
 			)
 			t.expect(pushes[#pushes][2].phase == "closed", "the client hears closed")

@@ -1,0 +1,10 @@
+{
+	"title": "Gust Catch / Starfall entry",
+	"setup": [
+		{"name": "Go gust", "datamodel": "Client", "luau": "return go(\"gust\")"}
+	],
+	"assert": [
+		{"name": "server root near CatchSpawn", "datamodel": "Server", "luau": "return near(\"CatchSpawn\", 40)"}
+	],
+	"wait": 3
+}

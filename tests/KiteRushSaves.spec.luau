@@ -6,9 +6,9 @@ local fs = require("@lune/fs")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Spec = require("../tools/factory/spec")
 
--- 5 through the rename; v6-v8 add new blocks only (tutorials, minigames, the Sky Atlas #1756),
--- which KiteRushSaveSafety migrates from every shipped save.
-local SAVE_VERSION = 8
+-- 5 through the rename; v6-v10 add new blocks only (tutorials, minigames, the Sky Atlas,
+-- the generated-zone reach, race laps, #1756), which KiteRushSaveSafety migrates from every save.
+local SAVE_VERSION = 10
 -- Every zone and critter id Kite Rush shipped with, as a save stores them: { id, rarity, zone }.
 local ZONES = {
 	"meadow",
@@ -91,7 +91,7 @@ return function(t)
 	local text = fs.readFile("games/kite-rush/spec.yaml")
 	local spec = Spec.parse(text, "simulator")
 
-	t.test("kite-rush saves: the save version is unchanged, so no migration runs", function()
+	t.test("kite-rush saves: the save version is the one these ids were checked at", function()
 		t.expect(spec.saveVersion == SAVE_VERSION, `saveVersion {spec.saveVersion}`)
 	end)
 

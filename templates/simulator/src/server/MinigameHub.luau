@@ -9,6 +9,7 @@ local MinigameHub = {}
 
 export type Spec = {
 	stars: { number }?, -- the score thresholds for 1, 2, 3 stars
+	card: boolean?, -- true plays the shared ResultCard (a game with its own card leaves it off)
 	again: ((player: any) -> ())?, -- start another run (the card's Again)
 	leave: ((player: any) -> ())?, -- the game's own cleanup when a player leaves its session
 }
@@ -21,6 +22,7 @@ export type Deps = {
 	board: ((id: string, week: number) -> any?)?, -- the weekly board (framework Leaderboards)
 	defer: ((fn: () -> ()) -> ())?, -- task.spawn: board writes yield
 	now: () -> number, -- os.time
+	exit: ((player: any, id: string) -> ())?, -- any session exit (tutorial cleanup)
 }
 
 function MinigameHub.new(deps: Deps)
@@ -45,8 +47,18 @@ function MinigameHub.new(deps: Deps)
 	end
 
 	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
-	function api.onFinish(fn: (player: any, id: string, run: any) -> any?)
-		listener = fn
+	-- `params` (AtlasServer.params) lets a game outside the hub read its pending level's knobs.
+	local paramsOf: ((player: any, id: string) -> any?)? = nil
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?, params: any?)
+		listener, paramsOf = fn, params
+	end
+
+	-- For a game that ends its runs itself (the obby): its level's params, and its report.
+	function api.params(player: any, id: string): any?
+		return if paramsOf then paramsOf(player, id) else nil
+	end
+	function api.report(player: any, id: string, run: any): any?
+		return if listener then listener(player, id, run) else nil
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.
@@ -85,13 +97,14 @@ function MinigameHub.new(deps: Deps)
 		if not (cur and cur.id == id and data) then
 			return nil
 		end
-		local spec = specs[id] or {}
+		local spec: Spec = specs[id] or {}
 		local result = deps.stats.record(
 			data,
 			{ id = id, score = run.score, outcome = run.outcome, spec = spec },
 			deps.now()
 		)
 		result.rewards = run.rewards or {}
+		result.card = spec.card == true
 		for _, reward in result.rewards do
 			if deps.pay then
 				deps.pay(player, data, reward)
@@ -126,6 +139,9 @@ function MinigameHub.new(deps: Deps)
 			local spec = specs[cur.id]
 			if spec and spec.leave then
 				spec.leave(player)
+			end
+			if deps.exit then
+				deps.exit(player, cur.id)
 			end
 			sync(player, cur.id, "closed")
 		end
