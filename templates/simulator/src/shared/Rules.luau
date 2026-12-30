@@ -500,13 +500,52 @@ function Rules.eggPool(config: any, eggId: string): any
 end
 
 -- Roll sources and their odds tables, one per egg, for the paid-random-items gate
--- (tests/OddsGate.spec).
+-- (tests/OddsGate.spec). Each event egg rolls on its own percentage table (`percent`);
+-- the wheel's prizes are a source too once extra spins sell for Robux. `ui` names the
+-- client surface that discloses the source's odds before the player pays.
 function Rules.rollSources(config: any): { any }
 	local paid, sources = Rules.isPaid(config, config.egg.currency), {}
 	for _, egg in Rules.eggs(config) do
 		local rarities = Rules.eggPool(config, egg.id).rarities
-		table.insert(sources, { name = egg.name, rarities = rarities, paid = paid })
+		table.insert(
+			sources,
+			{ name = egg.name, rarities = rarities, paid = paid, ui = "OddsShelf" }
+		)
 	end
+	-- Event critter eggs (EventEgg): the hub event's odds are on the OddsShelf; a place
+	-- event's are in that place's own shop (DuneStore).
+	local eventEggs = {}
+	if config.event and config.event.egg then
+		table.insert(eventEggs, { event = config.event, ui = "OddsShelf" })
+	end
+	for _, event in config.events or {} do
+		if event.egg then
+			table.insert(eventEggs, { event = event, ui = "DuneStore" })
+		end
+	end
+	for _, each in eventEggs do
+		local rarities = {}
+		for _, critter in each.event.egg.critters do
+			table.insert(rarities, { name = critter.name, weight = critter.odds })
+		end
+		table.insert(sources, {
+			name = each.event.egg.name,
+			rarities = rarities,
+			paid = Rules.isPaid(config, each.event.currency),
+			percent = true,
+			ui = each.ui,
+		})
+	end
+	local prizes = {}
+	for _, prize in Rules.SPIN.prizes do
+		table.insert(prizes, { name = prize.name, weight = prize.weight })
+	end
+	table.insert(sources, {
+		name = "Daily Spin",
+		rarities = prizes,
+		paid = Rules.spinIsPaid(config),
+		ui = "DailySpin.rows",
+	})
 	return sources
 end
 
