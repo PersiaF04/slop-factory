@@ -161,7 +161,13 @@ end
 
 -- The Roblox mount: inventory + run sync, pads off the arena pivot, ghost critter and
 -- range ring parts, character step polling and pad taps from the overview camera.
-function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Instance)
+-- `onTower(uid)` is the upgrade sheet's open hook (#1812), called for DefenceTower_ hits.
+function DefencePlacement.mount(
+	env: any,
+	remotes: Instance,
+	workspaceRoot: Instance,
+	onTower: ((uid: string) -> ())?
+)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Config = require(Sim.Theme), require(Sim.Slots), require(Sim.Config)
@@ -172,6 +178,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		require(Sim.Rules),
 		require(Sim.Icons)
 	local IconArt = require(script.Parent.ui.IconArt)
+	local Upgrade = require(script.Parent.ui.DefenceUpgrade)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local rbx, me = env.rbx, game:GetService("Players").LocalPlayer
 	local drag: any = nil -- { i, x, y, moved } — a tile pull, seeded by the tap dep below
@@ -191,6 +198,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 			).frame
 		end,
 		text = Defence.TEXT.tray,
+		equip = env.openCritters, -- the empty row's button: the Critters panel (#1893)
 		tap = function(button: any, fn: () -> ())
 			button.Activated:Connect(fn)
 			button.InputBegan:Connect(function(io: InputObject)
@@ -345,7 +353,11 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		local id = if type(attr) == "number"
 			then attr
 			else inst and DefencePlacement.padId(inst.Name)
-		if id then
+		-- A placed stand is `DefenceTower_<uid>`; the hit goes to the sheet, not a pad.
+		local uid = inst and Upgrade.uidOf(inst.Name)
+		if uid and onTower then
+			onTower(uid)
+		elseif id then
 			c.tap(id)
 		end
 	end)

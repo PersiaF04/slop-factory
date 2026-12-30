@@ -181,4 +181,37 @@ return function(t)
 		})
 		t.expect(not v.ForkRow.Visible and v.Upgrade.Visible, "forked towers go back to upgrade")
 	end)
+	t.test("uidOf maps DefenceTower_ stands; stateOf shapes the render row", function()
+		t.expect(
+			Sheet.uidOf("DefenceTower_abc123") == "abc123"
+				and Sheet.uidOf("BuildPad3") == nil
+				and Sheet.uidOf("DefenceTower_") == nil,
+			"uidOf: stand names only"
+		)
+		local st = Sheet.stateOf({
+			seq = 4,
+			towerId = "thunder_ray",
+			level = 2,
+			fork = "needle",
+			mode = "first",
+			spent = 140,
+			owner = {},
+			uid = "abc123",
+		}, 500, 0.5, 2)
+		t.expect(
+			st.towerId == "thunder_ray"
+				and st.level == 2
+				and st.fork == "needle"
+				and st.mode == "first"
+				and st.spent == 140
+				and st.breeze == 500
+				and st.bonus == 0.5
+				and st.warden == 2,
+			"stateOf: tower fields plus breeze/bonus/warden"
+		)
+		t.expect(
+			st.seq == nil and st.uid == nil and st.owner == nil,
+			"stateOf drops wire-only fields"
+		)
+	end)
 end
