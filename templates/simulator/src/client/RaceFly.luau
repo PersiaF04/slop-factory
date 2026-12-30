@@ -197,7 +197,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		weld.Part0, weld.Part1, weld.Parent = root, bar, bar
 		bar.Parent = root.Parent -- inside the rig: PivotTo carries it rigidly
 		local prim = km.PrimaryPart or km:FindFirstChildWhichIsA("BasePart", true)
-		local beams = {}
+		local beams, streaks = {}, {}
 		if prim then
 			local span = 4
 			pcall(function()
@@ -236,10 +236,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 						NumberSequenceKeypoint.new(1, 1),
 					})
 					tr.Parent = prim
+					table.insert(streaks, tr)
 				end
 			end
 		end
-		rigParts = { kite = km, bar = bar, beams = beams }
+		rigParts = { kite = km, bar = bar, beams = beams, streaks = streaks }
 	end
 	-- The always-on guide: a soft wedge arrow ahead of the kite pointing at the
 	-- next ring, so the target is in the flight line, not just on the HUD.
@@ -627,6 +628,12 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				local flut = os.clock() * 7 -- the strings flutter a little at speed
 				for i, b in rigParts.beams do
 					b.CurveSize0 = math.sin(flut + i) * 1.1
+				end
+				-- Lite can land mid-race (#1569): the wingtip streaks follow the gate each
+				-- frame; the bridle Beams are the glider's rigging and always draw.
+				local juice = _env.motion ~= nil and _env.motion.enabled()
+				for _, tr in rigParts.streaks do
+					tr.Enabled = juice
 				end
 			end
 			if guideP then -- the soft arrow ahead of the kite, aimed at the ring

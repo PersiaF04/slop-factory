@@ -714,6 +714,7 @@ local function foilTrail(root, on)
 	trail.Transparency, trail.WidthScale = NumberSequence.new(0.1, 1), NumberSequence.new(crinkle)
 	trail.Parent = root
 	a0.Parent, a1.Parent = root, root
+	return trail
 end
 
 local kites = {}
@@ -758,6 +759,7 @@ local function rainbow(core, player)
 		fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14, 24, label
 		label.Parent, tag.Parent = tag, head
 	end
+	return trail
 end
 
 -- The template's Kite Locker preview (#1191): a fresh model of any locker entry, in kite space
@@ -794,7 +796,9 @@ local function dress(kite, player, tier)
 	local tailCount = if event
 		then EVENT_BUILD[event.id](model)
 		else tier.mesh and buildMesh(model, tier.mesh) or BUILD[tier.name](model, a, b)
-	foilTrail(kite.root, event and event.trail)
+	-- Foil, rainbow and rebirth trails stream geometry every frame: juice like the
+	-- sparkles (#1569), so the RenderStepped loop drops them under Lite and reduced motion.
+	kite.trails = { foilTrail(kite.root, event and event.trail) }
 	kite.parts = model:GetChildren()
 	kite.tail = {}
 	for i = 1, tailCount do
@@ -848,10 +852,15 @@ local function dress(kite, player, tier)
 				Color3.fromHSV((decade + 1 / 6) % 1, 0.85, 1)
 			)
 			trail.Transparency = NumberSequence.new(0.2, 1)
+			trail.Enabled = flutter.world.juice()
 			trail.Parent = core
+			table.insert(kite.trails, trail)
 		end
 	end
-	rainbow(kite.parts[1], player)
+	local bow = rainbow(kite.parts[1], player)
+	if bow then
+		table.insert(kite.trails, bow)
+	end
 	model.Parent = workspace
 	kite.model, kite.tier, kite.dragon = model, tier, name == "Sky Dragon"
 end
@@ -1153,6 +1162,9 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		if kite.sparkle then
 			kite.sparkle.Enabled = not still
+		end
+		for _, trail in kite.trails or {} do
+			trail.Enabled = not still
 		end
 		local level = player:GetAttribute("Upgrade") or 0
 		local scale, flyAhead, flyUp = KiteTiers.fly( -- yours smaller and higher (#1170)
