@@ -467,6 +467,7 @@ local SPECS = {
 	PublishBadges = require("./PublishBadges.spec"),
 	LuauExec = require("./LuauExec.spec"),
 	Localization = require("./Localization.spec"),
+	LocalizationCoverage = require("./LocalizationCoverage.spec"),
 	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Distinct = require("./Distinct.spec"),
