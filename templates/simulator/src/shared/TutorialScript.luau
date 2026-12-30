@@ -67,9 +67,9 @@ TutorialScript.STEPS = table.freeze({
 	},
 	gust = {
 		S("catch", "Catch a falling star", "nextStar", "catch", {
-			touch = "Use the stick: chase the star",
-			keyboard = "Use WASD: chase the star",
-			gamepad = "Use the left stick: chase the star",
+			touch = "Use the stick to catch the stars",
+			keyboard = "Use WASD to catch the stars",
+			gamepad = "Use the left stick to catch stars",
 		}),
 		S("streak", "Catch three to build a chain", "nextStar", "streak"),
 		S("done", "Catch stars before time ends", nil, "finish"),

@@ -37,6 +37,7 @@ export type Body = {
 	model: any, -- the Model holding everything
 	parts: { { part: any, offset: any } }, -- look parts + their offsets, for BulkMoveTo
 	ring: any, -- the flat floor cylinder (Transparency 1 until the last second)
+	shadow: any, -- the soft landing shadow drawn for the whole fall
 	sparkle: any?, -- the gold body's emitter (nil on star and shard)
 	kind: string,
 }
@@ -115,7 +116,24 @@ function StarfallDrops.build(
 	if rbx.Enum.Material then
 		ring.Material = rbx.Enum.Material.Neon
 	end
-	return { model = model, parts = parts, ring = ring, sparkle = sparkle, kind = kind }
+	local shadow = rbx.Instance.new("Part")
+	shadow.Name, shadow.Shape = "Shadow", rbx.Enum.PartType.Cylinder
+	shadow.Anchored, shadow.CanCollide, shadow.CanQuery, shadow.CastShadow =
+		true, false, false, false
+	shadow.Size = v(0.12, StarfallDrops.REACH * 1.4, StarfallDrops.REACH * 1.4)
+	shadow.Color = rbx.Color3.fromHex(tokens and tokens.ink or "#1e223c")
+	shadow.Transparency, shadow.Parent = 1, model
+	if rbx.Enum.Material then
+		shadow.Material = rbx.Enum.Material.SmoothPlastic
+	end
+	return {
+		model = model,
+		parts = parts,
+		ring = ring,
+		shadow = shadow,
+		sparkle = sparkle,
+		kind = kind,
+	}
 end
 
 return StarfallDrops

@@ -38,14 +38,28 @@ return function(t)
 		t.expect(Starfall.round(5, 0)[3].x == Starfall.round(5)[3].x, "no level: today's round")
 	end)
 
-	t.test("the guided round is seeded, slow and ordinary stars only", function()
+	t.test("the guided round is seeded, slow and reachable from the spawn lane", function()
 		local drops, again = Starfall.guided(42), Starfall.guided(42)
 		t.expect(#drops == Starfall.GUIDED.count and drops[1].x == again[1].x, "seeded")
+		local first = drops[1]
+		t.expect(
+			math.sqrt(first.x ^ 2 + (first.z - Starfall.ENTRY_Z) ^ 2) <= 20,
+			"the first star opens within reach of spawn"
+		)
 		for i, d in drops do
 			t.expect(d.kind == "star" and d.at == i * Starfall.GUIDED.every, "slow ordinary stars")
-			t.expect(math.sqrt(d.x ^ 2 + d.z ^ 2) <= 24, "near the bowl's middle")
+			if i > 1 then
+				local before = drops[i - 1]
+				t.expect(
+					math.sqrt((d.x - before.x) ^ 2 + (d.z - before.z) ^ 2) <= 16,
+					`drop {i} is a short step from the last`
+				)
+				t.expect(d.z > before.z, "the lane leads into the bowl")
+			end
 		end
-		t.expect(drops[#drops].at + Starfall.FALL < Starfall.GUIDED.round, "lands inside the round")
+		local last = drops[#drops]
+		t.expect(math.sqrt(last.x ^ 2 + last.z ^ 2) <= 24, "the lane ends near the middle")
+		t.expect(last.at + Starfall.FALL < Starfall.GUIDED.round, "lands inside the round")
 	end)
 
 	t.test("chains multiply, gold needs a glide, shards stun and break the chain", function()

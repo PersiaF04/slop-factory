@@ -133,15 +133,18 @@ return function(t)
 		t.expect(r.view.live() == 0, "parked after landing")
 	end)
 
-	t.test("the landing ring shows only for the last second, flat on the floor", function()
+	t.test("a landing shadow tracks the fall; the ring shows for the last second", function()
 		local r = rig({ drops = { { kind = "star", x = 0, z = 0, at = 1 } } })
 		r.view.render({ id = "catch", phase = "play", seed = 9 }) -- play sync fires at t0
-		r.clock.t = 2.4 -- age 1.4: too early
+		r.clock.t = 2.4 -- age 1.4: falling, before the ring's last second
 		r.view.step()
 		t.expect(r.made[1].ring.Transparency == 1, "ring hidden before the last second")
+		t.expect(r.made[1].shadow.Transparency == 0.78, "soft shadow telegraphs the landing")
+		t.expect(r.moves[r.made[1].shadow][2] < 1, "shadow sits on the floor")
 		r.clock.t = 3 -- age 2 of 3: inside the last second
 		r.view.step()
-		t.expect(r.made[1].ring.Transparency == 0.7, "ring telegraphs the landing")
+		t.expect(r.made[1].ring.Transparency == 0.7, "ring marks the landing")
+		t.expect(r.made[1].shadow.Transparency == 0.45, "the shadow deepens at landing")
 		t.expect(r.moves[r.made[1].ring][2] < 1, "ring sits on the floor")
 	end)
 
@@ -225,6 +228,7 @@ return function(t)
 		again.view.render(nil)
 		t.expect(again.view.live() == 0, "nil parks it too")
 		t.expect(r.made[1].ring.Transparency == 1, "rings hide with their drops")
+		t.expect(r.made[1].shadow.Transparency == 1, "shadows hide with their drops")
 	end)
 	t.test("a body clones its Blender mesh with a glow, its ring in the kind's tone", function()
 		local rbx, asked = fakeRbx(), {}
@@ -250,6 +254,7 @@ return function(t)
 				`{kind}: mesh plus a visible core, from {mesh}`
 			)
 			t.expect(body.parts[2].part.Name == "VisibleCore", `{kind}: the fallback core draws`)
+			t.expect(body.shadow.Transparency == 1, `{kind}: its landing shadow starts hidden`)
 			t.expect(
 				body.ring.Color == rbx.Color3.fromHex(tokens[StarfallDrops.TONE[kind]]),
 				`{kind} ring tone`
