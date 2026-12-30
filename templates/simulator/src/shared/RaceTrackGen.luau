@@ -162,7 +162,16 @@ function Gen.make(n: number): any
 	end
 	local radius = math.max(RaceTrack.FLOOR, 20 - (n - 7) // 8)
 	local name = `{FIRST[1 + math.floor(rng() * #FIRST)]} {LAST[1 + math.floor(rng() * #LAST)]} {n}`
-	local track, k = { id = `gen{n}`, name = name, unlock = Gen.unlock(n), radius = radius }, 1
+	-- Generated laps are the vast circuits: they set SPEED like the Grand Tour's
+	-- ("~190 s at the 130 studs/s cruise", MAX; RaceTrack.speedOf expects it).
+	local track, k =
+		{
+			id = `gen{n}`,
+			name = name,
+			unlock = Gen.unlock(n),
+			radius = radius,
+			speed = RaceTrack.SPEED,
+		}, 1
 	for _ = 1, 4 do -- scale the reach until the lap measures target(n)
 		track.points = {}
 		for i, q in polar do

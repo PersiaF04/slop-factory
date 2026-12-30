@@ -197,6 +197,7 @@ local SPECS = {
 	RaceTrackGen = require("./RaceTrackGen.spec"),
 	RaceMapClearance = require("./RaceMapClearance.spec"),
 	RaceBot = require("./RaceBot.spec"),
+	RaceBots = require("./RaceBots.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
 	RaceGhost = require("./RaceGhost.spec"),
 	RaceSync = require("./RaceSync.spec"),
