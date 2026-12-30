@@ -35,14 +35,16 @@ function ZoneHud.mount(env: Env)
 
 	local hud = {}
 	-- Paint `instance`'s `property` with the zone's `role` now and on every zone change. The
-	-- instance drops out when it is destroyed, so a rebuilt HUD leaks nothing.
+	-- instance drops out when it is destroyed; `ties` holds each Destroying hook so a hud
+	-- torn down while an element survives still disconnects it (#1756).
+	local ties: { [any]: any } = {}
 	function hud.add(instance: any, property: string, role: Role)
 		local props = targets[instance]
 		if not props then
 			props = {}
 			targets[instance] = props
-			instance.Destroying:Once(function()
-				targets[instance] = nil
+			ties[instance] = instance.Destroying:Once(function()
+				targets[instance], ties[instance] = nil, nil
 			end)
 		end
 		props[property] = role
@@ -66,7 +68,11 @@ function ZoneHud.mount(env: Env)
 
 	function hud.destroy()
 		conn:Disconnect()
+		for _, tie in ties do
+			tie:Disconnect()
+		end
 		table.clear(targets)
+		table.clear(ties)
 	end
 	return table.freeze(hud)
 end

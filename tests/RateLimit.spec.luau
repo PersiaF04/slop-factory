@@ -94,19 +94,20 @@ return function(t)
 			string.find(server, "limiter:forget(player.UserId)", 1, true) ~= nil,
 			"PlayerRemoving frees each remote()'s bucket"
 		)
+		-- RedeemCode moved to CodeServer (#1756 server split), which init hands remoteLimiters.
+		local codes = fs.readFile("templates/simulator/src/server/CodeServer.luau")
 		t.expect(
-			string.find(server, "codeLimit:allow(player.UserId)", 1, true) ~= nil,
+			string.find(server, "limiters = remoteLimiters", 1, true) ~= nil
+				and string.find(codes, "table.insert(ctx.limiters, codeLimit)", 1, true) ~= nil,
+			"RedeemCode's bucket is forgotten with the rest"
+		)
+		t.expect(
+			string.find(codes, "codeLimit:allow(player.UserId)", 1, true) ~= nil,
 			"RedeemCode buckets by UserId, not the Player object"
 		)
 		t.expect(
-			string.find(server, 'type(input) ~= "string"', 1, true) ~= nil
-				and string.find(
-						server,
-						"#input > require(ReplicatedStorage.Simulator.CodeDesk).MAX_LEN",
-						1,
-						true
-					)
-					~= nil,
+			string.find(codes, 'type(input) ~= "string"', 1, true) ~= nil
+				and string.find(codes, "#input > CodeDesk.MAX_LEN", 1, true) ~= nil,
 			"RedeemCode bounds its unschema'd argument"
 		)
 		local reward = fs.readFile("templates/simulator/src/server/GroupReward.luau")

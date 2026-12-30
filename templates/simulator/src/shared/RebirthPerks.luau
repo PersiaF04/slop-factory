@@ -55,16 +55,35 @@ function RebirthPerks.forRebirths(config: any, rebirths: number): any
 	return held
 end
 
--- The title a count earns (#976): "Cosmic Rebirth" at 100, then a cycling title every 50.
-function RebirthPerks.title(rebirths: number): string?
+-- The title a count earns: spec `title` rungs below 100 are sticky — the highest earned
+-- rung wins (#888) — "Cosmic Rebirth" at 100, then a cycling title every 50 (#976).
+function RebirthPerks.title(config: any, rebirths: number): string?
 	if rebirths == RebirthPerks.TITLE_AT then
 		return "Cosmic Rebirth"
 	end
-	if rebirths > RebirthPerks.TITLE_AT and rebirths % RebirthPerks.TITLE_EVERY == 0 then
+	if rebirths > RebirthPerks.TITLE_AT then
+		-- Sticky like the spec rungs: between milestones the last earned title shows.
+		local at = RebirthPerks.TITLE_AT
+			+ (rebirths - RebirthPerks.TITLE_AT)
+				// RebirthPerks.TITLE_EVERY
+				* RebirthPerks.TITLE_EVERY
+		if at == RebirthPerks.TITLE_AT then
+			return "Cosmic Rebirth"
+		end
 		local titles = RebirthPerks.TITLES
-		return titles[((rebirths // RebirthPerks.TITLE_EVERY - 3) % #titles) + 1]
+		return titles[((at // RebirthPerks.TITLE_EVERY - 3) % #titles) + 1]
 	end
-	return nil
+	local earned: any = nil
+	for _, rung in ladder(config) do
+		if
+			rung.perk == "title"
+			and (rung.at :: number) <= rebirths
+			and (not earned or rung.at > earned.at)
+		then
+			earned = rung
+		end
+	end
+	return earned and earned.name or nil
 end
 
 -- The next rung after `rebirths`: the nearest unearned milestone, or the next generated

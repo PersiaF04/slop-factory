@@ -125,6 +125,7 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 	end
 	local light = rbx.Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Parent = rgb(rbx, C.seam), 24, 2, rip
+	light:AddTag("WorldFx") -- Lite drops the seam's glow client-side
 	local wisps = rbx.Instance.new("ParticleEmitter")
 	wisps.Color = rbx.ColorSequence.new(rgb(rbx, C.seam))
 	wisps.LightEmission, wisps.Rate = 0.8, 12
@@ -185,6 +186,7 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 		local lamp = glow(put("Lantern", lx, 6.6, lz, v(1.4, 1.4, 1.4), C.gold))
 		local lit = rbx.Instance.new("PointLight")
 		lit.Color, lit.Range, lit.Brightness, lit.Parent = rgb(rbx, C.gold), 14, 1.2, lamp
+		lit:AddTag("WorldFx") -- Lite drops the lantern's glow client-side
 	end
 
 	-- A flag on the hill.
