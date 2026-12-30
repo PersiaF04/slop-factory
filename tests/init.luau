@@ -664,6 +664,7 @@ local SPECS = {
 	ZoneGen = require("./ZoneGen.spec"),
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
+	UiRaceMinimap = require("./UiRaceMinimap.spec"),
 	DailyPick = require("./DailyPick.spec"),
 	UiDailyCard = require("./UiDailyCard.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
