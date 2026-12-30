@@ -47,7 +47,7 @@ function ObbyTutor.mount(env: any, remotes: Instance)
 		end
 		overlay.render(if payload and payload.active == "obby" then step else nil)
 	end)
-	local cardDeps = table.clone(env)
+	local cardDeps: any = table.clone(env)
 	cardDeps.theme, cardDeps.Fit, cardDeps.slot = Theme, Fit, Slots.mgResult
 	cardDeps.layer, cardDeps.delay = env.layers.get("Panels"), task.delay
 	cardDeps.fmt, cardDeps.text, cardDeps.close =
@@ -59,6 +59,7 @@ function ObbyTutor.mount(env: any, remotes: Instance)
 	cardDeps.panel = function(title: string)
 		return require(script.Parent.ui.PaperPanel).new(cardDeps, { title = title })
 	end
+	cardDeps.focus = require(script.Parent.ui.PadFocus) -- a pad lands on Again
 	local card = require(script.Parent.ui.ResultCard).mount(cardDeps)
 	local go = remotes:WaitForChild("GoMinigame") :: RemoteEvent;
 	(remotes:WaitForChild("ObbySync") :: RemoteEvent).OnClientEvent:Connect(function(state)

@@ -7,6 +7,7 @@
 local AtlasServer = {}
 
 AtlasServer.TTL = 900 -- seconds a started level waits for its run's finish
+AtlasServer.HUB = table.freeze({ catch = "gust" }) -- a game's hub id, where it isn't its type
 
 export type Deps = {
 	atlas: any, -- AtlasEpisodes.new(Config.atlas)
@@ -43,11 +44,12 @@ function AtlasServer.new(deps: Deps)
 			return false, "locked"
 		end
 		local level = deps.atlas.level(n)
+		pending[player] = { level = level, started = deps.now() } -- Go may start the run at once
 		local ok, reply = deps.go(player, level.type)
 		if not ok then
+			pending[player] = nil
 			return false, reply
 		end
-		pending[player] = { level = level, started = deps.now() }
 		return true, level
 	end
 
@@ -63,7 +65,8 @@ function AtlasServer.new(deps: Deps)
 
 	-- `run.metrics` has the goal's metric (time, score, lives), else the score counts. It must
 	-- be a real number, a timed run inside the time since the level began, and not a loss.
-	function api.finished(player: any, id: string, run: any): any?
+	function api.finished(player: any, hubId: string, run: any): any?
+		local id = AtlasServer.HUB[hubId] or hubId
 		local p, data = pending[player], deps.data(player)
 		if not (p and data and api.params(player, id)) then
 			return nil

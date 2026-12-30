@@ -69,7 +69,7 @@ function RaidTutor.mount(env: any, d: any)
 		end
 		overlay.render(if on then step else nil)
 	end)
-	local cardDeps = table.clone(d)
+	local cardDeps: any = table.clone(d)
 	cardDeps.theme, cardDeps.text, cardDeps.close =
 		d.Theme, require(Sim.MinigameSession).RESULT_TEXT, Rules.HUD_TEXT.close
 	cardDeps.slot, cardDeps.layer = Slots.mgResult, env.layers.get("Panels")
@@ -80,6 +80,7 @@ function RaidTutor.mount(env: any, d: any)
 	cardDeps.panel = function(title: string)
 		return require(script.Parent.ui.PaperPanel).new(cardDeps, { title = title })
 	end
+	cardDeps.focus = d.focus -- RaidView's seam: a pad lands on Again
 	local card = require(script.Parent.ui.ResultCard).mount(cardDeps)
 	local intent = remotes:WaitForChild("MinigameIntent") :: RemoteEvent
 	local function send(what: string)

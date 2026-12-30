@@ -31,6 +31,7 @@ local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local sprintf, HUD_TEXT, REBIRTH_TEXT = string.format, Rules.HUD_TEXT, Rules.REBIRTH_TEXT
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
@@ -509,7 +510,7 @@ local function button(
 	end
 	-- Menu-block slots are coloured tiles like the right-hand column's (Persia, 12-26: one style
 	-- for every HUD button); every other button stays a Ui pill.
-	local wrap, b, kite, art
+	local wrap, b, kite, art = nil, nil, nil, nil
 	if flies then
 		local read = Device.read()
 		local t = require(script.ui.ActionTile).new({
@@ -813,7 +814,7 @@ local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -
 	}, row)
 	local buy
 	buy = button("", holder, function()
-		if buy.Text:sub(1, 5) == "Need " or buy:GetAttribute("ShopState") == "locked" then
+		if Rules.needsMore(buy.Text) or buy:GetAttribute("ShopState") == "locked" then
 			sfx.play("needMore")
 			return
 		end
@@ -1021,10 +1022,9 @@ do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
 	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
 	roots.play = card
 	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body }) -- + the Daily card
-end
-do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
+	-- The Sky Atlas (#1756 E2): the endless level map's card, opened from the top of Play.
+	local kit = { roots = roots, list = list, button = button, hue = HUE.goals }
+	require(script.ui.AtlasMount).card(env, kit, section(body, -1))
 end
 button("Perks", Slots.perksButton, function()
 	Panels.toggle(roots, "perks")
@@ -1279,6 +1279,7 @@ local journeyEdge = journeyText:FindFirstChildOfClass("UIStroke") :: UIStroke
 journeyEdge.Thickness = 1.5 -- Ui.ink's 2 px read as bold
 if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
 	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
+	local ZoneMapRules = require(ReplicatedStorage.Simulator.ZoneMap) -- n zones (#1756)
 	local view = require(script.ui.ZoneRoute).new(env, {
 		config = Config,
 		rules = Route,
@@ -1304,7 +1305,8 @@ if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, 
 	view.root.Parent = journey
 	table.insert(windSways.cards, view.step) -- the shared wind loop: the kite hover and ready glow
 	env.zoneRoute = function(balance: number)
-		local state = Route.state(Config.zones, function(id)
+		local listed = ZoneMapRules.zones(Config, player:GetAttribute("ZoneReach"))
+		local state = Route.state(listed, function(id)
 			return player:GetAttribute(`Zone_{id}`) == true
 		end, balance, player:GetAttribute("Rebirths") or 0)
 		view.set(state, Route.label(state, Rules.HUD_TEXT.allZones))
@@ -1736,6 +1738,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		now = os.clock,
 	})
 	player:GetAttributeChangedSignal("Rebirths"):Connect(gates.refresh)
+	player:GetAttributeChangedSignal("ZoneReach"):Connect(gates.refresh)
 	for _, zone in Config.zones do
 		player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(gates.refresh)
 	end
@@ -1748,6 +1751,8 @@ end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
 player:GetAttributeChangedSignal("Zone"):Connect(function()
 	local here = player:GetAttribute("Zone") or Config.zones[1].id
+	local generated = Rules.zone(Config, here) -- a generated zone sells its biome's egg (#1756)
+	here = if generated and generated.n then generated.biome else here
 	for i, zone in Config.zones do
 		zoneIndex = if zone.id == here then i else zoneIndex
 	end
@@ -1880,8 +1885,10 @@ local function refreshRebirth(balance: number)
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
 	env.rebirthGlow.set(require(ReplicatedStorage.Simulator.ActionStack).rebirth(cost, balance))
 	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
-	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
-	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
+	local nowLine = sprintf(REBIRTH_TEXT.now, n, Rules.times(now), currency)
+	local nextLine = sprintf(REBIRTH_TEXT.next, Rules.times(after), currency)
+	infoRow(rebirthInfo, 1, "★", nowLine, HUE.rebirth)
+	infoRow(rebirthInfo, 2, "🚀", nextLine, HUE.goals)
 	infoRow(
 		rebirthInfo,
 		3,
@@ -1894,7 +1901,7 @@ local function refreshRebirth(balance: number)
 		rebirthInfo,
 		4,
 		"↺",
-		`Resets {table.concat(Config.rebirth.reset, ", ")}. Keeps critters and zones.`,
+		sprintf(REBIRTH_TEXT.reset, table.concat(Config.rebirth.reset, ", ")),
 		HUE.locked
 	)
 	-- The milestone ladder (#976): every spec rung ticked off, the next one lit with a
@@ -1934,8 +1941,7 @@ local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 	remotes.Rebirth:FireServer()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
-rebirthItem.what.Text =
-	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
+rebirthItem.what.Text = sprintf(REBIRTH_TEXT.what, 1 + Config.rebirth.bonusPerRebirth, currency)
 do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
 	local LevelUp = require(ReplicatedStorage.Simulator.LevelUp)
 	local card = require(script.ui.LevelUp).new({
@@ -2049,10 +2055,8 @@ refreshPrices = function()
 	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
 	levelText:SetAttribute("Ready", balance >= nextCost) -- the bar's tap buys while it is
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
-		then "Level up!"
-		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
-			math.min(balance / nextCost, 1) * 100
-		)}%`
+		then HUD_TEXT.levelUp
+		else Rules.levelLine(lv + 1, stars, math.floor(math.min(balance / nextCost, 1) * 100))
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
 	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
@@ -2163,7 +2167,7 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
+local petsHeading = heading(petsPanel, 0, HUD_TEXT.equipHint)
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
 local petPreview = section(petsPanel, 1)
 local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
@@ -2422,6 +2426,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"catch",
 			"pinata",
 			"raid",
+			"nudge", -- a server's one-time hint (the gate-stall hatch nudge, #1756)
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
@@ -2673,8 +2678,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end)
 		-- Session summary (#295 part 20): what this session earned and the gap to the next zone or
 		-- rebirth, one tap away whenever the player pauses; tap again to close.
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
@@ -3177,33 +3180,28 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 			renderJourney()
 		end)
-		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		env.openJourney = function() -- the stack's tile and the zone bar's tap (#1205)
-			map = map
-				or require(script.ui.JourneyMap).mount({
-					config = Config,
-					rules = Rules,
-					map = require(ReplicatedStorage.Simulator.ZoneMap),
-					theme = require(ReplicatedStorage.Simulator.Theme),
-					env = env,
-					phone = Device.read().smallScreen,
-					pad = Device.read().gamepad,
-					player = player,
-					remotes = remotes,
-					place = function(card)
-						Fit.apply(card, Slots.panel)
-					end,
-					have = function()
-						return have(Config.train.currency)
-					end,
-					roots = roots,
-					onRewards = function()
-						Panels.toggle(roots, "journey")
-						renderJourney()
-					end,
-				})
+		env.openJourney = require(script.MapView).opener(env, require(script.ui.JourneyMap).mount, {
+			config = Config,
+			rules = Rules,
+			map = require(ReplicatedStorage.Simulator.ZoneMap),
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			phone = Device.read().smallScreen,
+			pad = Device.read().gamepad,
+			remotes = remotes,
+			place = function(card)
+				Fit.apply(card, Slots.panel)
+			end,
+			have = function()
+				return have(Config.train.currency)
+			end,
+			roots = roots,
+			onRewards = function()
+				Panels.toggle(roots, "journey")
+				renderJourney()
+			end,
+		}, function() -- the stack's tile and the zone bar's tap (#1205): the zone map (#1181)
 			Panels.toggle(roots, "map")
-		end
+		end)
 		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, env.openJourney)
 		renderJourney()
 	end
@@ -3216,7 +3214,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			DevOverlay.enabled(game.PlaceId, nil, game:GetService("RunService"):IsStudio()),
 			ReplicatedStorage:FindFirstChild("DevVendor")
 				and ReplicatedStorage.DevVendor:FindFirstChild("Iris"),
-			"Dev overlay",
+			HUD_TEXT.devOverlay,
 			function()
 				local stats = player:FindFirstChild("leaderstats")
 				local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -3302,7 +3300,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		})
 		for _, pet in pool.collectibles do
 			local petPrice = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
-			button(`Buy {pet.name} {Rules.abbreviate(petPrice)}`, odds, function()
+			button(sprintf(HUD_TEXT.buyPet, pet.name, Rules.abbreviate(petPrice)), odds, function()
 				remotes.BuyPet:FireServer(pet.id)
 			end, HUE.pets)
 		end
@@ -3400,7 +3398,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					board,
 					n * 10,
 					"★",
-					`{set.name} set {set.count}  ·  {set.bonus}`,
+					sprintf(Rules.INDEX_TEXT.setLine, set.name, set.count, set.bonus),
 					HUE.pets,
 					set.percent / 100
 				)
@@ -3571,7 +3569,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						i,
 						Rules.petName(Config, id),
 						if can
-							then `x{sets[id]} ready`
+							then sprintf(HUD_TEXT.fuseReady, sets[id])
 							else `{counts[id] % Config.fuse.count}/{Config.fuse.count}`,
 						if pet
 							then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
@@ -3898,6 +3896,7 @@ end
 do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
 	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
 	local card = require(script.WelcomeView).card(env) -- built hidden on the Panels layer
+	roots.welcome, card.root.Parent = card.root, layers.get("Panels") -- PadNav selects the claim
 	local _, passName = WelcomeBack.doublePass(Config)
 	local function bindClaim(claim: () -> ())
 		Actions.bind(ContextActionService, "WelcomeClaim", {
@@ -3952,7 +3951,7 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
 		else Rules.HOOK_TEXT.away
 	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
-	note(kind, text, nil, 6)
+	return note(kind, kind == "nudge" and (...) or text, nil, kind == "nudge" and amount or 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index, the daily streak and Codes, each counting
@@ -4071,8 +4070,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsCard = access.root
