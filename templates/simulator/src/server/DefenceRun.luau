@@ -54,6 +54,7 @@ export type Deps = {
 	tutorial: boolean?,
 	finished: ((player: Player) -> ())?,
 	map: string?, -- a DefenceMaps.MAPS id; defaults to ORDER[1] until L5's rotation
+	roll: ((wave: number) -> number)?, -- deterministic 0..1 roll for endless wave modifiers
 }
 
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
@@ -91,6 +92,7 @@ function DefenceRun.new(deps: Deps)
 		speedScale = speedScale,
 		-- The tutorial's DefenceSync step: place | watch | buy | go | done (nil: a normal run).
 		step = if deps.tutorial then "place" else nil,
+		modifier = nil :: string?,
 		buyLeft = 0,
 	}
 	local api = {}
@@ -109,13 +111,14 @@ function DefenceRun.new(deps: Deps)
 	-- `route` defaults to the wave's alternation; splitlings keep their parent's route.
 	function api.spawn(typeId: string, dist: number?, noSplits: boolean?, route: string?)
 		local type_ = Defence.ENEMIES[typeId]
-		local speed = (
-			if run.step then math.min(type_.speed, Defence.TUTORIAL.speed) else type_.speed
-		) * speedScale
+		local baseSpeed = Defence.enemySpeed(typeId, run.modifier)
+		local speed = (if run.step then math.min(baseSpeed, Defence.TUTORIAL.speed) else baseSpeed)
+			* speedScale
 		if not route then
 			run.spawned += 1
 		end
-		local hp = Defence.enemyHp(math.max(run.wave, 1), typeId)
+		local hp = Defence.enemyHp(math.max(run.wave, 1), typeId, run.modifier)
+		local mod = if run.modifier then Defence.MODIFIERS[run.modifier] else nil
 		local id = run.nextId
 		run.nextId += 1
 		run.enemies[id] = {
@@ -124,7 +127,7 @@ function DefenceRun.new(deps: Deps)
 			hp = hp,
 			maxHp = hp,
 			shield = type_.shield or 0,
-			armour = type_.armour or 0,
+			armour = (type_.armour or 0) + (if mod and mod.armour then mod.armour else 0),
 			speed = speed,
 			flying = type_.flying == true,
 			splits = if noSplits then 0 else type_.splits or 0, -- splitlings don't resplit
@@ -149,7 +152,14 @@ function DefenceRun.new(deps: Deps)
 		run.phase = "wave"
 		run.queue, run.spawned = {}, 0
 		local scripted = if run.step then Defence.TUTORIAL.waves[run.wave] else nil
-		local list: { { any } } = scripted or Defence.spawnList(run.wave)
+		local list: { { any } }, modifier: string?
+		if scripted then
+			list, modifier = scripted, nil
+		else
+			local roll = if deps.roll then deps.roll(run.wave) else math.random()
+			list, modifier = Defence.spawnList(run.wave, roll)
+		end
+		run.modifier = modifier
 		for _, pair in list do
 			for _ = 1, pair[2] do
 				table.insert(run.queue, pair[1])
@@ -534,6 +544,7 @@ function DefenceRun.new(deps: Deps)
 			left = math.max(0, run.buildLeft),
 			breeze = DefenceKeys.encode(run.breeze), -- by UserId: Instance keys don't cross the wire
 			step = run.step,
+			modifier = run.modifier,
 			enemies = enemies,
 			towers = towers,
 		}

@@ -1,19 +1,21 @@
 --!strict
--- SettingsPanel (#1567, beta epic #1562): the paper Settings card's extra control rows —
--- music and SFX volume sliders and a Reset camera action. Rows come from
--- SettingsSlider and SettingsControls; this module only stacks them and fans `apply`
--- out. Reduced motion, Lite/Full and the kite views (otherKites / myKite, #1170) already
--- live in the card's accessibility rows, so they are not duplicated here. Every
--- interactive is Selectable and the root is a SelectionGroup, so a gamepad can land on
--- the card and move row to row.
+-- SettingsPanel (#1567, beta epic #1562): the paper Settings card's own control rows —
+-- the grouped toggles (SettingsToggles, #1756: sound, motion and controls), the music
+-- and SFX volume sliders and a Reset camera action. Rows come from
+-- SettingsToggles, SettingsSlider and SettingsControls; this module only stacks them and
+-- fans `apply` out. The kite views (otherKites / myKite, #1170) keep their own rows.
+-- Every interactive is Selectable and the root is a SelectionGroup, so a gamepad can
+-- land on the card and move row to row.
 --
 --   local panel = SettingsPanel.mount({ rbx = env.rbx, theme = Theme, parent = settingsList,
+--     motion = motion, effects = Effects, quality = quality,
 --     send = function(k, v) remotes.SetAccessibility:FireServer(k, v) end,
 --     resetCamera = function() ... end })
 --   panel.apply(settings) -- after each AccessibilitySync
 
 local SettingsSlider = require("./SettingsSlider")
 local SettingsControls = require("./SettingsControls")
+local SettingsToggles = require("./SettingsToggles")
 
 local SettingsPanel = {}
 
@@ -27,11 +29,15 @@ export type Strings = typeof(SettingsPanel.STRINGS)
 export type Env = SettingsSlider.Env
 
 -- The mount table doubles as the rows' env (rbx/theme/phone/uis/on), the caller's globals.
+-- motion/effects/quality feed the toggles' Lite gate (#1756, was EffectsRow's #1146).
 export type Opts = Env & {
 	parent: any,
 	send: (key: string, value: any) -> (),
 	resetCamera: () -> (),
 	strings: Strings?,
+	motion: any,
+	effects: any,
+	quality: any,
 }
 
 function SettingsPanel.mount(opts: Opts): any
@@ -51,6 +57,17 @@ function SettingsPanel.mount(opts: Opts): any
 	list.SortOrder = rbx.Enum.SortOrder.LayoutOrder
 	list.Parent = root
 
+	local toggles = SettingsToggles.mount({
+		parent = root,
+		rbx = opts.rbx,
+		theme = opts.theme,
+		phone = opts.phone,
+		on = opts.on,
+		motion = opts.motion,
+		effects = opts.effects,
+		quality = opts.quality,
+		send = opts.send,
+	})
 	local sliders = {
 		music = SettingsSlider.new(opts, {
 			parent = root,
@@ -77,8 +94,9 @@ function SettingsPanel.mount(opts: Opts): any
 
 	return table.freeze({
 		root = root,
-		first = sliders.music.row:FindFirstChild("Rail"), -- a pad lands on the top control
+		first = toggles.first, -- a pad lands on the top control
 		apply = function(settings: any)
+			toggles.apply(settings)
 			sliders.music.show(settings.music)
 			sliders.sfx.show(settings.sfx)
 		end,

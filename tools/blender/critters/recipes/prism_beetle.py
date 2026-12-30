@@ -1,4 +1,4 @@
-# Jelly Bat (Common, Jelly Canopy): a wobbly two-tier jelly pudding with bat wings and a cherry on top.
+# Jelly Bat (Common, Crystal Canopy): a wobbly two-tier jelly pudding with bat wings and a cherry on top.
 import math
 
 

@@ -33,6 +33,7 @@ function SpawnPerks.build(config: any, rules: any, rbx: any, parent: any, spawn:
 	orb.Shape, orb.CanCollide = rbx.Enum.PartType.Ball, false
 	local light = rbx.Instance.new("PointLight")
 	light.Range, light.Brightness, light.Color, light.Parent = 16, 3, orb.Color, orb
+	light:AddTag("WorldFx") -- Lite drops the orb's glow client-side
 	local o = SpawnPerks.OFFSET.potion
 	local stand = part(
 		"PotionStand",
