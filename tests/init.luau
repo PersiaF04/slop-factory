@@ -3,6 +3,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local SPECS = {
+	BootLoader = require("./BootLoader.spec"),
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Budget = require("./Budget.spec"),
