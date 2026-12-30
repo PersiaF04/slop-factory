@@ -94,9 +94,11 @@ function SkyDepth.build(plan: any, rbx: any, parent: any): any
 	return root
 end
 
--- A model's far stand-in: SLIM where the engine has it, else a streaming mesh. A build that
--- won't let scripts set it leaves the model as it was.
+-- A model's far stand-in: SLIM where the engine has it, else a streaming mesh; Atomic so a
+-- far island's parts always arrive together (#1569 cutscene leg). A build that won't let
+-- scripts set the LOD leaves the model as it was.
 function SkyDepth.standIn(model: any, rbx: any)
+	model.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Atomic
 	local lod = rbx.Enum.ModelLevelOfDetail
 	if not pcall(function()
 		model.LevelOfDetail = (lod :: any).SLIM
