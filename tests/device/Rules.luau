@@ -71,6 +71,13 @@ function Rules.check(path: string, source: string): { Finding }
 		if string.find(line, "%.MouseEnter") or string.find(line, "%.MouseMoved") then
 			add(n, "hover-only", "hover has no touch or gamepad equivalent")
 		end
+		if string.find(line, "Selectable%s*=%s*false") then
+			add(
+				n,
+				"gamepad-select",
+				"the element can never take the pad selection; a sink may ignore this with a reason"
+			)
+		end
 	end
 	if createsButton and not touchFloor then
 		add(
