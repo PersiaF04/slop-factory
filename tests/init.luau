@@ -4,6 +4,9 @@ local process = require("@lune/process")
 
 local SPECS = {
 	BootLoader = require("./BootLoader.spec"),
+	BootRuntime = require("./BootRuntime.spec"),
+	BootInstances = require("./BootInstances.spec"),
+	BootServer = require("./BootServer.spec"),
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Budget = require("./Budget.spec"),

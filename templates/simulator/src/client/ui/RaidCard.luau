@@ -109,6 +109,45 @@ function RaidCard.mount(d: any)
 			shown = nil :: any,
 		}
 	end
+	-- The party contribution bars (#2030): one slim row per RaidHud.party entry — name, a bar
+	-- of their share of the raid on a paper track, the percentage. Yours is premium, the rest
+	-- sky. With MVP rows too, the band splits: side by side in landscape, stacked in portrait.
+	local bars =
+		new("Frame", { Name = "Bars", AnchorPoint = mid, BackgroundTransparency = 1 }, card)
+	local barRows = {}
+	for i = 1, Hud.PARTY do
+		local row = new("Frame", {
+			Name = `Bar{i}`,
+			Size = UDim2.fromScale(1, 1 / Hud.PARTY),
+			Position = UDim2.fromScale(0, (i - 1) / Hud.PARTY), -- device-check: ignore (a row in the band)
+			BackgroundTransparency = 1,
+		}, bars)
+		local name = line("label", 0.5, row)
+		name.Name, name.Size, name.TextWrapped = "Raider", UDim2.fromScale(0.3, 1), false
+		name.Position = UDim2.fromScale(0.15, 0.5) -- device-check: ignore (the raider's name)
+		name.TextXAlignment, name.TextTruncate =
+			rbx.Enum.TextXAlignment.Left, rbx.Enum.TextTruncate.AtEnd
+		local track = new("Frame", {
+			Name = "Track",
+			AnchorPoint = rbx.Vector2.new(0, 0.5),
+			Size = UDim2.fromScale(0.48, 0.6),
+			Position = UDim2.fromScale(0.32, 0.5), -- device-check: ignore (the bar's track)
+			BackgroundColor3 = hex(tokens.paper),
+		}, row)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, track)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.hairline }, track)
+		local fill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1) }, track)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, fill)
+		local pct = line("label", 0.5, row)
+		pct.Name, pct.Size, pct.TextWrapped = "Share", UDim2.fromScale(0.18, 1), false
+		pct.Position = UDim2.fromScale(0.91, 0.5) -- device-check: ignore (the percentage)
+		pct.TextXAlignment = rbx.Enum.TextXAlignment.Right
+		barRows[i] = { frame = row, name = name, fill = fill, pct = pct }
+	end
+	-- Places a frame in the card's band (centre x, y; size w, h in card Scale).
+	local function band(f: any, x: number, y: number, w: number, h: number)
+		f.Position, f.Size = UDim2.fromScale(x, y), UDim2.fromScale(w, h) -- device-check: ignore (inside the slot-placed card)
+	end
 	local ok = paper("accent", {
 		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least
 		Position = UDim2.fromScale(0.5, 0.83), -- device-check: ignore (12 px clear of the rows)
@@ -162,6 +201,26 @@ function RaidCard.mount(d: any)
 		title.TextColor3 = hex(Theme.textOn(tokens, look.tone))
 		practice.Visible = look.practice == true
 		local mvps = if d.phases then Hud.mvps(state, d.phases) else {}
+		local party = Hud.party(state.party, state.me)
+		local split = #party > 0 and #mvps > 0
+		band(bars, 0.5, 0.59, 0.92, 0.29)
+		if split and d.stacked then
+			band(bars, 0.5, 0.515, 0.92, 0.145)
+		elseif split then
+			band(bars, 0.27, 0.59, 0.44, 0.29)
+		end
+		bars.Visible = #party > 0
+		for i, b in barRows do
+			local m = party[i]
+			b.frame.Visible = m ~= nil
+			if m then
+				local share = Hud.share(m.taps, state.total, d.hp)
+				b.name.Text = m.name
+				b.pct.Text = string.format(Hud.TEXT.share, math.floor(share * 100 + 0.5))
+				b.fill.Size = UDim2.fromScale(share, 1)
+				b.fill.BackgroundColor3 = hex(tokens[if m.me then "premium" else "sky"])
+			end
+		end
 		for i, row in rows do
 			local m = mvps[i]
 			if m and m ~= row.shown then
@@ -177,6 +236,12 @@ function RaidCard.mount(d: any)
 				row.shown = m
 			end
 			row.frame.Visible = m ~= nil
+			local y = 0.375 + i * 0.105
+			if split and d.stacked then
+				band(row.frame, 0.5, 0.59 + i * 0.05, 0.9, 0.045)
+			else
+				band(row.frame, if split then 0.73 else 0.5, y, if split then 0.44 else 0.9, 0.095)
+			end
 		end
 		shown, root.Visible, serial = true, true, serial + 1
 		motion.open(root)

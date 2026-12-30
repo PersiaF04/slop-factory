@@ -91,7 +91,13 @@ return function(t)
 				count.Ridge == ridges and count.Ledge == 2 * #DuneWorld.MESAS,
 				"ridges, ledges"
 			)
-			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
+			t.expect(
+				count.Sky == 1
+					and count.Atmosphere == 1
+					and lighting.ClockTime >= 17
+					and lighting.ClockTime < 18.5,
+				"golden hour"
+			)
 			t.expect(count.HeatTint == 1, "a warm heat-haze tint")
 			local sights = count.WreckedKite == 1
 				and count.Caravan == 1

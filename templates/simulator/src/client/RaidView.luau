@@ -23,6 +23,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("Game"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
 	d.phases = require(Sim.RaidPhases)
+	d.hp = Config.event.raid.taps -- taps a shield takes: the contribution bars' whole (#2030)
 	d.stacked = Device.read().preset == "phonePortrait"
 	d.now = function()
 		return workspace:GetServerTimeNow()
