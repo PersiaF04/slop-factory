@@ -2680,8 +2680,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- rebirth, one tap away whenever the player pauses; tap again to close.
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
 		roots.goals = goalsCard
 		-- The Goals board (#1178): the goal queue as paper task cards, ready first, with this
@@ -3987,16 +3985,12 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 	if kind == "welcome" or kind == "welcomePaid" then
 		return env.welcome(kind, amount, ...)
 	end
-	if kind == "nudge" then -- a server's one-time hint: text and seconds from the payload
-		local text = ...
-		return note("nudge", if type(text) == "string" then text else nil, nil, amount)
-	end
 	local fmt = if kind == "afk"
 		then Rules.AFK_TEXT.paid
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
 		else Rules.HOOK_TEXT.away
 	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
-	return note(kind, text, nil, 6)
+	return note(kind, kind == "nudge" and (...) or text, nil, kind == "nudge" and amount or 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index, the daily streak and Codes, each counting
@@ -4115,8 +4109,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsCard = access.root

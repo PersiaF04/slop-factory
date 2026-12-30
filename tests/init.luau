@@ -82,6 +82,7 @@ local SPECS = {
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	Funnel = require("./Funnel.spec"),
+	TutorFunnel = require("./TutorFunnel.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
 	SaveSafety = require("./SaveSafety.spec"),
@@ -641,6 +642,7 @@ local SPECS = {
 	ZoneWorld = require("./ZoneWorld.spec"),
 	MapView = require("./MapView.spec"),
 	Idempotency = require("./Idempotency.spec"),
+	TickBench = require("./TickBench.spec"),
 }
 
 local passed, failed = 0, 0
