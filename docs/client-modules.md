@@ -64,7 +64,7 @@ local it mirrors):
 | 2068-2127 | level-up celebration | LevelView |
 | 2128-2204 | `refreshUpgrade` | ShopView |
 | 2205-2293 | zone unlock pop-up, funny fail | ZoneUnlockView |
-| 2294-2510 | Critters panel, trade, inventory tools | PetsView |
+| 2294-2510 | Critters panel, trade, inventory tools | PetsView (ui/CritterEquip exists) |
 | 2511-2567 | toasts (`note`) | NoticeView |
 | 2568-2636 | AFK Cloud banner, friends chip | AfkBannerView |
 | 2637-2754 | hatch reveal | HatchView |
@@ -82,7 +82,7 @@ local it mirrors):
 | 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |
-| 4059-4158 | welcome-back card | WelcomeView |
+| 4059-4158 | welcome-back card | WelcomeView (card moved) |
 | 4159-4268 | top-bar cues, Daily card | TopbarView |
 | 4269-4321 | settings button dress, left column | init |
 | 4322-4386 | Workshop | WorkshopView |

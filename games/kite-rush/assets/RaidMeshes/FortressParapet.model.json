@@ -1,0 +1,20 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "FortressParapet",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [16.0, 9.36, 4.07],
+        "CFrame": { "CFrame": { "position": [0.0, 4.68, 0.135], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

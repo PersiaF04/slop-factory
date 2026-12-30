@@ -209,7 +209,9 @@ return function(t)
 	end)
 
 	t.test("the server judges pulls on its own clock and pays mult Train taps", function()
+		-- GustServer (#1756): the seed and the pull remotes moved with the block.
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			.. fs.readFile("templates/simulator/src/server/GustServer.luau")
 		local function has(text: string)
 			t.expect(server:find(text, 1, true) ~= nil, text)
 		end
@@ -221,7 +223,8 @@ return function(t)
 		has("Gust.hold(pulls[player], workspace:GetServerTimeNow())")
 		has("Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)")
 		has("tapTrain(player, data, pull.mult)")
-		has("local gain = gainOf(player, data, combo) * (taps or 1)")
+		-- EconomyServer (#1756): the tap's gain moved with the economy plumbing.
+		has("local gain = eco.gainOf(player, data, combo) * (taps or 1)")
 		has("pulls[player] = nil")
 	end)
 

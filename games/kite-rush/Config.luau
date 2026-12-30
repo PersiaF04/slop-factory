@@ -733,9 +733,9 @@ return {
 			},
 		},
 		milestones = {
-			{ at = 25, breeze = 0.1, slots = 1 },
-			{ at = 50, breeze = 0.1, slots = 1 },
-			{ at = 100, breeze = 0.1, slots = 1 },
+			{ breeze = 0.1, pct = 25 },
+			{ breeze = 0.1, pct = 50, slots = 1 },
+			{ breeze = 0.1, pct = 100, slots = 1 },
 		},
 		rarities = {
 			{ name = "Common", weight = 75 },
@@ -1053,7 +1053,7 @@ return {
 		defence = { title = "Anchor Warden" },
 		gust = { every = 600, pay = 8, stars = 120, window = 60 },
 		obby = { cooldown = 600, reward = 120 },
-		pinata = { every = 600, hits = 150, orbs = 30, pot = 90, window = 60 },
+		pinata = { every = 600, hits = 150, orbs = 30, players = 10, pot = 90, window = 60 },
 		race = {
 			course = 1500,
 			currency = "Gems",
@@ -1324,11 +1324,11 @@ return {
 				reward = { spin = 1 },
 			},
 			{
-				at = 23,
+				at = 25,
 				reward = { amount = 10, currency = "Gems" },
 			},
 			{
-				at = 26,
+				at = 27,
 				reward = { boost = "breeze", minutes = 15 },
 			},
 			{
@@ -1483,12 +1483,18 @@ return {
 		growth = 1.07,
 		perks = {
 			{ at = 1, perk = "critterSlot" },
+			{ at = 1, name = "Breeze Rookie", perk = "title" },
 			{ at = 3, perk = "autoTrain" },
 			{ amount = 0.1, at = 5, perk = "eggLuck" },
+			{ at = 5, name = "Gust Cadet", perk = "title" },
 			{ at = 10, perk = "kiteTrail" },
+			{ at = 10, name = "Zephyr Adept", perk = "title" },
 			{ at = 15, perk = "critterSlot" },
 			{ at = 25, perk = "dailySpin" },
+			{ at = 25, name = "Gale Glider", perk = "title" },
 			{ at = 50, perk = "goldenBreeze" },
+			{ at = 50, name = "Tempest Tamer", perk = "title" },
+			{ at = 75, name = "Sky God", perk = "title" },
 			{ at = 100, perk = "cosmicRebirth" },
 		},
 		reset = { "Breeze" },
@@ -1516,7 +1522,12 @@ return {
 		},
 	},
 	streakGift = { day = 7, pet = "sunday_sunkite" },
-	streaming = { minRadius = 128, targetRadius = 512 },
+	streaming = {
+		behavior = "Improved",
+		integrity = "MinimumRadiusPause",
+		minRadius = 256,
+		targetRadius = 1024,
+	},
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
@@ -1627,7 +1638,7 @@ return {
 			cost = 400000,
 			egg = { cost = 12000000, name = "Jiggle Egg" },
 			id = "canopy",
-			name = "Jelly Canopy",
+			name = "Crystal Canopy",
 			scenery = { "JellyTree" },
 		},
 		{

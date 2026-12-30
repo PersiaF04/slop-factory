@@ -49,7 +49,9 @@ return function(t)
 			local fs = require("@lune/fs")
 			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 			t.expect(string.find(server, "local accessibility = Accessibility.serve(", 1, true))
-			local join = string.match(server, "local function onPlayerAdded.-\nend\n") or ""
+			-- JoinServer (#1756): onPlayerAdded moved with the join wiring.
+			local joined = fs.readFile("templates/simulator/src/server/JoinServer.luau")
+			local join = string.match(joined, "local function onPlayerAdded.-\nend\n") or ""
 			t.expect(
 				string.find(join, "accessibility.push(player)", 1, true),
 				"pushed in onPlayerAdded"

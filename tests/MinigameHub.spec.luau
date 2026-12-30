@@ -79,6 +79,15 @@ return function(t)
 		hub.finish(p, "rings", { score = 9, metrics = { time = 41 } })
 		t.expect(heard[1] == p and heard[2] == "rings" and heard[3] == 41, "the run")
 		t.expect(pushes[#pushes][2].atlas.stars == 3, "its answer is on the result")
+		-- A game that ends its own runs (the obby, E3) reads its level and reports through it.
+		t.expect(hub.params(p, "obby") == nil, "no params before the Atlas hands them over")
+		hub.onFinish(function(_, id)
+			return id
+		end, function(who, id)
+			return { who = who, id = id }
+		end)
+		t.expect(hub.params(p, "obby").id == "obby", "the level's params")
+		t.expect(hub.report(p, "obby", {}) == "obby", "the report reaches the listener")
 	end)
 	t.test(
 		"the result card's Again restarts through the game and Leave clears the session",

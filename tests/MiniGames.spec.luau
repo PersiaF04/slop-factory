@@ -20,6 +20,7 @@ return function(t)
 		t.expect(pinata.every == 600 and pinata.window == 60, "a 60s burst every 10 minutes")
 		-- #1756: 3x the orbs over 3x the burst area, the pot only 1.5x (3 trains an orb, was 6)
 		t.expect(pinata.hits == 150 and pinata.orbs == 30 and pinata.pot == 90, "the default pot")
+		t.expect(pinata.players == 10, "the hits baseline: a 10-strong server")
 		t.expect(Rules.pinataOrb(config) == 3, "each orb of the wider burst pays 3")
 		local obby = config.minigames.obby
 		t.expect(
@@ -104,6 +105,10 @@ return function(t)
 		local config =
 			{ minigames = { pinata = { hits = 150, orbs = 10, pot = 60, every = 1, window = 1 } } }
 		t.expect(Rules.pinataHits(config) == 150, "hits come from the block")
+		-- The round's HP scales with who's online at spawn, floored at one player's share.
+		t.expect(Rules.pinataHits(config, 20) == 300, "twice the server asks twice the hits")
+		t.expect(Rules.pinataHits(config, 5) == 75, "half a server halves the round")
+		t.expect(Rules.pinataHits(config, 0) == 15, "the floor is one player's share")
 		t.expect(Rules.pinataOrb(config) == 6, "60 over 10 orbs is 6 each")
 		config.minigames.pinata.pot, config.minigames.pinata.orbs = 7, 10
 		t.expect(Rules.pinataOrb(config) == 1, "a thin pot still pays one train an orb")

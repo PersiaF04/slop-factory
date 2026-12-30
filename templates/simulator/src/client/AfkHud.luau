@@ -148,6 +148,15 @@ function AfkHud.start(deps: Deps): any
 			end
 		end)
 
+	-- Hooks "nudge" (#1756): a hop home that never lands says so on the notice line.
+	deps.remotes
+		:WaitForChild("Hooks").OnClientEvent
+		:Connect(function(kind: string, _seconds: any, line: any)
+			if kind == "nudge" and type(line) == "string" then
+				say(line)
+			end
+		end)
+
 	return { refresh = refresh, gui = gui }
 end
 

@@ -96,8 +96,7 @@ function StarfallView.mount(deps: Deps)
 
 	local api = {}
 	local function schedule(state: any): { any }
-		local make = if state.guided then S.guided else S.round
-		return make(state.seed)
+		return if state.guided then S.guided(state.seed) else S.round(state.seed, state.difficulty)
 	end
 
 	-- A Sync payload for this minigame (or nil to park): intro arms t0 from its `left`

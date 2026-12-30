@@ -10,6 +10,7 @@ RaceCard.TEXT = table.freeze({
 	title = "Race",
 	place = "%s",
 	time = "%d:%05.2f",
+	best = "Best %d:%05.2f",
 	gap = "%+.1f s",
 	reward = "+%d %s",
 	again = "Again",
@@ -86,26 +87,34 @@ function RaceCard.new(d: any)
 	}, "heading")
 	local time = label("TextLabel", body, {
 		Name = "Time",
-		Size = UDim2.fromScale(0.5, 0.12),
-		Position = UDim2.fromScale(0.25, 0.36), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(0.5, 0.11),
+		Position = UDim2.fromScale(0.25, 0.35), -- device-check: ignore (rows inside the card)
 	}, "number")
+	-- The personal best under the time (#1756): the server's saved best, accent when
+	-- this run just beat it; hidden while no best is recorded.
+	local best = label("TextLabel", body, {
+		Name = "Best",
+		Visible = false,
+		Size = UDim2.fromScale(0.7, 0.1),
+		Position = UDim2.fromScale(0.15, 0.465), -- device-check: ignore (rows inside the card)
+	})
 	local gap = label("TextLabel", body, {
 		Name = "Gap",
-		Size = UDim2.fromScale(0.44, 0.11),
-		Position = UDim2.fromScale(0.04, 0.50), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(0.44, 0.1),
+		Position = UDim2.fromScale(0.04, 0.575), -- device-check: ignore (rows inside the card)
 	})
 	-- The paid podium prize fills the body's middle row beside the gap (#1862).
 	local reward = label("TextLabel", body, {
 		Name = "Reward",
 		Visible = false,
-		Size = UDim2.fromScale(0.44, 0.11),
-		Position = UDim2.fromScale(0.52, 0.50), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(0.44, 0.1),
+		Position = UDim2.fromScale(0.52, 0.575), -- device-check: ignore (rows inside the card)
 		TextColor3 = hex("premium"),
 	})
 	local tip = label("TextLabel", body, {
 		Name = "Tip",
-		Size = UDim2.fromScale(0.9, 0.11),
-		Position = UDim2.fromScale(0.05, 0.64), -- device-check: ignore (rows inside the card)
+		Size = UDim2.fromScale(0.9, 0.1),
+		Position = UDim2.fromScale(0.05, 0.685), -- device-check: ignore (rows inside the card)
 	}, "body")
 	local again = label("TextButton", body, {
 		Name = "Again",
@@ -133,7 +142,7 @@ function RaceCard.new(d: any)
 	end
 
 	local left = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, body)
-	for _, el in { medal, time, gap, reward, tip, again, leave } do
+	for _, el in { medal, time, best, gap, reward, tip, again, leave } do
 		el.Parent = left
 	end
 	local standings = new("Frame", {
@@ -163,11 +172,17 @@ function RaceCard.new(d: any)
 	function api.result(o: any)
 		local sz = resize()
 		place.TextSize, time.TextSize = sz.place, sz.time
+		best.TextSize = sz.label
 		gap.TextSize, reward.TextSize, tip.TextSize = sz.label, sz.label, sz.label
 		again.TextSize, leave.TextSize = sz.label, sz.label
 		place.Text = ordinal(o.place or 1)
 		medalEdge.Color = hex(MEDAL[o.place or 0] or "ink")
 		time.Text = string.format(text.time, math.floor((o.time or 0) / 60), (o.time or 0) % 60)
+		best.Visible = o.best ~= nil
+		if o.best then
+			best.Text = string.format(text.best, math.floor(o.best / 60), o.best % 60)
+			best.TextColor3 = hex(if o.newBest then "accent" else "ink")
+		end
 		-- A DNF has no ghost gap — no "+0.0 s" line (#1902 R7).
 		gap.Visible = o.gap ~= nil
 		if o.gap then
