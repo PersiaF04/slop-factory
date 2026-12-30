@@ -269,6 +269,7 @@ local SPECS = {
 	TutorialScript = require("./TutorialScript.spec"),
 	MinigameYield = require("./MinigameYield.spec"),
 	UiDefenceHud = require("./UiDefenceHud.spec"),
+	UiDefenceQuit = require("./UiDefenceQuit.spec"),
 	UiDefenceTutor = require("./UiDefenceTutor.spec"),
 	UiTutorOverlay = require("./UiTutorOverlay.spec"),
 	UiDefenceTray = require("./UiDefenceTray.spec"),
