@@ -1,0 +1,753 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "Head",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     2.184,
+     2.366,
+     2.395
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       6.514,
+       -0.051
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Eyes",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.872,
+     0.368,
+     0.181
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 288
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.0,
+       6.554,
+       -1.26
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "UpperTorso",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     2.898,
+     2.429,
+     2.044
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       4.568,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LowerTorso",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     2.94,
+     3.08,
+     2.352
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       1.96,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftUpperLeg",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.84,
+     1.26,
+     0.84
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.56,
+       2.17,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftLowerLeg",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.728,
+     1.12,
+     0.728
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.56,
+       0.98,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftFoot",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.807,
+     0.402,
+     1.165
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.56,
+       0.21,
+       -0.14
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftUpperArm",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     1.306,
+     1.716,
+     1.176
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -1.598,
+       4.707,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftLowerArm",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     1.176,
+     0.98,
+     1.176
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -1.848,
+       3.57,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "LeftHand",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.605,
+     0.739,
+     0.538
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -1.89,
+       2.87,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightUpperLeg",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.84,
+     1.26,
+     0.84
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.56,
+       2.17,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightLowerLeg",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.728,
+     1.12,
+     0.728
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.56,
+       0.98,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightFoot",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.807,
+     0.402,
+     1.165
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.56,
+       0.21,
+       -0.14
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightUpperArm",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     1.306,
+     1.716,
+     1.176
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       1.598,
+       4.707,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightLowerArm",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     1.176,
+     0.98,
+     1.176
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       1.848,
+       3.57,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "RightHand",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.605,
+     0.739,
+     0.538
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       1.89,
+       2.87,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Staff",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     0.99,
+     8.265,
+     0.448
+    ],
+    "Anchored": true,
+    "CanCollide": false,
+    "Material": {
+     "Enum": 272
+    },
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       1.89,
+       4.412,
+       0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}
