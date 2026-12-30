@@ -15,6 +15,7 @@ return function(t)
 			"unbinds after"
 		)
 		t.expect(view:find("card.result(state.result)", 1, true) ~= nil, "the card")
+		t.expect(view:find("hud.render({ phase", 1, true) == nil, "lobby card owns pre-race")
 		t.expect(view:find("card.hide()", 1, true) ~= nil, "the card only lives in result")
 	end)
 

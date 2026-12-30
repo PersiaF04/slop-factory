@@ -8,7 +8,7 @@ local BOUNDARY = "slop-factory-boundary-7f3a"
 
 export type Options = {
 	apiKey: string,
-	creator: { userId: string } | { groupId: string },
+	creator: { userId: string | number } | { groupId: string | number },
 	request: (options: any) -> any,
 	sleep: ((seconds: number) -> ())?,
 	maxPolls: number?,
@@ -32,7 +32,7 @@ function OpenCloud.multipart(upload: Upload, creator: any): string
 		creationContext = { creator = creator },
 	})
 	return table.concat({
-		`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"\r\n\r\n{meta}\r\n`,
+		`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"; filename="request.json"\r\nContent-Type: application/json\r\n\r\n{meta}\r\n`,
 		`--{BOUNDARY}\r\nContent-Disposition: form-data; name="fileContent"; filename="{upload.fileName}"\r\n`,
 		`Content-Type: {upload.contentType}\r\n\r\n{upload.content}\r\n--{BOUNDARY}--\r\n`,
 	})
@@ -94,7 +94,7 @@ function OpenCloud.new(options: Options)
 		end
 		local meta = serde.encode("json", { assetId = placeId, previews = previews })
 		local body =
-			`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"\r\n\r\n{meta}\r\n--{BOUNDARY}--\r\n`
+			`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"; filename="request.json"\r\nContent-Type: application/json\r\n\r\n{meta}\r\n--{BOUNDARY}--\r\n`
 		local path = `assets/{placeId}?updateMask=previews`
 		local reply = call("PATCH", path, body, `multipart/form-data; boundary={BOUNDARY}`)
 		if string.match(reply.path or "", "^operations/") then

@@ -77,6 +77,10 @@ jobs:
           node-version: 22
       - name: Toolchain
         run: tools/ci-tools.sh
+      - name: Capture tool tests
+        # tools/capture's Node tests (#1756); Studio itself only runs on the Windows laptop.
+        working-directory: tools/capture
+        run: npm install --no-package-lock --no-audit --no-fund && npm test
       - name: Plan
         env:
           # Voice-over and SFX only on a v* release tag. Voicing this sample trailer on every main

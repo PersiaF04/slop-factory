@@ -1,10 +1,12 @@
 --!strict
 -- RaceBot (#1756 R2, #1862): the "Patchwork Pilots" — lobby-filler racers that fly the
--- spline at 0.9–1.0 of SPEED, seeded, and spend a boost on the straights. Pure: the
+-- spline at 1.0–1.08 of the track's speed (#1902 R15), seeded, and spend a boost on the
+-- straights (0.9–1.0 strung a two-minute cross-map field 13 s apart, #1756). Pure: the
 -- server calls step(bot, now, dt) every tick for the bot's position on the tube.
 local RaceBot = {}
 
-RaceBot.NAMES = table.freeze({ "Patch", "Wisp", "Gale", "Loft", "Drift", "Kite" })
+RaceBot.NAMES =
+	table.freeze({ "Patch", "Wisp", "Gale", "Loft", "Drift", "Kite", "Stitch", "Tumble" }) -- one per bot seat (RACERS - 1)
 
 -- A seeded bot: `rng()` in 0..1 sets its pace and how greedy it is for a burst.
 function RaceBot.new(rng: () -> number, name: string?): any
@@ -12,7 +14,7 @@ function RaceBot.new(rng: () -> number, name: string?): any
 		name = name or "Pilot",
 		bot = true,
 		u = 0, -- progress along the loop in laps (integer part = laps down)
-		pace = 0.9 + 0.1 * rng(),
+		pace = 1.0 + 0.08 * rng(), -- varied skill; every bot at least track speed (#1902 R15)
 		greed = 0.4 + 0.6 * rng(),
 		boostUntil = -1,
 		draft = 0,
@@ -54,7 +56,7 @@ function RaceBot.step(
 		bot.boostUntil = now + S.BOOST.seconds
 		boosting = true
 	end
-	bot.u += S.SPEED * bot.pace * (if boosting then S.BOOST.speed else 1) * dt / len
+	bot.u += S.speedOf(track) * bot.pace * (if boosting then S.BOOST.speed else 1) * dt / len
 	return S.at(track, bot.u % 1)
 end
 
