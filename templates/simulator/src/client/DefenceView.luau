@@ -313,6 +313,12 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			session.hit()
 		end
 	end)
+	-- A Go from the Minigames card joins server-side (GoMinigame -> joinRun) and marks the
+	-- session: that mark opens the HUD as the pad's prompt does (#2173).
+	local mark = require(Sim.MinigameSession).ATTR
+	me:GetAttributeChangedSignal(mark):Connect(function()
+		session.entered(me:GetAttribute(mark))
+	end)
 	local function inArena(): boolean -- off the board (or its y band) ends the strip
 		local model = arenaModel()
 		local rootPart = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
