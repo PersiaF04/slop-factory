@@ -7,6 +7,10 @@
 -- stands by the spawn. Parts sit in named folders under the DuneCloud model (Dunes,
 -- Mesas, Thermals, Landmarks, Horizon, Camp). The layout tables are the contract the
 -- thermal, chest and Wurm lanes read. Deps are injected so specs run it.
+local CloudMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
+	else require("../shared/CloudMeshes")
+
 local DuneWorld = {}
 
 DuneWorld.SIZE = 2000 -- the playable desert, studs square, its sand at y = 0
@@ -418,6 +422,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 			mat.Sand
 		)
 		storm.CanCollide, storm.CanQuery, storm.Transparency = false, false, 0.55
+		CloudMeshes.swap(storm, "storm", 390, true) -- the storm heap in the dust's own colour
 	end
 	-- The Desert Chosen: a robed figure in a futuristic desert mask with glowing blue eyes.
 	local camp = group("Camp")

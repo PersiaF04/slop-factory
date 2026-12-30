@@ -13,6 +13,9 @@ local Space = if game
 local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
+local CloudMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
+	else require("../shared/CloudMeshes")
 local RaceMeshes = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
 	else require("../shared/RaceMeshes")
@@ -229,6 +232,7 @@ function World.build(
 			palette.light
 		)
 		b.Shape = rbx.Enum.PartType.Ball
+		CloudMeshes.swap(b, "small", 12)
 	end
 	-- The gap between the plaza's back edge and the cloud's near edge, and the pad's height.
 	local run, rise = -(afk.z + afk.size / 2) - World.PLAZA / 2, afk.y
@@ -824,6 +828,11 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any, store: any?
 					120
 				)
 				lump.Shape = rbx.Enum.PartType.Ball
+			end
+			local mid = m:FindFirstChild("Puff2")
+			if CloudMeshes.swap(mid, "storm", 18) ~= mid then -- one storm cloud for the three
+				m:FindFirstChild("Puff1"):Destroy()
+				m:FindFirstChild("Puff3"):Destroy()
 			end
 		elseif kind == "Windmill" then
 			piece(m, "Pole", v(2, 14, 2), cf * at(0, -7, 0), 150, 120, 90)
