@@ -200,6 +200,9 @@ return function(t)
 		t.expect(at and string.find(client, start, at, true), "client")
 		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
 		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
+		local icons = string.find(dune, "icons = require", 1, true)
+		local art = string.find(dune, "iconArt = require", 1, true)
+		t.expect(icons and art, "the real client wires the reward medallions")
 		t.expect(
 			string.find(dune, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
 			"replay"

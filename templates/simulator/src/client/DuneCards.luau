@@ -13,6 +13,8 @@ export type Deps = {
 	phone: boolean?,
 	fit: (node: any, slot: any, i: number?) -> (),
 	bind: (button: any, fn: () -> ()) -> (),
+	icons: any, -- shared/Icons: reward medallion art
+	iconArt: any, -- client/ui/IconArt: turns one medallion into Frames
 }
 
 function DuneCards.start(deps: Deps): any
@@ -67,9 +69,9 @@ function DuneCards.start(deps: Deps): any
 		cap.MaxSize, cap.Parent = rbx.Vector2.new(520, 2000), frame
 		deps.fit(frame, deps.slots.duneCard)
 		frame.Parent = gui
-		self.row(frame, 0, "", text.close, function()
+		self.row(frame, 0, name, text.close, function()
 			self.toggle(frame, false)
-		end, { role = "close" }).Name =
+		end, { role = "close", heading = true }).Name =
 			"Close"
 		return frame
 	end
@@ -152,6 +154,92 @@ function DuneCards.start(deps: Deps): any
 		return row
 	end
 
+	-- One quest as its own paper card: a drawn reward medallion, separated title/detail,
+	-- count, progress bar, reward line, and Claim once the server says it is done.
+	local function questRow(
+		frame: any,
+		q: any,
+		i: number,
+		reward: string,
+		action: string?,
+		fn: () -> ()
+	)
+		local row = rbx.Instance.new("Frame")
+		row.Name, row.LayoutOrder = `Row{i}`, i
+		row.Size = UDim2.new(1, 0, 0, 112)
+		row.BackgroundColor3 = rbx.Color3.fromHex(theme.mix(tokens.paper, tokens.kraft, 0.16))
+		row.BackgroundTransparency, row.BorderSizePixel = 0, 0
+		local corner = rbx.Instance.new("UICorner")
+		corner.CornerRadius, corner.Parent = rbx.UDim.new(0, theme.radius.small), row
+		local edge = rbx.Instance.new("UIStroke")
+		edge.Color, edge.Thickness, edge.Parent = hex("ink"), theme.stroke.regular, row
+
+		local icon = deps.iconArt.new({ rbx = rbx, theme = theme }, deps.icons.reward(q.reward))
+		icon.frame.Name = "RewardIcon"
+		icon.frame.Position, icon.frame.Size = UDim2.new(0, 8, 0, 8), UDim2.new(0, 40, 0, 40) -- device-check: ignore (inside a quest row)
+		icon.frame.Parent = row
+
+		local title, detail = string.match(q.text, "^([^:]+):?%s*(.*)$")
+		local width = if action then -142 else -66
+		local function words(name: string, y: number, h: number, role: string, copy: string)
+			local label = rbx.Instance.new("TextLabel")
+			label.Name, label.BackgroundTransparency, label.Text = name, 1, copy
+			label.Position = UDim2.new(0, 56, 0, y) -- device-check: ignore (inside a quest row)
+			label.Size = UDim2.new(1, width, 0, h) -- device-check: ignore (inside a quest row)
+			label.FontFace, label.TextSize =
+				theme.font(role, rbx.Font, rbx.Enum), theme.size(role, deps.phone)
+			label.TextColor3 = hex(if name == "Reward" then "kraft" else "ink")
+			label.TextXAlignment, label.TextWrapped = rbx.Enum.TextXAlignment.Left, true
+			label.Parent = row
+		end
+		words("Title", 7, 20, "label", title or q.text)
+		words("Detail", 29, 27, "body", detail or "")
+		words("Reward", 55, 30, "label", reward)
+
+		local count = rbx.Instance.new("TextLabel")
+		count.Name, count.BackgroundTransparency = "Count", 1
+		count.Text = `{math.min(q.got, q.goal)}/{q.goal}`
+		count.AnchorPoint = rbx.Vector2.new(1, 0)
+		count.Position, count.Size = UDim2.new(1, -10, 0, 88), UDim2.new(0, 64, 0, 18) -- device-check: ignore (inside a quest row)
+		count.FontFace, count.TextSize =
+			theme.font("label", rbx.Font, rbx.Enum), theme.size("label", deps.phone)
+		count.TextColor3, count.TextXAlignment = hex("ink"), rbx.Enum.TextXAlignment.Right
+		count.Parent = row
+
+		local back = rbx.Instance.new("Frame")
+		back.Name, back.BorderSizePixel = "Progress", 0
+		back.Position = UDim2.new(0, 56, 0, 92) -- device-check: ignore (inside a quest row)
+		back.Size = UDim2.new(0.58, 0, 0, 10)
+		back.BackgroundColor3 = rbx.Color3.fromHex(theme.mix(tokens.paper, tokens.ink, 0.12))
+		local backCorner = rbx.Instance.new("UICorner")
+		backCorner.CornerRadius, backCorner.Parent = rbx.UDim.new(1, 0), back
+		local fill = rbx.Instance.new("Frame")
+		fill.Name, fill.BorderSizePixel = "Fill", 0
+		fill.Size = UDim2.fromScale(math.clamp((q.got or 0) / math.max(q.goal, 1), 0, 1), 1)
+		fill.BackgroundColor3 = hex(if q.done then "buy" else "accent")
+		local fillCorner = rbx.Instance.new("UICorner")
+		fillCorner.CornerRadius, fillCorner.Parent = rbx.UDim.new(1, 0), fill
+		fill.Parent, back.Parent = back, row
+
+		if action then
+			local surface = if q.claimed then "kraft" else "buy"
+			local b = rbx.Instance.new("TextButton")
+			b.Name, b.Text, b.AutoButtonColor = "Action", action, true
+			b.AnchorPoint = rbx.Vector2.new(1, 0.5)
+			b.Position, b.Size = UDim2.new(1, -10, 0.56, 0), UDim2.new(0, 76, 0, 44) -- device-check: ignore (inside a quest row)
+			b.FontFace, b.TextSize =
+				theme.font("label", rbx.Font, rbx.Enum), theme.size("label", deps.phone)
+			b.BackgroundColor3 = hex(surface)
+			b.TextColor3 = rbx.Color3.fromHex(theme.textOn(tokens, surface))
+			local round = rbx.Instance.new("UICorner")
+			round.CornerRadius, round.Parent = rbx.UDim.new(0, theme.radius.small), b
+			b.Parent = row
+			deps.bind(b, fn)
+		end
+		row.Parent = frame
+		return row
+	end
+
 	-- The questline: rows rebuilt from every EventQuestSync.
 	local quests = self.card("Quests")
 	local function render(rows: { any })
@@ -161,11 +249,9 @@ function DuneCards.start(deps: Deps): any
 			end
 		end
 		for i, q in rows do
-			local icon = text.icons[q.kind] or ""
 			local reward = deps.rules.eventReward(q.reward, text.reward)
-			local line = `{icon} {q.text} ({math.min(q.got, q.goal)}/{q.goal}) → {reward}`
 			local action = if q.claimed then text.claimed elseif q.done then text.claim else nil
-			self.row(quests, i, line, action, function()
+			questRow(quests, q, i, reward, action, function()
 				if q.done and not q.claimed then
 					deps.remotes:WaitForChild("ClaimEventQuest"):FireServer(q.id)
 				end

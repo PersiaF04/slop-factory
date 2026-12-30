@@ -306,11 +306,45 @@ Icons.ART = {
 		p(0.5, 0.5, 0.56, 0.1, -25, "ink", true),
 		p(0.41, 0.39, 0.05, 0.12, -20, "chalk"),
 	}),
+	-- Event reward medallions (#1164): the Dune quest cards draw the prize, never an emoji.
+	spice_bag = art("premium", { -- a tied paper sack of spice with a sealed fold
+		p(0.5, 0.58, 0.42, 0.38, 0, "paper"),
+		p(0.5, 0.39, 0.46, 0.1, 0, "kraft"),
+		p(0.5, 0.3, 0.18, 0.12, 0, "close", true),
+	}),
+	egg = art("sky", { -- a speckled paper egg
+		p(0.5, 0.54, 0.38, 0.52, 0, "paper", true),
+		p(0.42, 0.45, 0.07, 0.07, 0, "accent", true),
+		p(0.58, 0.62, 0.06, 0.06, 0, "premium", true),
+	}),
+	mask = art("accent", { -- the desert mask hat: wide mask with two eye cuts
+		p(0.5, 0.52, 0.58, 0.28, 0, "paper", true),
+		p(0.36, 0.5, 0.1, 0.07, 0, "ink", true),
+		p(0.64, 0.5, 0.1, 0.07, 0, "ink", true),
+	}),
+	badge = art("skyDeep", { -- a title rosette: two ribbon tails and a struck medallion
+		p(0.42, 0.72, 0.1, 0.24, 15, "close"),
+		p(0.58, 0.72, 0.1, 0.24, -15, "close"),
+		p(0.5, 0.43, 0.44, 0.44, 0, "paper", true),
+	}),
 } :: { [string]: Art }
 
 -- The icon for a Config currency name; one the set doesn't draw is the stamped coin.
 function Icons.currency(name: string): Art
 	return Icons.ART[string.lower(name)] or Icons.ART.coin
+end
+
+-- The medallion for an event quest reward table. The rarest/most specific prize wins when
+-- a step pays several at once; an ordinary currency falls back to that currency's medallion.
+function Icons.reward(reward: any): Art
+	local name = if reward.hat
+		then "mask"
+		elseif reward.hatch then "egg"
+		elseif reward.title then "badge"
+		elseif reward.income or reward.boost then "breeze"
+		elseif reward.currency == "Spice" then "spice_bag"
+		else string.lower(reward.currency or "")
+	return Icons.ART[name] or Icons.ART.coin
 end
 
 -- Every HUD control the set draws, by the menu name callers pass to Icons.menu.
