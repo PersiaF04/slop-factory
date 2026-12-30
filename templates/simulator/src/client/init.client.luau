@@ -1929,10 +1929,9 @@ local function refreshRebirth(balance: number)
 		)
 	end
 end
-local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
-	env.rebirthFold.asked() -- only the player's own rebirth folds the screen (#1145)
-	remotes.Rebirth:FireServer()
-end)
+local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function() end) -- taps only hint
+-- The confirm is a held press (#1756): the hold ring, not a tap — needMore still answers short.
+env.rebirthFold.hold(rebirthItem.buy)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
 	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
