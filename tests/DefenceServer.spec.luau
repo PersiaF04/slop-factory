@@ -95,4 +95,70 @@ return function(t)
 			"it joins the player before placing"
 		)
 	end)
+
+	-- Playtest, 12-30: Respawn mid-run brought the hub HUD back while the run (and its
+	-- "Drones want the Anchor" line) kept going. A new body ends the run as a quit does.
+	local function signal()
+		local fns = {}
+		return {
+			Connect = function(_, fn)
+				table.insert(fns, fn)
+			end,
+			fire = function(...)
+				for _, fn in fns do
+					fn(...)
+				end
+			end,
+		}
+	end
+	local function fakePlayer()
+		local attrs = {}
+		return {
+			CharacterAdded = signal(),
+			GetAttribute = function(_, k)
+				return attrs[k]
+			end,
+			SetAttribute = function(_, k, v)
+				attrs[k] = v
+			end,
+		}
+	end
+	local MinigameSession = require("../templates/simulator/src/shared/MinigameSession")
+
+	t.test("a respawn or death ends the run: solo, Breeze row and session cleared", function()
+		local player = fakePlayer()
+		local api, run = DefenceRun.new({})
+		api.join(player :: any)
+		MinigameSession.enter(player, "defence")
+		local ended = {}
+		local function endRun(p)
+			DefenceServer.endRun(p, function(q)
+				table.insert(ended, q)
+			end, api, MinigameSession)
+		end
+		DefenceServer.onRespawn(player, endRun)
+		local died = signal()
+		local character = {
+			FindFirstChildOfClass = function(_, class)
+				return if class == "Humanoid" then { Died = died } else nil
+			end,
+		}
+		player.CharacterAdded.fire(character) -- the Respawn button's new body
+		t.expect(ended[1] == player, "the guided run is torn down")
+		t.expect(run.breeze[player] == nil, "dropped from the shared run")
+		t.expect(MinigameSession.active(player) == nil, "the session mark is cleared")
+		api.join(player :: any)
+		MinigameSession.enter(player, "defence")
+		died.fire() -- the next death mid-run
+		t.expect(#ended == 2 and run.breeze[player] == nil, "a death ends it too")
+		t.expect(MinigameSession.active(player) == nil, "and clears the mark")
+	end)
+
+	t.test("the server hooks every player's respawn to end their run", function()
+		local fs = require("@lune/fs")
+		local src = fs.readFile("templates/simulator/src/server/DefenceServer.luau")
+		local start = src:match("function DefenceServer%.start(.*)") :: string
+		local _, hooks = start:gsub("DefenceServer%.onRespawn%(player, endRun%)", "")
+		t.expect(hooks == 2, "players already here and every PlayerAdded")
+	end)
 end
