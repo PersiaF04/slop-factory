@@ -52,6 +52,18 @@ return function(t)
 		)
 		t.expect(cloud.Size.X == 30 and cloud.Size.Y == 12 and not cloud.CanCollide, "scaled")
 		t.expect(cloud.Transparency > 0.09 and cloud.Anchored, "the ball's look and anchoring")
+		-- A puff players walk round keeps its ball as the collider (#2177 review): the
+		-- mesh's Box collision would block the empty corners round its silhouette.
+		CloudMeshes.store = function()
+			return store("rbxassetid://1")
+		end
+		local solid = ball(sky)
+		solid.CanCollide = true
+		local puff = CloudMeshes.swap(solid, "small", 12)
+		CloudMeshes.store = real
+		t.expect(not puff.CanCollide and not puff.CanQuery, "the mesh never collides")
+		t.expect(solid.Parent == sky and solid.CanCollide and solid.Transparency == 1, "collider")
+		t.expect(not solid:HasTag("DriftCloud") and puff:HasTag("DriftCloud"), "tags move")
 	end)
 
 	t.test("SkyDepth: one Blender heap per cloud once uploaded, three balls before", function()
