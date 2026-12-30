@@ -174,6 +174,7 @@ local SPECS = {
 	DefenceRun = require("./DefenceRun.spec"),
 	DefenceTutorial = require("./DefenceTutorial.spec"),
 	DefenceServer = require("./DefenceServer.spec"),
+	DefenceDeterminism = require("./DefenceDeterminism.spec"),
 	DefenceWorld = require("./DefenceWorld.spec"),
 	DefenceLayout = require("./DefenceLayout.spec"),
 	DefenceDrones = require("./DefenceDrones.spec"),
@@ -634,6 +635,7 @@ local SPECS = {
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
 	MapView = require("./MapView.spec"),
+	Idempotency = require("./Idempotency.spec"),
 }
 
 local passed, failed = 0, 0
