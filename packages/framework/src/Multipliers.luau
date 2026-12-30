@@ -23,10 +23,16 @@ Multipliers.SOURCES = {
 	"tree",
 }
 
+-- Same list as a set: total() validates every source on every read (#1756).
+local KNOWN: { [string]: boolean } = {}
+for _, source in Multipliers.SOURCES do
+	KNOWN[source] = true
+end
+
 function Multipliers.total(stack: Stack): number
 	local total = 1
 	for source, bonuses in stack do
-		assert(table.find(Multipliers.SOURCES, source), `unknown multiplier source {source}`)
+		assert(KNOWN[source], `unknown multiplier source {source}`)
 		local sum = 0
 		for _, bonus in bonuses do
 			assert(bonus >= 0 and bonus < math.huge, `bad {source} bonus {bonus}`)
