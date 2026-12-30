@@ -4,7 +4,7 @@
 -- it — new server code goes in a module (200 locals is Luau's register ceiling).
 local fs = require("@lune/fs")
 
-local CAP = 155
+local CAP = 148
 
 return function(t)
 	t.test("init.server.luau's top-level locals stay under the register cap", function()
@@ -29,6 +29,7 @@ return function(t)
 				"WorkshopServer",
 				"GustServer",
 				"ProductsServer",
+				"SpawnServer",
 			}
 		do
 			t.expect(
