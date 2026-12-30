@@ -90,6 +90,10 @@ pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The duel window's centred countdown (#1756): the raceCount pattern — big digits for the
+-- seconds left to tap, a front overlay with the bar.
+local tangleCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- "3" .. "1"
+tangleCount.overlay, tangleCount.group = true, "front"
 -- The level-up celebration (#1185): badge, ribbon and two reward chips under the top bars for
 -- under 2 s (smaller and higher since Persia's 12-27 round), a front overlay; tapping it skips.
 local levelUp = slot(0.55, 0.42, 0.5, 0.12, 0.5, 0, 27) -- "New kite: Giant Rubber Duck"
@@ -317,6 +321,7 @@ return {
 	toast = toast,
 	pullBanner = pullBanner,
 	tangleBar = tangleBar,
+	tangleCount = tangleCount,
 	raidBoss = raidBoss,
 	raidCard = raidCard,
 	levelUp = levelUp,
