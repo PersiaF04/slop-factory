@@ -2,12 +2,17 @@
 -- its own pity run, RandomPolicy gates the paid roll, Rules.hatch applies the swap and
 -- RarePulls announces a rare pull on RewardToast. Moved out of init.server.luau, which
 -- sits at Luau's 200-local-register ceiling (#1756).
+-- HatchReveal lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local HatchReveal = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.HatchReveal)
+	else require("../shared/HatchReveal")
 local HatchServer = {}
 
 -- ctx: Config, rules, collectibles (Collectibles), randomPolicy (RandomPolicy), odds
--- (Odds), rng (the shared Random), remotes, economy, inventory, inventorySync,
--- rewardToast, held (a pet in an open trade is never let go), luck, boostLeft,
--- progress (questProgress), onboarding, analytics, moments.
+-- (Odds), rng (the shared Random), remotes, remote (the guarded intent helper), saves,
+-- economy, inventory, inventorySync, rewardToast, held (a pet in an open trade is never
+-- let go), restricted (the paid-egg gate), luck, boostLeft, perkOf, progress
+-- (questProgress), onboarding, analytics, moments.
 function HatchServer.start(ctx: any)
 	local Config, Rules = ctx.Config, ctx.rules
 	local rng = ctx.rng
@@ -108,11 +113,82 @@ function HatchServer.start(ctx: any)
 		return hatched ~= nil
 	end
 
+	-- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
+	local eggIds = {}
+	for id in eggs do
+		table.insert(eggIds, id)
+	end
+	local lastHatch: { [Player]: number } = {}
+	local eggEnum = `enum({table.concat(eggIds, "|")})`
+	local function hatchTap(player: Player, data: any, eggId: string, triple: boolean?)
+		local fast, now = ctx.perkOf(player, "fastHatch") > 0, os.clock()
+		if now - (lastHatch[player] or -math.huge) < Rules.hatchCooldown(fast) then
+			return
+		end
+		lastHatch[player] = now
+		for _ = 1, Rules.hatchCount(triple, fast, ctx.perkOf(player, "tripleHatch") > 0) do
+			buy(player, data, ctx.restricted(player), nil, eggId)
+		end
+	end
+	ctx.remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
+	-- The hatch reveal's funnel (#1140): each client reveal reports once whether it was
+	-- skipped. Analytics only, nothing granted; counted only within HatchReveal.SEEN s of
+	-- their last hatch.
+	ctx.remote("HatchSeen", { "boolean" }, function(player, _, skipped)
+		if os.clock() - (lastHatch[player] or -math.huge) <= HatchReveal.SEEN then
+			if skipped then
+				ctx.analytics.custom(player, "HatchRevealSkipped", 1)
+			else
+				ctx.analytics.custom(player, "HatchRevealWatched", 1)
+			end
+		end
+	end)
+	-- Auto Hatch pass: AutoHatch(true, egg) keeps hatching that egg every hatch cooldown,
+	-- from anywhere, while it is in an unlocked zone and affordable (Rules.autoHatch);
+	-- hatchTap keeps each player to their own cooldown, and the loop never runs faster
+	-- than the shortest one.
+	local autoEgg: { [Player]: string } = {}
+	ctx.remote("AutoHatch", { "boolean", `{eggEnum}?` }, function(player, data, on, eggId)
+		local owned = ctx.perkOf(player, "autoHatch") > 0
+		local ok = on and eggId and owned and Rules.isUnlocked(Config, data, eggId)
+		autoEgg[player] = if ok then eggId else nil
+		player:SetAttribute("AutoHatching", autoEgg[player] ~= nil)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Rules.hatchCooldown(true))
+			for player, eggId in autoEgg do
+				local data = ctx.saves.get(player)
+				local owned, fast =
+					ctx.perkOf(player, "autoHatch") > 0, ctx.perkOf(player, "fastHatch") > 0
+				local since = os.clock() - (lastHatch[player] or -math.huge)
+				local verdict = if data
+					then Rules.autoHatch(Config, data, eggId, owned, since, fast)
+					else "stop"
+				if verdict == "hatch" and data then
+					hatchTap(player, data, eggId)
+				elseif verdict == "stop" then
+					autoEgg[player] = nil
+					player:SetAttribute("AutoHatching", false)
+				end
+			end
+		end
+	end)
+	local petIds = {}
+	for _, pet in Config.collection.collectibles do
+		table.insert(petIds, pet.id)
+	end
+	ctx.remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
+		buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
+	end)
+
 	local api = {}
 	api.buy = buy
 	api.eggs = eggs -- the HatchEgg remote's enum lists these ids
 	function api.leave(player: Player)
 		lastFumble[player] = nil
+		lastHatch[player] = nil
+		autoEgg[player] = nil
 	end
 	return api
 end
