@@ -6,9 +6,9 @@ local fs = require("@lune/fs")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Spec = require("../tools/factory/spec")
 
--- 5 through the rename; v6-v9 add new blocks only (tutorials, minigames, the Sky Atlas,
--- the generated-zone reach, #1756), which KiteRushSaveSafety migrates from every shipped save.
-local SAVE_VERSION = 9
+-- 5 through the rename; v6-v10 add new blocks only (tutorials, minigames, the Sky Atlas,
+-- the generated-zone reach, race laps, #1756), which KiteRushSaveSafety migrates from every save.
+local SAVE_VERSION = 10
 -- Every zone and critter id Kite Rush shipped with, as a save stores them: { id, rarity, zone }.
 local ZONES = {
 	"meadow",
