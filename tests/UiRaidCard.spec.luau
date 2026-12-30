@@ -169,4 +169,21 @@ return function(t)
 		card.show(raid)
 		t.expect(not bars.Visible, "no party, no bars")
 	end)
+
+	t.test("the four bars end above OK on every screen (#2164 review)", function()
+		local Fit = require("../packages/framework/src/device/Fit")
+		local Layout = require("../packages/framework/src/device/Layout")
+		local Slots = require("../templates/simulator/src/shared/Slots")
+		local RaidCard = require("../templates/simulator/src/client/ui/RaidCard")
+		local B, ok = RaidCard.BAND, RaidCard.OK
+		for name, s in Fit.SCREENS do
+			local h = Fit.rect(
+				Slots.raidCard,
+				Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)
+			).height
+			local bottom, okTop = (B.y + B.h / 2) * h, ok.y * h - ok.px / 2
+			t.expect(bottom + 2 <= okTop, `{name}: the band ends {bottom} px, OK starts {okTop} px`)
+			t.expect(B.h * h / 4 >= 16, `{name}: a bar row is {B.h * h / 4} px`)
+		end
+	end)
 end
