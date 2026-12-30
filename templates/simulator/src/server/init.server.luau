@@ -46,7 +46,6 @@ local Markers = require(Framework.Markers)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
-local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
 local Quests = require(Framework.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
@@ -881,102 +880,32 @@ local rewardToast = Instance.new("RemoteEvent")
 rewardToast.Name = "RewardToast"
 rewardToast.Parent = remotes
 
-local fumble = Instance.new("RemoteEvent")
-fumble.Name = "EggFumble"
-fumble.Parent = remotes
-local lastFumble: { [Player]: number } = {}
-
 local rng = Random.new()
 local trades: any -- pet trading (below); a hatch never lets go of a pet in an open trade
--- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
--- has nothing rarer than its commonest pets to promise).
-local eggs = {}
-for _, egg in Rules.eggs(Config) do
-	local pity = Rules.pityPool(Config, egg.id)
-	eggs[egg.id] = {
-		egg = egg,
-		pool = Collectibles.new(Rules.eggPool(Config, egg.id)),
-		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
-	}
-end
--- `stormLuck` (#888): a free storm-egg hatch with that much extra luck.
-local function buy(
-	player: Player,
-	data: any,
-	restricted: boolean,
-	choice: string?,
-	eggId: string,
-	stormLuck: number?
-): boolean
-	local hatcher = eggs[eggId]
-	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
-		return false -- an egg sells only in a zone the player owns
-	end
-	local boost = luck(player) -- lookups may yield: finish them before spending
-	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
-	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
-	boost += stormLuck or 0
-	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
-	local id, cost = RandomPolicy.purchase(
-		restricted,
-		hatcher.pool,
-		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if stormLuck then 0 else Rules.rollCost(Config, hatcher.egg, data, choice),
-		choice,
-		function()
-			local pity = hatcher.pity
-			local due = Rules.pityLeft(data, Config, eggId) == 1
-			local pool = if pity and due then pity else hatcher.pool
-			rolled = Odds.roll(pool, boost, function()
-				return rng:NextNumber()
-			end)
-			return rolled.id
-		end
-	)
-	local hatched, why
-	local zonesBefore = Rules.indexZones(Config, data) -- Critter Index funnel (#1177)
-	if id then
-		hatched, why = Rules.hatch(
-			Config,
-			economy,
-			inventory,
-			player,
-			data,
-			function()
-				return id
-			end,
-			cost,
-			function(uid)
-				return trades.escrowed(player, uid) -- a pet in an open trade is never let go
-			end
-		)
-	end
-	inventorySync:FireClient(player, data.inventory)
-	if not hatched and Rules.fumbles(why, lastFumble[player], os.clock()) then
-		lastFumble[player] = os.clock()
-		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
-	elseif hatched then
-		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
-			Rules.afterRoll(Config, data, rolled.rarity, eggId)
-			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
-			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
-		end
-		-- Social proof: every client's banner hears about a pull rarer than the commonest.
-		require(script.RarePulls).announce(
-			{ remote = rewardToast, rarities = Config.collection.rarities, analytics = analytics },
-			player,
-			Rules.hatchToast(Config, player.DisplayName, id)
-		)
-		moments.mark("hatch", id, player)
-		questProgress(player, data, "hatch", 1)
-		onboarding.did(player, "HatchEgg")
-		local zones = Rules.indexZones(Config, data)
-		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
-			analytics.custom(player, "IndexZoneComplete", zones)
-		end
-	end
-	return hatched ~= nil
-end
+-- Egg hatching (#793, #93): the per-zone egg pools, pity runs and the buy roll live in
+-- HatchServer (#1756 — the register ceiling); `hatch.buy` is unchanged for callers.
+local hatch = require(script.HatchServer).start({
+	Config = Config,
+	rules = Rules,
+	collectibles = Collectibles,
+	randomPolicy = RandomPolicy,
+	odds = require(Framework.Odds),
+	rng = rng,
+	remotes = remotes,
+	economy = economy,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	rewardToast = rewardToast,
+	held = function(player, uid)
+		return trades.escrowed(player, uid) -- a pet in an open trade is never let go
+	end,
+	luck = luck,
+	boostLeft = boostLeft,
+	progress = questProgress,
+	onboarding = onboarding,
+	analytics = analytics,
+	moments = moments,
+})
 
 -- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
 local spinResult = Instance.new("RemoteEvent")
@@ -1007,7 +936,7 @@ remote("Spin", {}, function(player, data)
 end)
 
 local eggIds = {}
-for id in eggs do
+for id in hatch.eggs do
 	table.insert(eggIds, id)
 end
 -- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
@@ -1020,7 +949,7 @@ local function hatchTap(player: Player, data: any, eggId: string, triple: boolea
 	end
 	lastHatch[player] = now
 	for _ = 1, Rules.hatchCount(triple, fast, perkOf(player, "tripleHatch") > 0) do
-		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
+		hatch.buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
 	end
 end
 remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
@@ -1072,7 +1001,7 @@ for _, pet in Config.collection.collectibles do
 	table.insert(petIds, pet.id)
 end
 remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
-	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
+	hatch.buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
 -- Redeem codes (#843) and the group card (#1211): the RedeemCode RemoteFunction, the
@@ -2624,7 +2553,7 @@ if hurricane then
 			local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
 				return Rules.isUnlocked(Config, data, zoneId)
 			end)
-			return buy(player, data, false, nil, egg.id, hurricane.luck)
+			return hatch.buy(player, data, false, nil, egg.id, hurricane.luck)
 		end,
 		near = function(player, egg) -- the server's own check, never the touch alone
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -3192,7 +3121,7 @@ Players.PlayerRemoving:Connect(function(player)
 		board.submit(player.UserId, data.rebirths)
 	end
 	trades.leave(player) -- an open trade closes and the per-player caches drop
-	lastFumble[player] = nil
+	hatch.leave(player)
 	lastHatch[player] = nil
 	incomeOf[player] = nil
 	autoEgg[player] = nil
