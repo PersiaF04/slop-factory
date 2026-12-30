@@ -50,7 +50,7 @@ function GroupReward.mount(o: Options)
 	claim.Name, claim.Parent = "ClaimGroupReward", o.remotes
 	claim.OnServerInvoke = function(player: any)
 		local data = o.data(player)
-		if not data or not limiter:allow(player) then
+		if not data or not limiter:allow(player.UserId) then -- keyed so PlayerRemoving frees it
 			return { ok = false, kind = "slow" }
 		elseif data.groupClaimed then
 			return { ok = false, kind = "claimed" } -- no lookup for a paid save
@@ -74,6 +74,7 @@ function GroupReward.mount(o: Options)
 		return { ok = result.ok, kind = result.kind, reward = reward }
 	end
 	return {
+		limiter = limiter, -- init forgets the leaving player's UserId (remoteLimiters)
 		join = function(player: any, data: any)
 			player:SetAttribute("GroupClaimed", data.groupClaimed == true)
 		end,

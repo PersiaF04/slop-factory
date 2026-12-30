@@ -23,6 +23,8 @@ export type Deps = {
 	seed: () -> number, -- a fresh round seed
 	now: (() -> number)?, -- the clock claims use (workspace:GetServerTimeNow), else os.time
 	exit: ((player: any) -> ())?, -- moves a player out of the bowl when they leave
+	-- A Sky Atlas level this player's next round plays (#1756 E3): its seed and difficulty.
+	atlas: ((player: any) -> { seed: number, difficulty: number }?)?,
 	advance: ((player: any, event: string) -> boolean)?, -- the first run's TutorialScript events
 }
 
@@ -52,14 +54,17 @@ function StarfallRound.new(deps: Deps)
 	end
 	-- A new round for `player` (from Go or the result card's Again): false if they're busy.
 	function api.start(player: any, now: number, guided: boolean?): boolean
-		local seed, tutorial = deps.seed(), guided == true
+		local level = deps.atlas and deps.atlas(player)
+		local seed, d = if level then level.seed else deps.seed(), level and level.difficulty
+		local tutorial = guided == true
 		if not runs[player] and not hub.begin(player, StarfallRound.ID, "intro") then
 			return false
 		end
 		runs[player] = {
 			seed = seed,
+			difficulty = d,
 			t0 = now + StarfallRound.COUNTDOWN,
-			drops = if tutorial then S.guided(seed) else S.round(seed),
+			drops = if tutorial then S.guided(seed) else S.round(seed, d),
 			taken = {},
 			chain = { chain = 0, score = 0, caught = 0 },
 			phase = "intro",
@@ -70,7 +75,7 @@ function StarfallRound.new(deps: Deps)
 			player,
 			StarfallRound.ID,
 			"intro",
-			{ left = StarfallRound.COUNTDOWN, seed = seed, guided = tutorial }
+			{ left = StarfallRound.COUNTDOWN, seed = seed, difficulty = d, guided = tutorial }
 		)
 		return true
 	end
@@ -113,7 +118,7 @@ function StarfallRound.new(deps: Deps)
 					player,
 					StarfallRound.ID,
 					"play",
-					{ seed = run.seed, guided = run.guided }
+					{ seed = run.seed, difficulty = run.difficulty, guided = run.guided }
 				)
 			end
 			if run.phase == "play" then
@@ -126,6 +131,7 @@ function StarfallRound.new(deps: Deps)
 					hub.finish(player, StarfallRound.ID, {
 						score = score,
 						outcome = "done",
+						metrics = { score = run.chain.caught }, -- the Atlas goal: stars caught
 						rewards = if score > 0
 							then { { currency = deps.currency, amount = score * StarfallRound.PAY } }
 							else {},

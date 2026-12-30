@@ -1,0 +1,20 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "FloorClutterPlate",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [5.805, 1.653, 4.719],
+        "CFrame": { "CFrame": { "position": [0.079, 0.826, 0.076], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 -- ZoneSource (#1756 U-ZONES): client adapter over shared/ZoneGen + virtualisation/band maths.
 local ZoneSource = { BAND = 5, SPAN = 8, MAX = 500 }
 ZoneSource.TINTS = table.freeze({ "sky", "buy", "premium", "kraft", "skyDeep" })
+ZoneSource.TEXT = table.freeze({ fallback = "Sky Zone %d", band = "Band %d" })
 local req: any, gen: any, loaded = require, nil, false
 local function getGen(): any
 	if not loaded then
@@ -29,7 +30,7 @@ function ZoneSource.zone(n: number, cfg: any?): any
 	end
 	local b = if #zs > 0 then math.max(zs[#zs].cost or 1000, 1000) else 1000
 	local f = math.floor(b * 10 ^ math.min((n - #zs) * 0.45, 280))
-	local nm = if g and g.name then g.name(n) else `Sky Zone {n}`
+	local nm = if g and g.name then g.name(n) else string.format(ZoneSource.TEXT.fallback, n)
 	local c = if g and g.cost then g.cost(n) else f
 	return { id = `z{n}`, n = n, name = nm, cost = c, bonus = math.max(n - 1, 0), rebirths = 0 }
 end
@@ -40,7 +41,11 @@ function ZoneSource.cost(n: number, cfg: any?): number
 	return ZoneSource.zone(n, cfg).cost
 end
 function ZoneSource.landmark(n: number, cfg: any?): string?
-	local g, d = getGen(), if n >= 1 and (n - 1) % 5 == 0 then `Band {ZoneSource.band(n)}` else nil
+	local g, d =
+		getGen(),
+		if n >= 1 and (n - 1) % 5 == 0
+			then string.format(ZoneSource.TEXT.band, ZoneSource.band(n))
+			else nil
 	local z = g and g.zone and cfg and g.zone(cfg, n)
 	return if g and g.landmark then g.landmark(n) elseif z and z.landmark then z.name else d
 end

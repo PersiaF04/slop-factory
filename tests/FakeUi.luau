@@ -32,6 +32,8 @@ function FakeUi.world()
 			Name = class,
 			Activated = FakeUi.signal(),
 			OnClientEvent = FakeUi.signal(),
+			Changed = FakeUi.signal(), -- a NumberValue's tween driver, fired by hand
+
 			played = 0,
 			emitted = {},
 		}
@@ -93,6 +95,13 @@ function FakeUi.world()
 		NumberSequence = roblox.NumberSequence,
 		NumberRange = roblox.NumberRange,
 		ColorSequence = roblox.ColorSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+		ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
+		TweenInfo = {
+			new = function(t: number)
+				return { Time = t }
+			end,
+		}, -- lune lacks TweenInfo
 	}
 	return rbx, made, instance
 end

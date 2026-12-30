@@ -307,4 +307,16 @@ return function(t)
 			t.expect(math.abs(at[1]) < DuneWorld.SIZE / 2 and math.abs(at[2]) < DuneWorld.SIZE / 2)
 		end
 	end)
+	t.test("the Horizon group streams in for good (#1569)", function()
+		local roblox = require("@lune/roblox")
+		local game = roblox.Instance.new("DataModel")
+		local world =
+			DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"))
+		local horizon = world.island.Horizon
+		t.expect(
+			horizon:IsA("Model")
+				and horizon.ModelStreamingMode == Enum.ModelStreamingMode.Persistent,
+			"the moons and dust storms stay in view from anywhere"
+		)
+	end)
 end

@@ -50,14 +50,46 @@ return function(t)
 		t.expect(Perks.forRebirths(bare, 99).slots == 0, "nothing held")
 	end)
 
+	t.test("early titles: the spec ladder below 100 is sticky (#888)", function()
+		local rungs = {
+			{ 1, "Breeze Rookie" },
+			{ 5, "Gust Cadet" },
+			{ 10, "Zephyr Adept" },
+			{ 25, "Gale Glider" },
+			{ 50, "Tempest Tamer" },
+			{ 75, "Sky God" },
+		}
+		t.expect(Perks.title(kite, 0) == nil, "below the first rung earns nothing")
+		for _, rung in rungs do
+			t.expect(Perks.title(kite, rung[1]) == rung[2], `rebirth {rung[1]} is {rung[2]}`)
+		end
+		t.expect(Perks.title(kite, 7) == "Gust Cadet", "between rungs the last earned holds")
+		t.expect(Perks.title(kite, 99) == "Sky God", "the ladder tops out before 100")
+		local bare = { rebirth = { perks = { { at = 1, perk = "critterSlot" } } } }
+		t.expect(Perks.title(bare, 50) == nil, "a ladder without title rungs earns none")
+	end)
+
 	t.test("titles: Cosmic Rebirth at 100, the silly list cycles every 50", function()
-		t.expect(Perks.title(99) == nil and Perks.title(120) == nil, "not a milestone")
-		t.expect(Perks.title(100) == "Cosmic Rebirth")
+		t.expect(Perks.title(kite, 100) == "Cosmic Rebirth")
+		t.expect(Perks.title(kite, 120) == "Cosmic Rebirth", "sticky between milestones")
+		t.expect(Perks.title(kite, 199) == Perks.title(kite, 150), "sticky to the last milestone")
 		local titles = Perks.TITLES
 		for i, expected in titles do
-			t.expect(Perks.title(50 * (i + 2)) == expected, `rebirth {50 * (i + 2)} is {expected}`)
+			t.expect(
+				Perks.title(kite, 50 * (i + 2)) == expected,
+				`rebirth {50 * (i + 2)} is {expected}`
+			)
 		end
-		t.expect(Perks.title(50 * (#titles + 3)) == titles[1], "the list cycles")
+		t.expect(Perks.title(kite, 50 * (#titles + 3)) == titles[1], "the list cycles")
+	end)
+
+	t.test("the server stamps RebirthTitle from the spec-aware title", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(
+			string.find(server, 'SetAttribute%(%s*"RebirthTitle",%s*RebirthPerks%.title%(Config')
+				~= nil,
+			"the per-second loop re-stamps, so a mid-session rebirth updates the title"
+		)
 	end)
 
 	t.test("perkLine labels every spec rung for the card ladder", function()
@@ -69,6 +101,10 @@ return function(t)
 		t.expect(Rules.perkLine({ perk = "critterSlot", at = 9, amount = 2 }) == "+2 critter slots")
 		t.expect(Rules.perkLine({ perk = "eggLuck", at = 5, amount = 0.1 }) == "+10% hatch luck")
 		t.expect(Rules.perkLine({ perk = "title", at = 150 }) == "A new title")
+		t.expect(
+			Rules.perkLine({ perk = "title", at = 75, name = "Sky God" }) == "Sky God",
+			"a spec title rung shows its name"
+		)
 		t.expect(Rules.perkLine({ perk = "unknown", at = 1 }) == "unknown", "fallback is the id")
 	end)
 end

@@ -21,6 +21,13 @@ return function(t)
 	t.test("kite-rush: 12 slots from 2 to 30 minutes, the last an exclusive critter", function()
 		local gifts = Rules.gifts(loadSpec())
 		t.expect(#gifts == 12 and gifts[1].at == 2 and gifts[12].at == 30, "the grid")
+		local at = {}
+		for _, gift in gifts do
+			at[gift.at] = true
+		end
+		for _, anchor in { 2, 5, 10, 15, 20, 25, 30 } do -- the epic's named unlocks
+			t.expect(at[anchor] == true, `a slot opens at {anchor} minutes`)
+		end
 		t.expect(gifts[12].reward.pet == "giftwrap_gecko", "the 30-minute critter")
 	end)
 

@@ -22,9 +22,23 @@ end
 
 export type Result = { ok: boolean, note: string }
 export type Row = { name: string, results: { [string]: Result } }
-type Check = (name: string, source: string) -> Result
+
+-- Per `Score.all` run: the bot playtest, the joined client source and the golden game of a
+-- template are stable while one run scores it, but several bar items need them — the run
+-- memoizes each once instead of re-playing or re-reading per item (#1756). Boxes keep nils.
+type Cache = { bot: { [string]: any }, client: { [string]: any }, golden: { [string]: any } }
+type Check = (name: string, source: string, cache: Cache?) -> Result
 
 local Score = {}
+
+local function cached(map: any, key: string, fn: () -> any): any
+	local box = map[key]
+	if box == nil then
+		box = { fn() }
+		map[key] = box
+	end
+	return box[1]
+end
 
 -- Does the template wire this framework or template module (a lowercase word: mention it)?
 local function has(source: string, what: string): boolean
@@ -35,7 +49,12 @@ local function has(source: string, what: string): boolean
 end
 
 -- The template's new-player bot playtest metrics (tests/playtest), or nil with no bot.
-local function botMetrics(name: string): any
+local function botMetrics(name: string, cache: Cache?): any
+	if cache then
+		return cached(cache.bot, name, function()
+			return botMetrics(name)
+		end)
+	end
 	if not fs.isFile(`tests/playtest/{name}.luau`) then
 		return nil
 	end
@@ -49,10 +68,19 @@ local function botMetrics(name: string): any
 	})
 end
 
+-- The template's joined client source (tests/GameFeel), cached across items of a run.
+local function clientOf(name: string, cache: Cache?): string
+	return if cache
+		then cached(cache.client, name, function()
+			return GameFeel.client(name)
+		end)
+		else GameFeel.client(name)
+end
+
 -- The new-player bot's bar failures (tests/playtest) that start with `prefix`.
 local function playtest(prefix: string): Check
-	return function(name)
-		local metrics = botMetrics(name)
+	return function(name, _, cache)
+		local metrics = botMetrics(name, cache)
 		if not metrics then
 			return { ok = false, note = `not measured: no tests/playtest/{name}.luau bot` }
 		end
@@ -105,8 +133,8 @@ Score.ITEMS = {
 	{
 		key = "curve",
 		title = "Progression curve",
-		check = function(name)
-			local golden = Score.golden(name)
+		check = function(name, _, cache)
+			local golden = Score.golden(name, cache)
 			if not Sim.MODELS[name] then
 				return { ok = false, note = `not measured: no tools/sim/models/{name}.luau` }
 			elseif not golden then
@@ -134,15 +162,15 @@ Score.ITEMS = {
 	{
 		key = "feel",
 		title = "Game feel",
-		check = function(name)
-			local gaps =
-				GameFeel.missing(GameFeel.client(name), GameFeel.CORE[name] or { "core actions" })
+		check = function(name, _, cache)
+			local clientSource = clientOf(name, cache)
+			local gaps = GameFeel.missing(clientSource, GameFeel.CORE[name] or { "core actions" })
 			if #gaps > 0 then
 				return { ok = false, note = `no feedback for {table.concat(gaps, ", ")}` }
 			end
 			-- The comedy block's funny fails must be visible in play: the bot hits one and the
 			-- client plays it with Feedback's "fail" kind.
-			local metrics = botMetrics(name)
+			local metrics = botMetrics(name, cache)
 			if not metrics or not metrics.fails then
 				return {
 					ok = false,
@@ -150,7 +178,7 @@ Score.ITEMS = {
 				}
 			elseif metrics.fails == 0 then
 				return { ok = false, note = "core actions have feedback; the bot hit no funny fail" }
-			elseif not string.find(GameFeel.client(name), '"fail"', 1, true) then
+			elseif not string.find(clientSource, '"fail"', 1, true) then
 				return { ok = false, note = "funny fails happen but the client never plays them" }
 			end
 			return { ok = true, note = `core actions and {metrics.fails} funny fails have feedback` }
@@ -159,8 +187,8 @@ Score.ITEMS = {
 	{
 		key = "money",
 		title = "Monetisation",
-		check = function(name, source)
-			local wired, golden = wiredMoney(name, source), Score.golden(name)
+		check = function(name, source, cache)
+			local wired, golden = wiredMoney(name, source), Score.golden(name, cache)
 			if not golden then
 				return { ok = false, note = `{wired.note}; no golden game to price` }
 			end
@@ -195,13 +223,13 @@ Score.ITEMS = {
 	{
 		key = "devices",
 		title = "Devices",
-		check = function(name)
+		check = function(name, _, cache)
 			local path = `templates/{name}/src/shared/Slots.luau`
 			if not fs.isFile(path) then
 				return { ok = false, note = `not measured: no {path} slots for the layout check` }
 			end
 			local r = Score.devices(
-				GameFeel.client(name),
+				clientOf(name, cache),
 				require(`../../{path}`) :: any,
 				Score.orientation(name)
 			)
@@ -285,7 +313,12 @@ function Score.offLadder(monetization: any): { string }
 end
 
 -- The template's golden sample game: the first game folder whose spec names it.
-function Score.golden(name: string): string?
+function Score.golden(name: string, cache: Cache?): string?
+	if cache then
+		return cached(cache.golden, name, function()
+			return Score.golden(name)
+		end)
+	end
 	local games = fs.readDir("games")
 	table.sort(games)
 	for _, game in games do
@@ -314,11 +347,12 @@ end
 
 function Score.all(root: string): { Row }
 	local names, rows = fs.readDir(root), {}
+	local cache = { bot = {}, client = {}, golden = {} }
 	table.sort(names)
 	for _, name in names do
 		local source, results = Score.source(`{root}/{name}`), {}
 		for _, item in Score.ITEMS do
-			results[item.key] = item.check(name, source)
+			results[item.key] = item.check(name, source, cache)
 		end
 		table.insert(rows, { name = name, results = results })
 	end

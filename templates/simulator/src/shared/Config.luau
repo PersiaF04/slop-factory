@@ -7,7 +7,7 @@ return {
 	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
-	saveVersion = 9,
+	saveVersion = 10,
 	currencies = { "Breeze", "Gems", "Shards" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
@@ -203,7 +203,7 @@ return {
 	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
 	minigames = {
 		obby = { cooldown = 600, reward = 120 },
-		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		pinata = { every = 600, hits = 150, orbs = 10, players = 10, pot = 60, window = 60 },
 		race = {
 			course = 1500,
 			currency = "Gems",

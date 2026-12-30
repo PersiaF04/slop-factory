@@ -1,5 +1,6 @@
--- UiCritterBook (#1756): the Critter Index's virtualised grid — a pooled window of slots over
--- rarity-sorted entries (silhouettes for the undiscovered), a found/total header, safe-area fit.
+-- UiCritterBook (#1756): the Critter Index's virtualised grid mounts on engine fakes — a
+-- pooled window of slots over rarity-sorted entries (silhouettes for the undiscovered),
+-- a found/total header, safe-area fit.
 local roblox = require("@lune/roblox") :: any
 local CritterBook = require("../templates/simulator/src/client/ui/CritterBook")
 local CritterIndex = require("../templates/simulator/src/shared/CritterIndex")
@@ -119,6 +120,7 @@ return function(t)
 		t.expect(headerText(made) == "0/9 found", headerText(made))
 		local _, kept = rig(9, { a = { id = "pet1" }, b = { id = "pet4" }, dupe = { id = "pet4" } })
 		t.expect(headerText(kept) == "2/9 found", headerText(kept)) -- dupes count once
+		t.expect(kept[1].entry.found, "a found entry repaints lit")
 	end)
 
 	t.test("the row and the card stay inside the phone's safe area", function()

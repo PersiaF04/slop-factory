@@ -27,6 +27,7 @@ CodeDesk.TEXT = table.freeze({
 	oops = "Try again in a moment",
 	stampOk = "Redeemed", -- the rubber stamp on a paid code
 	stampNo = "Void",
+	redeemed = "Redeemed", -- the stub strip's title (ui/CodeStubs)
 	group = "Join the group",
 	groupBody = "Join our group, then claim %s",
 	join = "Join",
