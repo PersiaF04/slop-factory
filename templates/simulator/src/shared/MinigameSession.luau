@@ -28,6 +28,7 @@ export type Result = {
 	level: number,
 	rank: number?,
 	card: boolean?,
+	go: string?, -- a windowed event's MinigameList id: the card's Again travels via GoMinigame
 	grade: string?, -- a game's own grade line (the dive's flare grade), already rendered
 }
 

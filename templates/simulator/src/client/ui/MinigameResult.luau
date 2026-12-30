@@ -39,9 +39,17 @@ function MinigameResult.mount(env: any, remotes: any)
 			intent:FireServer(what)
 		end
 	end
+	local go = remotes:WaitForChild("GoMinigame") :: RemoteEvent
 	remotes:WaitForChild("MinigameResult").OnClientEvent:Connect(function(result: any)
 		if result.card then -- games with their own result UI leave the shared card off
 			card.play(result, { again = send("again"), leave = send("leave") })
+		elseif result.go then -- a windowed event has no session: Again travels back to it
+			card.play(result, {
+				again = function()
+					go:FireServer(result.go)
+				end,
+				leave = function() end,
+			})
 		end
 	end)
 end

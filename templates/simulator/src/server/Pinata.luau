@@ -9,15 +9,31 @@ export type Deps = {
 	publish: ((player: Player, state: any) -> ())?, -- PinataSync push for the HUD
 	clock: ((opensAt: number, endsAt: number) -> ())?, -- PinataAt/PinataEndsAt attributes
 	session: any?, -- shared/MinigameSession: marks hitters "in a game" for the round
+	record: ((player: Player, hits: number) -> any?)?, -- MinigameStats.record for the card
+	send: ((player: Player, result: any) -> ())?, -- MinigameResult to that hitter
 }
 
 function Pinata.new(config: any, Rules: any, deps: Deps)
 	local pi = Rules.minigames(config).pinata
 	local self = {}
 	local hits, window = 0, -1 -- hits reset each new window; a window bursts once
-	local target = Rules.pinataHits(config) -- the round's HP, fixed at each window's open
+	local target = Rules.pinataHits(config, #deps.players()) -- the round's HP, set at each open
 	local clocked: boolean? = nil -- the clock state last pushed to the attributes
 	local hitters: { Player } = {} -- who clicked this round, for the event's break pay
+	local mine: { [Player]: number } = {} -- each hitter's own clicks, for the result card
+
+	-- The burst's card (#1756 bug 5): each hitter's own clicks are the score. A window that
+	-- shuts unburst has no result — the clicks already paid their hit bonus.
+	local function results()
+		if deps.record and deps.send then
+			for _, player in hitters do
+				local result = deps.record(player, mine[player] or 0)
+				if result then
+					deps.send(player, result)
+				end
+			end
+		end
+	end
 
 	-- The round's over (burst, or the window shut): every hitter's mark drops — the
 	-- guarded leave only clears a mark that's still ours (#1939).
@@ -33,7 +49,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		local w = at // pi.every
 		if w ~= window then
 			unmark()
-			window, hits, hitters = w, 0, {}
+			window, hits, hitters, mine = w, 0, {}, {}
 			-- The round's HP fixes at spawn, scaled to who's online right then (#888).
 			target = Rules.pinataHits(config, #deps.players())
 		end
@@ -56,6 +72,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 			return false, false
 		end
 		hits += 1
+		mine[player] = (mine[player] or 0) + 1
 		if not table.find(hitters, player) then
 			table.insert(hitters, player)
 			if deps.session then
@@ -70,6 +87,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		end
 		if hits >= target then
 			unmark() -- the round's spent now, not at the next period's flip
+			results()
 			deps.burst(pi.orbs)
 		end
 		return true, hits >= target
@@ -90,7 +108,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		local on = Rules.pinata(config, at)
 		if not on and #hitters > 0 then
 			unmark()
-			hitters = {}
+			hitters, mine = {}, {}
 		end
 		-- The model's countdown reads PinataAt/PinataEndsAt like the storm's HurricaneAt:
 		-- pushed on the first tick and each flip, open windows point at their own close.

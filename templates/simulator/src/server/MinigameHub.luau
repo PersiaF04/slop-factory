@@ -23,6 +23,7 @@ export type Deps = {
 	defer: ((fn: () -> ()) -> ())?, -- task.spawn: board writes yield
 	now: () -> number, -- os.time
 	exit: ((player: any, id: string) -> ())?, -- any session exit (tutorial cleanup)
+	trio: any?, -- server/Trio: every result moves the Daily Trio; rides the hub as api.trio
 }
 
 function MinigameHub.new(deps: Deps)
@@ -30,7 +31,7 @@ function MinigameHub.new(deps: Deps)
 	local specs: { [string]: Spec } = {}
 	local at: { [any]: { id: string, phase: string } } = {}
 	local listener: ((player: any, id: string, run: any) -> any?)? = nil
-	local api = {}
+	local api = { trio = deps.trio }
 
 	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
 		local payload: { [string]: any } = { id = id, phase = phase }
@@ -122,6 +123,9 @@ function MinigameHub.new(deps: Deps)
 			else
 				write()
 			end
+		end
+		if deps.trio then
+			deps.trio.run(player, result)
 		end
 		if listener then -- the Sky Atlas checks its level's goal and rides the result card
 			result.atlas = listener(player, id, run)

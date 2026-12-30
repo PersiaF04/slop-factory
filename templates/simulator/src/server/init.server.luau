@@ -1397,6 +1397,21 @@ if Rules.minigames(Config).pinata then
 		end,
 		-- the plaza HUD hides for the round's hitters
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
+		-- The burst's card (#1756 bug 5): a hitter's own clicks are the score.
+		record = function(player, score)
+			local data = saves.get(player)
+			return data
+				and require(ReplicatedStorage.Simulator.MinigameStats).record(data, {
+					id = "pinata",
+					score = score,
+					outcome = "win",
+					spec = { stars = { 10, 30, 60 } },
+				}, os.time())
+		end,
+		send = function(player, result)
+			result.go = "pinata"; -- the card's Again travels to the cloud (GoMinigame)
+			(remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(player, result)
+		end,
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -1462,7 +1477,27 @@ _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in the
 	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
 	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
 	local weekly: { [string]: any } = {}
+	-- Daily Trio (#888): three seeded minigame challenges a day. DailyTrio.view rides the Trio
+	-- attribute as JSON (a late client still reads it) on join, after a run moves a slot and
+	-- after each ClaimTrio, which pays the next rung.
+	local trio = require(script.Trio).new(Config, {
+		rules = require(ReplicatedStorage.Simulator.DailyTrio),
+		now = os.time,
+		data = saves.get,
+		publish = function(player, view)
+			player:SetAttribute("Trio", game:GetService("HttpService"):JSONEncode(view))
+		end,
+		pay = function(player, data, reward)
+			local grant =
+				{ currency = reward.currency, amount = reward.amount, reason = "Gameplay" }
+			return (economy:apply(player, data, grant))
+		end,
+	})
+	remote("ClaimTrio", {}, function(player)
+		trio.claim(player)
+	end)
 	local hub = require(script.MinigameHub).new({
+		trio = trio,
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		stats = require(ReplicatedStorage.Simulator.MinigameStats),
 		data = saves.get,
@@ -1753,7 +1788,9 @@ if Rules.minigames(Config).obby then
 		tutorial = tutorials,
 		record = function(player, result)
 			local data = saves.get(player)
-			return data and MinigameStats.record(data, result, os.time())
+			local card = data and MinigameStats.record(data, result, os.time())
+			_minigameHub.trio.run(player, card) -- a cleared climb moves the Daily Trio too
+			return card
 		end,
 	})
 	for zone, chest in world.chests do
@@ -2467,6 +2504,7 @@ require(script.JoinServer).start({
 	zoneOf = zoneOf,
 	multipliersKit = Multipliers,
 	products = products,
+	trio = _minigameHub.trio,
 })
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
