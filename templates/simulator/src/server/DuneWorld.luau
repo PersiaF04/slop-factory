@@ -10,6 +10,9 @@
 local CloudMeshes = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
 	else require("../shared/CloudMeshes")
+local WurmPath = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.WurmPath)
+	else require("../shared/WurmPath")
 
 local DuneWorld = {}
 
@@ -77,15 +80,10 @@ DuneWorld.CANYON = { { 320, -320 }, { 430, -410 }, { 530, -490 }, { 620, -560 },
 DuneWorld.CANYON_WIDTH = 44
 DuneWorld.TRAIL = 4 -- sand plumes over the Mega-Wurm's path while the sand rumbles
 -- The breach pit: a bowl carved by an Air ball of `radius` centred `up` studs over the sand at
--- REGIONS.breachPit (WurmPath.CENTRE circles it), its rim ringed with rock.
-DuneWorld.PIT = { radius = 140, up = 60 }
-
--- The ground's height at (x, z): the pit's bowl, else the sand at y = 0.
-function DuneWorld.floor(x: number, z: number): number
-	local p, pit = DuneWorld.REGIONS.breachPit, DuneWorld.PIT
-	local d2 = (x - p[1]) ^ 2 + (z - p[2]) ^ 2
-	return if d2 < pit.radius ^ 2 - pit.up ^ 2 then pit.up - math.sqrt(pit.radius ^ 2 - d2) else 0
-end
+-- REGIONS.breachPit (WurmPath.CENTRE), its rim ringed with rock. The bowl and the ground's
+-- height in it are WurmPath's, so the Wurm and the sand share one bowl.
+DuneWorld.PIT = WurmPath.PIT
+DuneWorld.floor = WurmPath.floor
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
 local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 }, { 80, 190, 255 }
