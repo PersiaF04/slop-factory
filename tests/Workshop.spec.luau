@@ -233,7 +233,12 @@ return function(t)
 	end)
 
 	t.test("the simulator's Workshop card crafts, flies and opens from the Shop", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			init:find("require(script.WorkshopView).mount(env)", 1, true) ~= nil,
+			"init mounts it"
+		)
+		local client = fs.readFile("templates/simulator/src/client/WorkshopView.luau")
 		for _, needle in
 			{
 				"Workshop.best(Config.workshop, owned)",

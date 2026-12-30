@@ -78,6 +78,17 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- First arrivals (#1756): marks `zoneId` visited and reports it the first time only, so the
+-- client's big name card plays once per zone per save.
+function Rules.visitZone(data: any, zoneId: string): boolean
+	data.zoneVisits = data.zoneVisits or {}
+	if data.zoneVisits[zoneId] then
+		return false
+	end
+	data.zoneVisits[zoneId] = true
+	return true
+end
+
 -- Price of the next training upgrade for a player at `level`.
 function Rules.upgradeCost(config: any, level: number): number
 	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
@@ -1235,6 +1246,7 @@ Rules.HUD_TEXT = {
 	upgradeWhat = "+%d%% %s per tap",
 	rebirth = "Rebirth",
 	zoneUnlocked = "Zone unlocked!",
+	zoneArrival = "New sky discovered",
 	zoneName = "%s  x%s",
 	redeem = "Redeem",
 	codeBox = "Enter a code",
@@ -2158,6 +2170,7 @@ end
 -- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer);
 -- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756); v10 the Sky Race's
 -- per-track best laps on the map-wide courses and the last Track of the Day finished (#1756).
+-- v11 the per-zone first-arrival marks (the name card plays once per zone, #1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2194,6 +2207,10 @@ Rules.migrations = {
 	end,
 	[9] = function(data: any): any -- v10: no lap on the map-wide courses, no daily raced
 		data.raceLaps, data.raceDaily = data.raceLaps or {}, data.raceDaily or -1
+		return data
+	end,
+	[10] = function(data: any): any -- v11: no zone arrival seen yet
+		data.zoneVisits = data.zoneVisits or {}
 		return data
 	end,
 }
@@ -2234,6 +2251,7 @@ function Rules.defaults(config: any): { [string]: any }
 	return {
 		currencies = currencies,
 		zones = {},
+		zoneVisits = {},
 		rebirths = 0,
 		inventory = {},
 		nextUid = 0,
