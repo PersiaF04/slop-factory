@@ -70,7 +70,6 @@ local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
-local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
 local Gifts = require(script.Gifts)
@@ -1833,132 +1832,29 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
--- star pays through gainOf (every multiplier stacks) and the window totals feed the
--- topGustStars leaderboard — the server owns counts, payout and the board.
-local gustBoard
-if Rules.minigames(Config).gust then
-	local catchSync = Instance.new("RemoteEvent")
-	catchSync.Name, catchSync.Parent = "CatchSync", remotes
-	local games = world.root:FindFirstChild("Minigames")
-	if not games then
-		games = Instance.new("Model")
-		games.Name, games.Parent = "Minigames", world.root
-	end
-	local field = Instance.new("Folder")
-	field.Name, field.Parent = "GustCatch", games
-	gustBoard = Leaderboards.new(
-		store(function()
-			return DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`)
-		end),
-		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
-	)
-	local catch -- forward-declared: the open handler below collects through it
-	catch = Catch.new(Config, Rules, {
-		open = function(stars)
-			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
-				star.Touched:Connect(function(hit)
-					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-					if player and catch.collect(player, star, os.time()) then
-						star:Destroy()
-					end
-				end)
-			end
-		end,
-		sweep = function()
-			field:ClearAllChildren()
-		end,
-		pay = function(player)
-			local data = saves.get(player)
-			if data then
-				local gain = eco.gainOf(player, data) * Rules.starPay(Config)
-				economy:apply(
-					player,
-					data,
-					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-				)
-				rush.earned(player, gain, os.time())
-				questProgress(player, data, "earn", gain)
-			end
-		end,
-		finish = function(caught)
-			for player, count in caught do
-				local data = saves.get(player)
-				if data and count > 0 then
-					data.gustStars = (data.gustStars or 0) + count
-					gustBoard.submit(player.UserId, data.gustStars)
-				end
-			end
-		end,
-		publish = function(player, state)
-			catchSync:FireClient(player, state)
-		end,
-	})
-	Players.PlayerRemoving:Connect(function(player)
-		catch.leave(player)
-	end)
-	task.spawn(function()
-		while true do
-			catch.tick(os.time())
-			task.wait(1)
-		end
-	end)
-end
-
--- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
--- on leave and through Milestones when a moment marks; the client panel pulls pages
--- through the guarded LeaderboardRequest remote (#324).
-local board = Leaderboards.new(
-	store(function()
-		return DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`)
-	end),
-	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
-)
-for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
-	local event = Instance.new("RemoteEvent")
-	event.Name = name
-	event.Parent = remotes
-end
--- Hub leaderboards (#1210): Top Breeze, Most Rebirths and Best Combo, written once a minute
--- when they grow and on leave; the panel's Global and Friends tabs read them cached.
-hubBoards = require(script.HubLeaderboards).new({
-	logic = require(ReplicatedStorage.Simulator.HubBoards),
-	Leaderboards = Leaderboards,
-	open = function(id)
-		return store(function()
-			return DataStoreService:GetOrderedDataStore(`{Config.name}_{id}`)
-		end)
-	end,
-	existing = { topRebirths = board },
-	currency = Config.train.currency,
-	window = Rules.COMBO.window,
-	data = saves.get,
-	friendsOf = function(userId)
-		local ids = {}
-		for _, friend in Players:GetFriendsAsync(userId):GetCurrentPage() do
-			table.insert(ids, friend.Id)
-		end
-		return ids
-	end,
-	infos = function(ids)
-		return game:GetService("UserService"):GetUserInfosByUserIdsAsync(ids)
-	end,
+-- Scoring surfaces (#888, #1210, #324): the Gust Catch star field, the global rebirth
+-- board and the hub leaderboards live in BoardsServer (#1756 — the register ceiling);
+-- `boards.hub` fills the forward-declared upvalue the economy hook and joins read.
+local boards = require(script.BoardsServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	remotes = remotes,
+	players = Players,
+	saves = saves,
+	economy = economy,
+	gainOf = eco.gainOf,
+	rush = rush,
+	progress = questProgress,
+	leaderboards = Leaderboards,
+	mapKit = MapKit,
+	hubBoards = require(ReplicatedStorage.Simulator.HubBoards),
+	store = store,
+	dataStoreService = DataStoreService,
 	analytics = analytics,
-	now = os.clock,
-	wait = task.wait,
 })
-Leaderboards.serve(remotes, {
-	topRebirths = board,
-	topGustStars = gustBoard,
-	topBreeze = hubBoards.boards.topBreeze,
-	topCombo = hubBoards.boards.topCombo,
-}, hubBoards.serve)
-task.spawn(function()
-	while true do
-		task.wait(require(ReplicatedStorage.Simulator.HubBoards).SAVE_EVERY)
-		hubBoards.pass(Players:GetPlayers())
-	end
-end)
+hubBoards = boards.hub
 
 -- MEGA HURRICANE (#888): the storm clock, the lift and the floating storm eggs live in
 -- HurricaneServer (#1756 — the register ceiling); `storm` is its api for gainOf's bonus
@@ -1984,7 +1880,7 @@ storm = require(script.HurricaneServer).start({
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
 if spawn.spawnAt then
-	local boards = SpawnBoards.build(Config, Rules, rbx, spawn.spawnHome, spawn.spawnAt)
+	local spawnBoards = SpawnBoards.build(Config, Rules, rbx, spawn.spawnHome, spawn.spawnAt)
 	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
 	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
 	local shown = paperBoards.build(rbx, theme, hubLogic, spawn.spawnHome, spawn.spawnAt)
@@ -2019,12 +1915,18 @@ if spawn.spawnAt then
 	task.spawn(function()
 		local seconds = 0
 		while true do
-			SpawnBoards.tick(Config, Rules, boards, os.time())
+			SpawnBoards.tick(Config, Rules, spawnBoards, os.time())
 			if seconds % 60 == 0 then
 				if not refreshing then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
-						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						pcall(
+							SpawnBoards.statues,
+							Rules,
+							spawnBoards,
+							boards.top.top(1),
+							statueDeps
+						)
 						local abbreviate = Rules.abbreviate
 						pcall(
 							paperBoards.refresh,
@@ -2053,7 +1955,7 @@ local meta = require(script.MetaServer).start({
 	badges = Badges,
 	Milestones = Milestones,
 	badgeService = BadgeService,
-	board = board,
+	board = boards.top,
 })
 -- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
 require(script.Unlocks).start({
@@ -2107,7 +2009,7 @@ remote("Rebirth", {}, function(player, data)
 		data.rebirths += Rules.rebirthExtra(data, products.perkOf(player, "rebirthGain")) -- Rebirth Rocket
 		questProgress(player, data, "rebirth", 1)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
-		task.spawn(board.submit, player.UserId, data.rebirths)
+		task.spawn(boards.top.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -2354,7 +2256,7 @@ Players.PlayerRemoving:Connect(function(player)
 	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
-		board.submit(player.UserId, data.rebirths)
+		boards.top.submit(player.UserId, data.rebirths)
 	end
 	trades.leave(player) -- an open trade closes and the per-player caches drop
 	hatch.leave(player)
