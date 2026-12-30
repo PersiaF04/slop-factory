@@ -1581,7 +1581,7 @@ local starfall = (function()
 	end
 	local Arena = require(script.StarfallArena)
 	local bowl = Arena.build(
-		{ Vector3 = Vector3, CFrame = CFrame, Enum = Enum, Instance = Instance },
+		{ Vector3 = Vector3, CFrame = CFrame, Enum = Enum, Instance = Instance, Color3 = Color3 },
 		template.Bowl,
 		workspace
 	)
