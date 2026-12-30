@@ -3,6 +3,7 @@
 -- SCALE times (#1756), with every drop and floor point inside a vent's glide.
 local A = require("../templates/simulator/src/server/StarfallArena")
 local Starfall = require("../templates/simulator/src/shared/Starfall")
+local fs = require("@lune/fs")
 local Lift = require("../templates/simulator/src/client/StarfallLift")
 
 local function fakeRbx()
@@ -158,5 +159,17 @@ return function(t)
 			"the spawn stands on the floor, inside the wall"
 		)
 		t.expect(A.fell({ 0, A.FALLEN - 1, 0 }) and not A.fell({ 0, 0, 0 }), "a fall is caught")
+	end)
+
+	t.test("the production caller supplies the dressing's Color3 dependency", function()
+		local source = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local at = string.find(source, "local starfall =", 1, true)
+		local stop = string.find(source, "local pivot, clock", at or 1, true)
+		t.expect(at ~= nil and stop ~= nil, "the Starfall startup block is found")
+		local block = string.sub(source, at :: number, (stop :: number) - 1)
+		t.expect(
+			string.find(block, "Color3 = Color3", 1, true) ~= nil,
+			"the arena caller passes Color3"
+		)
 	end)
 end
