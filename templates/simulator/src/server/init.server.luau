@@ -679,6 +679,7 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
+	require(script.Funnel).step(analytics, player, data, "FunnelTrained")
 	onboarding.rewarded(player)
 end
 
@@ -1017,6 +1018,7 @@ local function buy(
 		moments.mark("hatch", id, player)
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
+		require(script.Funnel).step(analytics, player, data, "FunnelHatched")
 		local zones = Rules.indexZones(Config, data)
 		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
 			analytics.custom(player, "IndexZoneComplete", zones)
@@ -3052,6 +3054,7 @@ remote("Rebirth", {}, function(player, data)
 		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
+		require(script.Funnel).step(analytics, player, data, "FunnelRebirth")
 	end
 end)
 do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
@@ -3366,6 +3369,15 @@ local function onPlayerAdded(player: Player)
 	end
 	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
 	analytics.joined(player)
+	require(script.Funnel).step(analytics, player, data, "FunnelJoined")
+	-- The funnel's first minigame (#1756): the MinigameSession attribute marks a run's start.
+	local minigames = require(ReplicatedStorage.Simulator.MinigameSession)
+	player:GetAttributeChangedSignal(minigames.ATTR):Connect(function()
+		local save = saves.get(player)
+		if save and minigames.active(player) then
+			require(script.Funnel).step(analytics, player, save, "FunnelMinigame")
+		end
+	end)
 	local now = os.time()
 	local returning = data.rebirths > 0
 		or (data.upgrade or 0) > 0
