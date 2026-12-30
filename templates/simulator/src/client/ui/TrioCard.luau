@@ -114,4 +114,45 @@ function TrioCard.new(d: any)
 	return api
 end
 
+function TrioCard.mount(env: any, o: { card: any, list: any, dev: any? })
+	local RS = game:GetService("ReplicatedStorage")
+	local remotes = RS:WaitForChild("Remotes")
+	local opts = { rbx = env.rbx, motion = env.motion, parent = o.list } :: any
+	opts.phone = o.dev and o.dev.smallScreen
+	opts.Theme = require(RS.Simulator.Theme) :: any
+	opts.DailyTrio = require(RS.Simulator.DailyTrio) :: any
+	opts.list = require(RS.Simulator.MinigameList) :: any
+	opts.onClaim = function()
+		local r = remotes:FindFirstChild("ClaimTrio") :: RemoteEvent?
+		if r then
+			r:FireServer()
+		end
+	end
+	local card = TrioCard.new(opts)
+	card.root.LayoutOrder, card.root.Visible = -1, false -- the day's to-do, above the grid
+	local player, http = game:GetService("Players").LocalPlayer, game:GetService("HttpService")
+	local last: any = nil
+	local function read() -- the server mirrors DailyTrio.view to the Trio attribute as JSON
+		local raw = player:GetAttribute("Trio")
+		local ok, view = pcall(function()
+			return http:JSONDecode(raw)
+		end)
+		last = if type(raw) == "string" and ok then view else nil
+		card.sync(last, workspace:GetServerTimeNow())
+	end
+	player:GetAttributeChangedSignal("Trio"):Connect(read)
+	read()
+	task.spawn(function()
+		while task.wait(1) do
+			local now = workspace:GetServerTimeNow()
+			if last and now >= last.nextAt + 2 then -- past UTC midnight (2 s of clock slack): a claim
+				last = nil -- on a fresh day pays nothing and only re-syncs, so ask once for the new trio
+				opts.onClaim()
+			end
+			local _ = o.card.Visible and card.sync(nil, now)
+		end
+	end)
+	return card
+end
+
 return table.freeze(TrioCard)
