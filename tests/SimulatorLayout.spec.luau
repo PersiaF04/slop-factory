@@ -74,6 +74,27 @@ return function(t)
 		end
 	end)
 
+	t.test("the Defence wave banner sits top-centre, clear of the run's chips (#2034)", function()
+		local b = Slots.defenceBanner
+		t.expect(b.overlay and b.group == "front" and b.defence and not b.tap, "a front overlay")
+		for name in Fit.SCREENS do
+			local a = area(name)
+			local r = Fit.rect(b, a)
+			t.expect(
+				r.y + r.height <= a.y + a.height * 0.15,
+				`{name}: the banner stays in the top band`
+			)
+			for _, other in
+				{ "defenceWave", "defenceBoss", "defenceNext", "defenceGo", "defencePace" }
+			do
+				t.expect(
+					not overlaps(r, Fit.rect(Slots[other], a)),
+					`{name}: the banner covers {other}`
+				)
+			end
+		end
+	end)
+
 	t.test("Train sits at the bottom centre, clear of the jump button", function()
 		for _, screen in TOUCH do
 			local a, j = area(screen), jump(Fit.SCREENS[screen].viewport)
