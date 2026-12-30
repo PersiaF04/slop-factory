@@ -327,6 +327,15 @@ function DefenceServer.start(ctx: any)
 			end
 		end
 	)
+	-- The HUD's Quit (playtest, 12-30): the run ends as a respawn ends it, and the player
+	-- walks back onto the hub spawn.
+	ctx.remote("DefenceQuit", {}, function(player, _)
+		endRun(player)
+		local character = player.Character
+		if spawn and character then
+			character:PivotTo(spawn.CFrame + Vector3.new(0, spawn.Size.Y / 2 + 3, 0))
+		end
+	end)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
 		runOf(player).upgrade(player, seq)
 	end)
