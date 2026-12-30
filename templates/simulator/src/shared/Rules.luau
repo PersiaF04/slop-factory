@@ -554,6 +554,7 @@ end
 -- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
 Rules.INDEX_TEXT = {
 	milestone = "Index %d/%d: %s",
+	setLine = "%s set %s  ·  %s", -- a collection set's name, count and bonus on the board
 	slot = "+%d critter slot",
 	slots = "+%d critter slots",
 }
@@ -1144,6 +1145,36 @@ Rules.HUD_TEXT = {
 	codeHint = "Type a code, then Redeem",
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
+	levelUp = "Level up!", -- the level disc while the next upgrade is affordable
+	levelPct = "Lv %d%s %d%%", -- level, star tag and progress percent (levelLine fills it)
+	equipHint = "Your critters - tap to equip", -- index heading until the first count refresh
+	buyPet = "Buy %s %s", -- the egg card's direct pet purchase
+	fuseReady = "x%d ready", -- a fuse tile's collected sets count
+	devOverlay = "Dev overlay", -- Studio-only tuning panel's title
+}
+-- The price button reads HUD_TEXT.need ("Need <n>") when the balance is short; its tap
+-- tells that from an affordable buy by matching the format's fixed prefix.
+function Rules.needsMore(text: string): boolean
+	local prefix = (string.gsub(Rules.HUD_TEXT.need, "%%s", ""))
+	return text:sub(1, #prefix) == prefix
+end
+
+-- The level disc's "Lv 12 ★3 84%" readout: level, star tag (when rebirthed) and progress.
+function Rules.levelLine(level: number, stars: number, percent: number): string
+	return string.format(
+		Rules.HUD_TEXT.levelPct,
+		level,
+		if stars > 0 then ` ★{stars}` else "",
+		percent
+	)
+end
+
+-- The rebirth card's info rows and footer (shown by refreshRebirth).
+Rules.REBIRTH_TEXT = {
+	now = "%d rebirths: x%s %s",
+	next = "Next: x%s %s",
+	reset = "Resets %s. Keeps critters and zones.",
+	what = "Start over: x%s %s, again each rebirth",
 }
 -- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
 Rules.PERK_TEXT = {
