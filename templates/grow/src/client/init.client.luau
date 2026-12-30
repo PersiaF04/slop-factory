@@ -4,6 +4,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+require(ReplicatedStorage.Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)

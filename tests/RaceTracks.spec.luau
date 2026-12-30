@@ -1,41 +1,56 @@
--- The six Kite Race circuits (#1756 R1): real laps, unlock order, tubes tighten. The Meadow
--- Loop is a world-stud course across the Kite Rush map (#1756): it measured ~900 studs off
--- the pad before, so its lap is held to the cross-map range and a 90-150 s race instead.
+-- The six Kite Race circuits (#1756 R1): the owner asked for courses across the whole map
+-- ("it needs to be more vast"). The Grand Sky Tour circles every island in a ~2 min lap at
+-- the ~130 studs/s cruise #1958 flies; the later five each span half the map or more.
 local R = require("../templates/simulator/src/shared/RaceTrack")
 local TRACKS = require("../templates/simulator/src/shared/RaceTracks")
 
+-- The eight island centres (x, z) and the map's spread (x -2,400..2,200, z -1,200..2,800).
+local ISLES = { { -224, 207 }, { 833, -232 }, { 2168, 73 }, { 1974, 1412 } }
+for _, c in { { 699, 2752 }, { -1117, 2340 }, { -2340, 901 }, { -1589, -1120 } } do
+	table.insert(ISLES, c)
+end
+
+local function span(track): (number, number)
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for i = 0, 399 do
+		local q = R.at(track, i / 400)
+		x0, x1, z0, z1 = math.min(x0, q.x), math.max(x1, q.x), math.min(z0, q.z), math.max(z1, q.z)
+	end
+	return x1 - x0, z1 - z0
+end
+
 return function(t)
-	t.test("the Meadow Loop sweeps across the map in a 90-150 s race", function()
-		local meadow = TRACKS[1]
-		local len = R.length(meadow)
-		t.expect(len > 6000 and len < 9000, `a cross-map lap ({math.floor(len)})`)
-		local race = R.LAPS * len / R.speedOf(meadow)
-		t.expect(race >= 90 and race <= 150, `the race at cruising ({math.floor(race)} s)`)
-		-- It weaves past the hub, Windy Cliffs, Storm Peak and Crystal Canopy (map centres).
-		for _, c in { { -224, 207 }, { 833, -232 }, { 2168, 73 }, { 1974, 1412 } } do
+	t.test("the Grand Sky Tour circles the whole sky past every island", function()
+		local grand = TRACKS[1]
+		local len = R.length(grand)
+		t.expect(len >= 12000 and len <= 16000, `a whole-map lap ({math.floor(len)})`)
+		local race = R.LAPS * len / R.speedOf(grand)
+		t.expect(race >= 95 and race <= 125, `~2 min at cruise ({math.floor(race)} s)`)
+		for _, c in ISLES do
 			local near = math.huge
 			for i = 0, 399 do
-				local q = R.at(meadow, i / 400)
+				local q = R.at(grand, i / 400)
 				near = math.min(near, math.sqrt((q.x - c[1]) ^ 2 + (q.z - c[2]) ^ 2))
 			end
-			t.expect(near < 600, `passes the island at ({c[1]}, {c[2]}): {math.floor(near)} off`)
+			t.expect(near < 700, `passes the island at ({c[1]}, {c[2]}): {math.floor(near)} off`)
 		end
-		-- The mouth hangs over the arcade's race pad (spec world.arcade + the pad's pose).
-		local m = meadow.points[1]
+		local dx, dz = span(grand)
+		t.expect(dx > 4000 and dz > 3500, `spans the map ({math.floor(dx)} x {math.floor(dz)})`)
+		local m = grand.points[1] -- the mouth hangs over the arcade's race pad
 		t.expect(math.sqrt((m.x - 458) ^ 2 + (m.z - 500) ^ 2) < 400, "starts over the pad")
 	end)
 
-	t.test("six circuits, each a real lap that clears the ground", function()
+	t.test("six vast circuits: 8,000+ studs, half the map, rings never thin", function()
 		t.expect(#TRACKS == 6, "six tracks")
 		for _, track in TRACKS do
 			local len = R.length(track)
-			-- The later five are still pad-sized loops until #1756 redraws them.
-			t.expect(
-				track.id == "meadow" or (len > 700 and len < 1300),
-				`{track.id} lap {math.floor(len)}`
-			)
+			t.expect(len >= 8000, `{track.id} laps {math.floor(len)} studs`)
+			local dx, dz = span(track)
+			t.expect(dx >= 2300 or dz >= 2000, `{track.id} spans half the map`)
+			t.expect(track.radius >= R.FLOOR, `{track.id}'s tube is above the floor`)
+			t.expect(len / R.CHECKPOINTS <= 700, `{track.id}'s checkpoints sit close enough`)
 			for i = 0, 99 do
-				t.expect(R.at(track, i / 100).y > track.radius, `{track.id} dips into the ground`)
+				t.expect(R.at(track, i / 100).y > 200, `{track.id} dips into the cloud sea`)
 			end
 		end
 	end)
@@ -47,7 +62,7 @@ return function(t)
 		end
 		t.expect(
 			#R.unlocked(TRACKS, 1) == 1 and #R.unlocked(TRACKS, 15) == 6,
-			"level 1 gets Meadow, 15 gets all"
+			"level 1 gets the Grand Sky Tour, 15 gets all"
 		)
 	end)
 end

@@ -146,7 +146,11 @@ end
 -- Complete zone pages (Gifts never counts: a gift is not a hatch goal). No sort or tables per
 -- entry: Rules.stack runs this on every server multiplier read.
 function CritterIndex.complete(config: any, inventory: { [any]: any }?): number
-	local counts, total, found = CritterIndex.counts(inventory), {}, {}
+	local counts = CritterIndex.counts(inventory)
+	if next(counts) == nil then
+		return 0 -- nothing held: found is 0 everywhere, so no page can be complete
+	end
+	local total, found = {}, {}
 	for _, zone in config.zones do
 		total[zone.id], found[zone.id] = 0, 0
 	end

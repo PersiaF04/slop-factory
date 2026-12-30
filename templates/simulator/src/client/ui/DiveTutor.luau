@@ -44,6 +44,7 @@ function DiveTutor.mount(d: any)
 	cardDeps.tap = function(button, fn)
 		button.Activated:Connect(fn)
 	end
+	cardDeps.focus = require("./PadFocus") -- a pad lands on Again
 	cardDeps.panel = function(title)
 		return PaperPanel.new(
 			{ rbx = d.rbx, theme = d.Theme, close = Rules.HUD_TEXT.close, phone = phone },

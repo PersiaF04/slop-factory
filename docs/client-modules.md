@@ -33,6 +33,8 @@ local it mirrors):
 | `note` | the toast queue `note(kind, text, hue, secs)` | TangleView, GustView |
 | `shade` | the dark panel colour | TangleView |
 | `trainButton` | the Train button | GustView |
+| `hue` | `HUE`, the menu colour families | GustView |
+| `settings()` | the live Accessibility settings (a sync replaces the table) | GustView |
 
 ## Block map (main at 7c82e5e, 4725 lines)
 
@@ -69,7 +71,7 @@ local it mirrors):
 | 2755-2943 | goal rail | GoalRailView |
 | 2944-3158 | Daily card and spin wheel | SpinView |
 | 3159-3221 | quests and the notice board | QuestView |
-| 3222-3338 | Sky Journey card | JourneyCardView |
+| 3222-3338 | Sky Journey card (its zone-map opener: MapView, moved) | JourneyCardView |
 | 3339-3386 | DEV overlay, trade ask | DevView |
 | 3387-3447 | egg odds cards | OddsView |
 | 3448-3466 | leaderboards | LeaderboardView |
@@ -77,7 +79,7 @@ local it mirrors):
 | 3556-3646 | enchant altar | EnchantView |
 | 3647-3744 | fuse machine | FuseView |
 | 3745-3859 | Breeze Rush column and winner aura | RushView |
-| 3860-3897 | Gust Perfect burst | GustView |
+| 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |
 | 4059-4158 | welcome-back card | WelcomeView |

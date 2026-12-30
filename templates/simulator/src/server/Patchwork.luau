@@ -324,6 +324,7 @@ function Patchwork.apply(
 	local v, undos, sky = rbx.Vector3.new, {}, rbx.Instance.new("Folder")
 	local grade = rbx.Instance.new("ColorCorrectionEffect")
 	sky.Name, grade.Name = "PatchworkSky", "PatchworkGrade"
+	grade:AddTag("WorldFx") -- Lite lifts the storm's tint; its atmosphere still turns
 	local M, cf = rbx.Enum.Material, rbx.CFrame.new
 	local function rgb(c: { number }): any
 		return rbx.Color3.fromRGB(c[1], c[2], c[3])

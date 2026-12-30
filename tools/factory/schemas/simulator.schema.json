@@ -257,14 +257,15 @@
         "reset": { "type": "array", "items": { "type": "string" } },
         "perks": {
           "type": "array",
-          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; titles every 50 past 100 are generated",
+          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; `title` rungs (#888) carry `name` for the earned overhead title below 100 — titles every 50 past 100 are generated",
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["at", "perk"],
             "properties": {
               "at": { "type": "integer", "minimum": 1 },
-              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth"] },
-              "amount": { "type": "number", "exclusiveMinimum": 0 }
+              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth", "title"] },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "name": { "type": "string", "minLength": 1 }
             }
           }
         }
@@ -274,12 +275,13 @@
       "type": "object", "required": ["rarities", "collectibles"],
       "properties": {
         "milestones": {
-          "$comment": "Index milestone buffs (#888): indexing `at` distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots).",
+          "$comment": "Index milestone buffs (#888): indexing `at` (absolute) or `pct` percent of distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots). `pct` keeps rungs reachable as content grows.",
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["at"],
+            "type": "object", "additionalProperties": false,
             "properties": {
               "at": { "type": "integer", "minimum": 1 },
+              "pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
               "breeze": { "type": "number", "minimum": 0 },
               "slots": { "type": "integer", "minimum": 0 }
             }
@@ -503,6 +505,7 @@
             "every": { "type": "integer", "exclusiveMinimum": 0 },
             "window": { "type": "integer", "exclusiveMinimum": 0 },
             "hits": { "type": "integer", "exclusiveMinimum": 0 },
+            "players": { "type": "integer", "exclusiveMinimum": 0 },
             "orbs": { "type": "integer", "exclusiveMinimum": 0 },
             "pot": { "type": "integer", "exclusiveMinimum": 0 }
           }

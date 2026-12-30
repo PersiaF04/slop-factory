@@ -446,6 +446,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 	local warm = rbx.Instance.new("ColorCorrectionEffect")
 	warm.Name, warm.TintColor = "HeatTint", rbx.Color3.fromRGB(255, 236, 214)
 	warm.Saturation, warm.Contrast, warm.Parent = 0.12, 0.06, lighting
+	warm:AddTag("WorldFx") -- Lite lifts the tint client-side; the dusk air stays
 	return { island = island, npc = npc, spawn = spawn, chests = chests, trail = trail }
 end
 

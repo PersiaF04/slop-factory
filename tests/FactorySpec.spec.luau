@@ -219,6 +219,25 @@ return function(t)
 		t.expect(string.find(errors, "rings.open: must be under every", 1, true) ~= nil, errors)
 	end)
 
+	t.test("rebirth title rungs need a name and live under 100 (#888)", function()
+		local function errorsWith(change: (any) -> ()): string
+			local spec = serde.decode("yaml", SAMPLE)
+			change(spec.rebirth.perks[13]) -- the Sky God rung
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+				"; "
+			)
+		end
+		local unnamed = errorsWith(function(rung)
+			rung.name = nil
+		end)
+		t.expect(string.find(unnamed, "rebirth.perks[13].name", 1, true) ~= nil, unnamed)
+		local past100 = errorsWith(function(rung)
+			rung.at = 120
+		end)
+		t.expect(string.find(past100, "rebirth.perks[13].at", 1, true) ~= nil, past100)
+	end)
+
 	t.test("a tangle: block whose window is under one swing fails with the field (#852)", function()
 		local spec = serde.decode("yaml", SAMPLE)
 		spec.tangle = { reach = 6, period = 2, window = 1, cooldown = 30, bonus = 5 }

@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: every rebirth multiplies every gust again }
-saveVersion: 8
+saveVersion: 10 # v10: the Sky Race's best laps per track (data.raceLaps, #1756); v6-v10 only add defaults
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
 # Streaming (#1569): a 1,024-stud window per player with a 256-stud floor under memory
@@ -107,8 +107,10 @@ journey:
     - { currency: Gems, amount: 8 }
     - { boost: luck, minutes: 10 }
     - { currency: Gems, amount: 15 }
-# Milestone perks (#976): stacked, applied server-side; past 100 a generated silly title
-# lands every 50 rebirths (RebirthPerks.title), so none are listed here.
+# Milestone perks (#976): stacked, applied server-side. `title` rungs (#888) stamp the
+# earned overhead title below 100 — the highest earned rung wins — so early and mid
+# players climb Breeze Rookie to Sky God. "Cosmic Rebirth" owns 100 itself and a
+# generated silly title lands every 50 past it (RebirthPerks.title); none over 99 here.
 # Rebirths compound (#975): each multiplies training x1.0425 (x63 at 100, x1e16 at 900) while
 # the cost grows x1.07, so the sim's player rebirths a few minutes apart all the way to 1e30.
 rebirth:
@@ -119,12 +121,18 @@ rebirth:
   reset: [Breeze]
   perks:
     - { at: 1, perk: critterSlot }
+    - { at: 1, perk: title, name: Breeze Rookie }
     - { at: 3, perk: autoTrain }
     - { at: 5, perk: eggLuck, amount: 0.1 }
+    - { at: 5, perk: title, name: Gust Cadet }
     - { at: 10, perk: kiteTrail }
+    - { at: 10, perk: title, name: Zephyr Adept }
     - { at: 15, perk: critterSlot }
     - { at: 25, perk: dailySpin }
+    - { at: 25, perk: title, name: Gale Glider }
     - { at: 50, perk: goldenBreeze }
+    - { at: 50, perk: title, name: Tempest Tamer }
+    - { at: 75, perk: title, name: Sky God }
     - { at: 100, perk: cosmicRebirth }
 # Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
@@ -198,12 +206,14 @@ collection:
     # Gift-only critters (#888): `exclusive` keeps them out of every egg, Sky Rings and the sets.
     - { id: giftwrap_gecko, name: Giftwrap Gecko, rarity: Legendary, value: 500, bonus: 3, exclusive: true }
     - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 60, exclusive: true }
-  # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
-  # multiplier and extra critter slots; the Index card shows all three with progress.
+  # Index milestones (#888): indexing `pct` percent of the collectible total pays the
+  # milestone's breeze multiplier and extra critter slots; the Index card shows all
+  # three with progress. Percent rungs scale with endless content so every rung stays
+  # reachable: +10% Breeze at each, +1 critter slot at half and a full Index.
   milestones:
-    - { at: 25, breeze: 0.1, slots: 1 }
-    - { at: 50, breeze: 0.1, slots: 1 }
-    - { at: 100, breeze: 0.1, slots: 1 }
+    - { pct: 25, breeze: 0.1 }
+    - { pct: 50, breeze: 0.1, slots: 1 }
+    - { pct: 100, breeze: 0.1, slots: 1 }
 # The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
@@ -321,8 +331,8 @@ playtime:
     - { at: 15, reward: { boost: luck, minutes: 10 } }
     - { at: 17, reward: { trains: 500 } }
     - { at: 20, reward: { spin: 1 } }
-    - { at: 23, reward: { currency: Gems, amount: 10 } }
-    - { at: 26, reward: { boost: breeze, minutes: 15 } }
+    - { at: 25, reward: { currency: Gems, amount: 10 } }
+    - { at: 27, reward: { boost: breeze, minutes: 15 } }
     - { at: 30, reward: { pet: giftwrap_gecko } }
 # Spawn perks (#888): touch the glowing orb on the spawn pad for 5 minutes of 2x Breeze (again
 # every 15); the potion stand pours a free 5-minute 2x Luck, then refills for 5 Gems.

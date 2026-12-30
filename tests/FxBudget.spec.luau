@@ -2,13 +2,58 @@
 -- module it requires, bursts particles or makes a capped instance (Highlight, ViewportFrame,
 -- CanvasGroup) except through client/ui/FxPool, which enforces FxPool.BUDGET. A framework
 -- module that bursts must take a route the client hands FxPool to (ROUTED).
+-- #1569 adds the streaming classes: a Trail, Beam, Fire, Smoke, Sparkles or Explosion drawn
+-- every frame once parented must see a Lite gate (an .Enabled write, or the WorldFx tag on
+-- the server) — or sit in the allowlist below, each entry with its reason. The same gate
+-- covers the classes Lite can still drop: post-effects, lights and the Terrain's Clouds.
+-- Sky and Atmosphere carry no Enabled — they are the place's look, never audited here.
 local fs = require("@lune/fs")
 
 local CLIENT = "templates/simulator/src/client"
 local POOL = `{CLIENT}/ui/FxPool.luau`
 local CAPPED = { "Highlight", "ViewportFrame", "CanvasGroup" }
+local STREAMING = { "Trail", "Beam", "Fire", "Smoke", "Sparkles", "Explosion" }
+local LITEFX = {
+	"ColorCorrectionEffect",
+	"BloomEffect",
+	"SunRaysEffect",
+	"DepthOfFieldEffect",
+	"BlurEffect",
+	"PointLight",
+	"SpotLight",
+	"SurfaceLight",
+	"Clouds",
+}
 -- Framework module -> the client call that routes its bursts through FxPool.
 local ROUTED = { Feedback = "Feedback.use({ particles = env.fx.particles" }
+
+-- Ungated streaming sites that are the thing itself — a craft's rigging, a worn cosmetic, a
+-- cheap telegraph — not juice. Keyed `path:line` of the `local v = ...new("Class")` line; an
+-- entry the scan no longer flags (the site moved or grew a real gate) is stale and fails.
+local ALLOWLIST = {
+	["templates/simulator/src/client/KiteWorld.luau:81"] = "the kite string Beam is the craft's rigging and always draws; the streamer and the gust swell are its juice",
+	["templates/simulator/src/client/RaceFly.luau:213"] = "the wing bridle Beams are the glider's structure, drawn like the rig itself",
+	["templates/simulator/src/server/DuneWorld.luau:287"] = "one cheap Beam ribbon stays so the invisible thermal column still reads once Lite mutes its SpiceDust",
+	["templates/simulator/src/server/World.luau:641"] = "the pet leash's line is the tether itself, drawn in place of a visible RopeConstraint",
+	["templates/obby/src/server/init.server.luau:90"] = "the equipped trail is the checkpoint reward itself, worn like the avatar's outfit",
+	["templates/simulator/src/client/StarfallDrops.luau:70"] = "a drop's glow is built only under `if not lite`; Lite never parents one",
+	["templates/rng/src/server/World.luau:48"] = "the roll orb's glow is the shrine's look; rng's client mounts no WorldFx to gate it",
+	["templates/rng/src/server/init.server.luau:178"] = "the wisp's glow is the equipped cosmetic's look; rng's client mounts no WorldFx",
+	-- One cloud layer is the place's sky build; these templates' clients mount no WorldFx
+	-- to drop it under Lite (simulator's does, and its clouds carry the tag).
+	["templates/collector/src/server/World.luau:121"] = "one cloud layer is the place's sky build; collector's client mounts no WorldFx",
+	["templates/defense/src/server/World.luau:97"] = "one cloud layer is the place's sky build; defense's client mounts no WorldFx",
+	["templates/fighter/src/server/World.luau:180"] = "one cloud layer is the place's sky build; fighter's client mounts no WorldFx",
+	["templates/grow/src/server/World.luau:116"] = "one cloud layer is the place's sky build; grow's client mounts no WorldFx",
+	["templates/obby/src/server/World.luau:96"] = "one cloud layer is the place's sky build; obby's client mounts no WorldFx",
+	["templates/raise/src/server/World.luau:175"] = "one cloud layer is the place's sky build; raise's client mounts no WorldFx",
+	["templates/rng/src/server/World.luau:123"] = "one cloud layer is the place's sky build; rng's client mounts no WorldFx",
+	["templates/rpg/src/server/World.luau:214"] = "one cloud layer is the place's sky build; rpg's client mounts no WorldFx",
+	["templates/tame/src/server/World.luau:165"] = "one cloud layer is the place's sky build; tame's client mounts no WorldFx",
+	["templates/tycoon/src/server/World.luau:128"] = "one cloud layer is the place's sky build; tycoon's client mounts no WorldFx",
+}
+-- `path:line` entries the scan consumed, so stale ones fail.
+local usedAllow: { [string]: boolean } = {}
 
 local function files(dir: string, out: { string })
 	for _, name in fs.readDir(dir) do
@@ -22,9 +67,31 @@ local function files(dir: string, out: { string })
 	return out
 end
 
--- Why `source` gets around the budget, or nil. `tagged` also accepts a stream that carries
--- the WorldFx tag, which client/WorldFx gates (server modules, #1569).
-local function bypass(source: string, tagged: boolean?): string?
+-- The 1-based line a byte position in `source` starts on.
+local function lineOf(source: string, pos: number): number
+	local _, nl = string.gsub(string.sub(source, 1, pos - 1), "\n", "")
+	return nl + 1
+end
+
+-- Why `source` gets around the budget, or nil, and the line it happens on. `tagged` also
+-- accepts a stream that carries the WorldFx tag, which client/WorldFx gates (server
+-- modules, #1569). A `path:line` in ALLOWLIST passes and records itself in `seen`.
+local function bypass(
+	source: string,
+	tagged: boolean?,
+	path: string?,
+	seen: { [string]: boolean }?
+): (string?, number?)
+	local function allowed(n: number): boolean
+		local key = path and `{path}:{n}`
+		if key and ALLOWLIST[key] then
+			if seen then
+				seen[key] = true
+			end
+			return true
+		end
+		return false
+	end
 	-- A streaming emitter (a Rate other than a literal 0) never passes fx.particles, so its
 	-- Enabled must follow a gate somewhere in the file: Lite cuts particles (#1569).
 	local lines = string.split(source, "\n")
@@ -39,18 +106,41 @@ local function bypass(source: string, tagged: boolean?): string?
 			local value = string.match(values[i] or "0", "^%s*(.-)%s*$")
 			local gated = string.find(source, `{var}%.Enabled[%w_%.,%s]*=`)
 				or tagged and string.find(source, `{var}:AddTag%("WorldFx"%)`)
-			if var and value ~= "0" and not gated then
-				return `streams particles from {var}.Rate with no gate on {var}.Enabled`
+			if var and value ~= "0" and not gated and not allowed(n) then
+				return `streams particles from {var}.Rate with no gate on {var}.Enabled`, n
+			end
+		end
+		-- A `local a, b = ...` constructing a streaming or Lite-droppable class: that var
+		-- needs the same gate.
+		if lhs and string.match(lhs, "^%s*local%s") then
+			for i, raw in values do
+				local class = string.match(raw, '[%w_%.]*Instance%.new%(%s*"(%a+)')
+					or string.match(raw, '[%w_%.]*make%(%s*"(%a+)')
+				local streaming = class ~= nil and table.find(STREAMING, class) ~= nil
+				if class and (streaming or table.find(LITEFX, class)) then
+					local var = string.match(string.split(lhs, ",")[i] or "", "([%w_]+)%s*$")
+					local gated = var ~= nil
+						and (
+							string.find(source, `{var}%.Enabled[%w_%.,%s]*=`) ~= nil
+							or (tagged and string.find(source, `{var}:AddTag%("WorldFx"%)`) ~= nil)
+						)
+					if not gated and not allowed(n) then
+						local verb = if streaming then "streams" else "runs"
+						return `{verb} a {class} from {var} with no gate on {var}.Enabled`, n
+					end
+				end
 			end
 		end
 	end
-	if string.find(source, ":Emit(", 1, true) then
-		return "bursts particles with :Emit"
+	local emit = string.find(source, ":Emit(", 1, true)
+	if emit and not allowed(lineOf(source, emit)) then
+		return "bursts particles with :Emit", lineOf(source, emit)
 	end
 	for _, class in CAPPED do
 		for _, maker in { "Instance%.new", "make" } do
-			if string.find(source, `{maker}%(%s*"{class}"`) then
-				return `makes a {class}`
+			local at = string.find(source, `{maker}%(%s*"{class}"`)
+			if at and not allowed(lineOf(source, at)) then
+				return `makes a {class}`, lineOf(source, at)
 			end
 		end
 	end
@@ -60,13 +150,18 @@ end
 return function(t)
 	t.test("client modules spend effects only through FxPool", function()
 		local client, n = "", 0
-		for _, path in files(CLIENT, {}) do
-			if path ~= POOL then
-				local source = fs.readFile(path)
-				client ..= source
-				n += 1
-				local why = bypass(source)
-				t.expect(why == nil, `{path} {why}; lease it from env.fx`)
+		for _, dir in fs.readDir("templates") do
+			local dirClient = `templates/{dir}/src/client`
+			for _, path in if fs.isDir(dirClient) then files(dirClient, {}) else {} do
+				if path ~= POOL then
+					local source = fs.readFile(path)
+					if dir == "simulator" then
+						client ..= source
+					end
+					n += 1
+					local why, at = bypass(source, nil, path, usedAllow)
+					t.expect(why == nil, `{path}:{at} {why}; lease it from env.fx`)
+				end
 			end
 		end
 		t.expect(n > 3 and bypass(fs.readFile(POOL)) ~= nil, "the scan sees the client and pool")
@@ -79,13 +174,14 @@ return function(t)
 				continue
 			end
 			for _, path in files(dir, {}) do
-				local why = bypass(fs.readFile(path))
-				t.expect(why == nil, `{path} {why}; effects route through the pool`)
+				local why, at = bypass(fs.readFile(path), nil, path, usedAllow)
+				t.expect(why == nil, `{path}:{at} {why}; effects route through the pool`)
 			end
 		end
 
 		for name in string.gmatch(client, "require%(ReplicatedStorage%.Framework%.(%w+)%)") do
-			local why = bypass(fs.readFile(`packages/framework/src/{name}.luau`))
+			local path = `packages/framework/src/{name}.luau`
+			local why = bypass(fs.readFile(path), nil, path, usedAllow)
 			if why and ROUTED[name] then
 				t.expect(string.find(client, ROUTED[name], 1, true), `{name} is not routed`)
 			else
@@ -113,15 +209,19 @@ return function(t)
 		)
 	end)
 
-	-- #1569: a server-built emitter that streams replicates to every client, where Lite never
-	-- reached it. Its server gates Enabled itself, or tags it WorldFx for client/WorldFx.
+	-- #1569: a server-built emitter or Lite-droppable node replicates to every client, where
+	-- Lite never reached it. Its server gates Enabled itself, or tags it WorldFx for
+	-- client/WorldFx, which now switches tagged lights, post-effects and cloud layers too.
 	t.test("server-built streams follow Lite through WorldFx", function()
 		local n = 0
 		for _, dir in fs.readDir("templates") do
 			local server = `templates/{dir}/src/server`
 			for _, path in if fs.isDir(server) then files(server, {}) else {} do
-				local why = string.match(bypass(fs.readFile(path), true) or "", "^streams.*")
-				t.expect(why == nil, `{path} {why}; tag it WorldFx`)
+				local why, at = bypass(fs.readFile(path), true, path, usedAllow)
+				local lite = if why
+					then string.match(why, "^streams") or string.match(why, "^runs")
+					else nil
+				t.expect(lite == nil, `{path}:{at} {why}; tag it WorldFx`)
 				n += 1
 			end
 		end
@@ -145,5 +245,53 @@ return function(t)
 		t.expect(bypass("fx.Rate, fx.LightEmission = 40, 1") ~= nil, "an ungated stream")
 		t.expect(bypass("m.Rate = 0\nm.Rate, m.Enabled = r, on") == nil, "a gated stream")
 		t.expect(bypass("m.Rate, m.Speed =\n\t\t4, 2") ~= nil, "a wrapped ungated stream")
+		-- Streaming classes (#1569): an .Enabled write or the WorldFx tag is the gate.
+		t.expect(bypass('local tr = Instance.new("Trail")') ~= nil, "an ungated Trail")
+		t.expect(
+			bypass('local tr = Instance.new("Trail")\ntr.Enabled = false') == nil,
+			"a gated Trail"
+		)
+		t.expect(
+			bypass('local t, a =\n\tInstance.new("Trail"), Instance.new("Attachment")') ~= nil,
+			"a wrapped Trail"
+		)
+		t.expect(bypass('local b = make("Beam")') ~= nil, "a made Beam")
+		t.expect(bypass('rbx.Instance.new("Sparkles")') == nil, "a field's class isn't a local")
+		-- Lite-droppable classes (#1569): post-effects, lights, Clouds — the same gate.
+		t.expect(bypass('local l = Instance.new("PointLight")') ~= nil, "an ungated light")
+		t.expect(
+			bypass('local l = Instance.new("PointLight")\nl.Enabled = on') == nil,
+			"a gated light"
+		)
+		t.expect(
+			bypass('local g = Instance.new("ColorCorrectionEffect")', true) ~= nil,
+			"an ungated grade"
+		)
+		t.expect(
+			bypass('local g = Instance.new("ColorCorrectionEffect")\ng:AddTag("WorldFx")', true)
+				== nil,
+			"a tagged grade passes the server gate"
+		)
+		-- Sky and Atmosphere have no Enabled: the place's look, never a violation.
+		t.expect(bypass('local s = Instance.new("Sky")') == nil, "Sky is never flagged")
+		t.expect(bypass('local a = Instance.new("Atmosphere")') == nil, "nor is Atmosphere")
+		-- An allowlisted `path:line` passes and records itself; elsewhere the same site fails.
+		local seen = {}
+		local key = "templates/simulator/src/client/KiteWorld.luau:81"
+		local padded = string.rep("\n", 80) .. 'local beam = Instance.new("Beam")'
+		t.expect(
+			bypass(padded, nil, "templates/simulator/src/client/KiteWorld.luau", seen) == nil,
+			"an allowlisted site passes"
+		)
+		t.expect(seen[key] == true, "the entry is consumed")
+		t.expect(bypass(padded, nil, "other/path.luau") ~= nil, "the same site elsewhere fails")
+	end)
+
+	-- An allowlist entry is a living exception: once the site is gated or moves, the stale
+	-- entry fails here instead of quietly widening the loophole (LocalizationCoverage's idiom).
+	t.test("every allowlist entry names a live ungated site", function()
+		for key in ALLOWLIST do
+			t.expect(usedAllow[key] == true, `stale allowlist entry: {key}`)
+		end
 	end)
 end

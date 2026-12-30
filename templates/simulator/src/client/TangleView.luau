@@ -15,13 +15,14 @@ local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 
 local TangleView = {}
 
--- The duel bar and its marker on the HUD (env.gui), dark-shaded with the accent centre band.
+-- The duel bar and its marker on the Game layer (named TangleBar, the tutor's aim), dark-shaded
+-- with the accent centre band.
 function TangleView.bar(env: any): (TextButton, Frame)
 	local make = env.make
 	local duelBar = make(
 		"TextButton",
-		{ Text = "", AutoButtonColor = false, Visible = false },
-		env.gui,
+		{ Name = "TangleBar", Text = "", AutoButtonColor = false, Visible = false },
+		env.layers.get("Game"),
 		Slots.tangleBar
 	)
 	duelBar.BackgroundColor3 = env.shade
@@ -47,7 +48,7 @@ function TangleView.mount(env: any)
 	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
 	local text = Rules.TANGLE_TEXT
 	local duelBar, marker = TangleView.bar(env)
-	local started: number?, tapped = nil, false
+	local started: number?, tapped, period = nil, false, Config.tangle.period
 	local function tap()
 		if started and not tapped then
 			tapped = true
@@ -85,13 +86,14 @@ function TangleView.mount(env: any)
 				close()
 				return
 			end
-			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
+			marker.Position = UDim2.fromScale(TangleDuel.marker({ period = period }, t), 0.5) -- device-check: ignore (inside the bar)
 		end
 	end)
 	tangleSync.OnClientEvent:Connect(function(state)
 		if state.state == "start" then
 			local rival = Players:GetPlayerByUserId(state.with)
 			started, tapped, duelBar.Visible = state.start, false, true
+			period = state.period or Config.tangle.period
 			tapKeys(true)
 			note(
 				"tangle",
@@ -112,6 +114,7 @@ function TangleView.mount(env: any)
 			note("tangle", line, nil, 4)
 		end
 	end)
+	require(script.Parent.TangleTutor).mount(env, remotes)
 end
 
 return TangleView
