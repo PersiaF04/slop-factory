@@ -611,22 +611,17 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 	onboarding.rewarded(player)
 end
 
-local combos: { [Player]: { level: number, at: number } } = {}
--- A hands-on Train: a tap, or a Gust Riding pull worth `taps` of them.
-local function tapTrain(player: Player, data: any, taps: number?)
-	local now, last = os.clock(), combos[player]
-	local level = Rules.combo(last and last.level, last and last.at, now)
-	combos[player] = { level = level, at = now }
-	player:SetAttribute("Combo", level)
-	if hubBoards then -- Best Combo: the streak on the server's clock
-		hubBoards.tapped(player, data, now)
-	end
-	train(player, data, level, taps)
-	onboarding.did(player, "Train")
-end
-remote("Train", {}, function(player, data)
-	tapTrain(player, data)
-end)
+-- Train taps and the combo streak live in TrainServer (#1756 — the register ceiling);
+-- the hub boards are built later, so the tap reads them through a getter.
+local trainer = require(script.TrainServer).start({
+	remote = remote,
+	rules = Rules,
+	train = train,
+	onboarding = onboarding,
+	hub = function()
+		return hubBoards
+	end,
+})
 
 -- Kite Workshop + Gust Riding (#852): the sync remote, part drops and the craft/fly and
 -- pull intents live in WorkshopServer/GustServer (#1756 — the register ceiling).
@@ -638,7 +633,7 @@ local workshop = require(script.WorkshopServer).start({
 local gust = require(script.GustServer).start({
 	Config = Config,
 	remote = remote,
-	tapTrain = tapTrain,
+	tapTrain = trainer.tap,
 	dropPart = workshop.dropPart,
 })
 
@@ -686,7 +681,7 @@ task.spawn(function()
 					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
 				end
 				quests.flush(player, saved)
-				local day, last = spinDay(), combos[player]
+				local day, last = spinDay(), trainer.combo(player)
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
@@ -2626,7 +2621,7 @@ Players.PlayerRemoving:Connect(function(player)
 	hatch.leave(player)
 	incomeOf[player] = nil
 	quests.leave(player)
-	combos[player] = nil
+	trainer.leave(player)
 	gust.leave(player)
 	autoCarry[player] = nil
 	analytics.left(player)
