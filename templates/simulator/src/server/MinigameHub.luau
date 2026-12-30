@@ -29,6 +29,7 @@ function MinigameHub.new(deps: Deps)
 	local S = deps.session
 	local specs: { [string]: Spec } = {}
 	local at: { [any]: { id: string, phase: string } } = {}
+	local listener: ((player: any, id: string, run: any) -> any?)? = nil
 	local api = {}
 
 	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
@@ -43,6 +44,11 @@ function MinigameHub.new(deps: Deps)
 	-- A game lists itself once, with its stars and its Again / Leave handlers.
 	function api.register(id: string, spec: Spec)
 		specs[id] = spec
+	end
+
+	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?)
+		listener = fn
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.
@@ -70,7 +76,12 @@ function MinigameHub.new(deps: Deps)
 	function api.finish(
 		player: any,
 		id: string,
-		run: { score: number, outcome: string?, rewards: { any }? }
+		run: {
+			score: number,
+			outcome: string?,
+			rewards: { any }?,
+			metrics: { [string]: number }?,
+		}
 	): any?
 		local cur, data = at[player], deps.data(player)
 		if not (cur and cur.id == id and data) then
@@ -99,6 +110,9 @@ function MinigameHub.new(deps: Deps)
 			else
 				write()
 			end
+		end
+		if listener then -- the Sky Atlas checks its level's goal and rides the result card
+			result.atlas = listener(player, id, run)
 		end
 		cur.phase = "result"
 		sync(player, id, "result")

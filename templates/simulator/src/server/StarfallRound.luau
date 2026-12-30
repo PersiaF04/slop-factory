@@ -6,7 +6,7 @@ local StarfallRound = {}
 
 StarfallRound.ID = "catch"
 StarfallRound.COUNTDOWN = 3 -- seconds of 3-2-1 before the first drop
-StarfallRound.HIGH = 40 -- studs a drop starts above the bowl floor
+StarfallRound.HIGH = 56 -- studs a drop starts above the bowl floor: over the vents' top (48)
 StarfallRound.REACH = 4 -- studs from a drop that count as a catch (plus the touch magnet)
 StarfallRound.PAY = 2 -- Breeze per point at the end of a round
 -- Seconds of clock skew and lag the height check forgives: a client claims at the edge of its

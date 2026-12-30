@@ -33,6 +33,8 @@ local it mirrors):
 | `note` | the toast queue `note(kind, text, hue, secs)` | TangleView, GustView |
 | `shade` | the dark panel colour | TangleView |
 | `trainButton` | the Train button | GustView |
+| `hue` | `HUE`, the menu colour families | GustView |
+| `settings()` | the live Accessibility settings (a sync replaces the table) | GustView |
 
 ## Block map (main at 7c82e5e, 4725 lines)
 
@@ -51,8 +53,8 @@ local it mirrors):
 | 971-1028 | Shop, Critters, Perks, Codes and Minigames cards | ShopView |
 | 1029-1138 | currency pills, `refreshBar` | PillsView |
 | 1139-1180 | perk tree, Train, tap wind, charge ring, jump skin | TrainView |
-| 1181-1256 | Gust Riding: hold-to-pull and gust ribbons | GustView |
-| 1257-1321 | Sky Rings trail | RingsView |
+| 1181-1256 | Gust Riding: hold-to-pull and gust ribbons | GustView (moved) |
+| 1257-1321 | Sky Rings trail | RingsView (moved) |
 | 1322-1346 | Shop button and its badge | ShopView |
 | 1347-1441 | Journey bar and zone route | JourneyView |
 | 1442-1733 | level bar and Kite Road | LevelView |
@@ -77,7 +79,7 @@ local it mirrors):
 | 3556-3646 | enchant altar | EnchantView |
 | 3647-3744 | fuse machine | FuseView |
 | 3745-3859 | Breeze Rush column and winner aura | RushView |
-| 3860-3897 | Gust Perfect burst | GustView |
+| 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |
 | 4059-4158 | welcome-back card | WelcomeView |
@@ -86,9 +88,9 @@ local it mirrors):
 | 4322-4386 | Workshop | WorkshopView |
 | 4387-4514 | panel fx, PadNav, Notify Me, titles, top bar, PlazaHide, menu keys | TopbarView |
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
-| 4526-4538 | Kite Race | RaceView (exists) |
+| 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
 | 4540-4549 | Patchwork Climb | ObbyView |
-| 4551-4637 | Tangle duel bar | TangleView |
+| 4551-4637 | Tangle duel bar | TangleView (moved) |
 | 4639-4649 | Kite Dive | ui/DiveMount (exists) |
 | 4651-4654 | Critter Defence | DefenceView (exists) |
 | 4656-4711 | onboarding hint, tour, goal hints | TourView |

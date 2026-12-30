@@ -17,9 +17,11 @@
 local StarfallView = {}
 
 StarfallView.ID = "catch" -- the hub's minigame id (StarfallRound.ID)
-StarfallView.HIGH = 40 -- StarfallRound.HIGH
+StarfallView.HIGH = 56 -- StarfallRound.HIGH
 StarfallView.REACH = 4 -- StarfallRound.REACH (StarfallDrops.REACH keeps the ring's size)
-StarfallView.LIVE = 24 -- most drops drawn at once
+-- Most drops drawn at once: a pattern drops Starfall.SCALE^2 as many over the bigger bowl, and
+-- an undrawn drop can't be caught, so this covers a round's peak (the spec checks seeds).
+StarfallView.LIVE = 64
 StarfallView.RING = 1 -- seconds before landing the telegraph ring shows
 StarfallView.PARK = { 0, -400, 0 }
 
@@ -35,6 +37,7 @@ export type Deps = {
 	claim: (i: number) -> (), -- fires MinigameCatch:FireServer(i); once per drop
 	meshes: any?, -- ReplicatedStorage.StarfallMeshes: the Blender bodies (#1873), else part looks
 	tokens: any?, -- Theme.base: each kind's ring and glow tone
+	lite: (() -> boolean)?, -- Effects: Lite (Motion.lite): new bodies skip their glow
 	fx: any?, -- FxPool: sparkle bursts on lease, fx.pop on a catch (optional)
 	bulkMove: (parts: { any }, cframes: { any }) -> (), -- workspace.BulkMoveTo
 }
@@ -74,7 +77,7 @@ function StarfallView.mount(deps: Deps)
 		local stash = free[d.kind]
 		local body = stash and table.remove(stash)
 		if not body then
-			body = build(d.kind, rbx, deps.meshes, deps.tokens)
+			body = build(d.kind, rbx, deps.meshes, deps.tokens, deps.lite and deps.lite())
 			body.model.Parent = deps.parent
 		end
 		if body.sparkle and deps.fx then
