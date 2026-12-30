@@ -27,6 +27,7 @@ local SPECS = {
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	RemoteDecls = require("./RemoteDecls.spec"),
+	RemoteSpam = require("./RemoteSpam.spec"),
 	DefenceSession = require("./DefenceSession.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
