@@ -92,6 +92,7 @@ local SPECS = {
 	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	EconomySim = require("./EconomySim.spec"),
+	HatchNudge = require("./HatchNudge.spec"),
 	Rebirth = require("./Rebirth.spec"),
 	RebirthFinite = require("./RebirthFinite.spec"),
 	RebirthPerks = require("./RebirthPerks.spec"),
@@ -642,6 +643,7 @@ local SPECS = {
 	MapView = require("./MapView.spec"),
 	Idempotency = require("./Idempotency.spec"),
 	TickBench = require("./TickBench.spec"),
+	DataStoreBudget = require("./DataStoreBudget.spec"),
 }
 
 local passed, failed = 0, 0

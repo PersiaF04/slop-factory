@@ -10,23 +10,31 @@
 --   friend bonus, the solo floor — claim every playtime gift that opened, spend every
 --   spin the wheel has ready, then buy once in priority order: the next zone the
 --   rebirth gate allows, else a rebirth, else one Bigger Kite. Each day opens with the
---   streak reward; day 7 also claims the streak pet (no inventory model: pet gifts and
---   eggs are outside the policy). `now` is active-play seconds — gift clocks and boosts
---   count play minutes, never offline time.
+--   streak reward; day 7 also claims the streak pet (pet gifts are outside the policy).
+--   `now` is active-play seconds — gift clocks and boosts count play minutes, never
+--   offline time.
+-- The stall nudge is in the policy (#1756): parked ten minutes at a zone it can't
+-- afford with no hatch yet, the server nudges once — modelled as one scripted hatch
+-- through the real Rules.hatch, and from then on the player hatches any owned egg
+-- that can still improve its equipped set (the pacing model's policy,
+-- tools/sim/models/simulator.luau). Before the nudge the player never hatches.
 -- Day-end balances and unlock days are golden in tests/fixtures/economy/kite-rush.json;
 -- regenerate it with `ECONOMY_CURVE=write lune run tests`. The pace it asserts: Storm
 -- Peak inside the first hour (day 1, the spec's documented target), every opened zone
--- in spec order inside the week, and the day-7 streak pet. Deeper zones (canopy on) are
--- recorded, not scheduled — the documented day-3 Reef pace belongs to the pacing spec's
--- hatching player; this policy never hatches, so it is the no-pet floor.
+-- in spec order inside the week, the Reef by day 7 (the nudged player makes it; the
+-- no-pet floor it fixes never did), and the day-7 streak pet.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Collectibles = require("../packages/framework/src/Collectibles")
 local DailySpin = require("../packages/framework/src/DailySpin")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
+local Odds = require("../packages/framework/src/Odds")
 local Rebirth = require("../packages/framework/src/Rebirth")
+local HatchNudge = require("../templates/simulator/src/shared/HatchNudge")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
 local Config = require("../games/kite-rush/Config")
@@ -36,9 +44,18 @@ local DAYS, SESSIONS, MINUTES, CLICKS = 7, 2, 30, 4 -- rules.json's player
 
 local function week(t: any): any
 	local economy = Economy.new(Config.currencies)
+	local inventory = Inventory.new({
+		collection = Collectibles.new(Config.collection),
+		capacity = Config.inventory.capacity,
+		slots = Config.inventory.slots,
+	})
+	local pools = {}
+	for _, egg in Rules.eggs(Config) do
+		pools[egg.id] = Collectibles.new(Rules.eggPool(Config, egg.id))
+	end
 	local data: any = { currencies = {}, zones = {} }
 	local curve = { days = {}, unlocks = {}, rebirths = 0 }
-	local seed, now = 7, 0
+	local seed, now, stalled = 7, 0, 0
 	local function roll() -- deterministic wheel draw (models/simulator.luau's LCG)
 		seed = (seed * 1103515245 + 12345) % 2147483648
 		return (seed // 65536) / 32768
@@ -53,7 +70,7 @@ local function week(t: any): any
 		return best.id
 	end
 	local function gain(): number -- one tap's Breeze, stacked like gainOf's solo floor
-		local stack = Rules.stack(Config, data, {}, 0)
+		local stack = Rules.stack(Config, data, inventory:bonuses(data), 0)
 		local boosts = data.questBoosts or {}
 		stack.event = { if (boosts.breeze or 0) > now then 1 else 0 }
 		return Rules.trainGain(Config, zone(), Multipliers.total(stack))
@@ -82,6 +99,28 @@ local function week(t: any): any
 			DailySpin.grant(data, day, reward.spin)
 		end
 	end
+	local function hatch(egg: any) -- one egg at its live price; the best pets stay equipped
+		local uid = Rules.hatch(Config, economy, inventory, "sim", data, function()
+			return Odds.roll(pools[egg.id], 1, roll).id
+		end, Rules.eggCost(Config, egg, data))
+		if uid then
+			local owned = {}
+			for id, item in data.inventory do
+				local known = inventory.collection.byId[item.id]
+				table.insert(
+					owned,
+					{ uid = id, bonus = item.power or (known and known.bonus) or 0 }
+				)
+			end
+			table.sort(owned, function(a, b)
+				return a.bonus > b.bonus
+			end)
+			for index, item in owned do
+				inventory:setEquipped(data, item.uid, index <= Config.inventory.slots)
+			end
+		end
+		return uid
+	end
 	local function spend(day: number)
 		local bought = false
 		for _, z in Config.zones do -- only the next zone is ever for sale
@@ -99,6 +138,31 @@ local function week(t: any): any
 			curve.rebirths += 1
 		elseif not bought then
 			Rules.buyUpgrade(Config, economy, "sim", data)
+		end
+		-- A nudged player keeps hatching (#1756): the cheapest owned-zone egg whose pool
+		-- can still beat the worst equipped pet, like the pacing model's egg goals.
+		if data.hatchNudge then
+			local equipped, worst = inventory:equipped(data), math.huge
+			for _, pet in equipped do
+				worst = math.min(worst, pet.bonus or 0)
+			end
+			local cheapest: any = nil
+			for _, egg in Rules.eggs(Config) do
+				if Rules.isUnlocked(Config, data, egg.id) then
+					local top = 0
+					for _, item in Rules.eggPool(Config, egg.id).collectibles do
+						top = math.max(top, item.bonus or 0)
+					end
+					local room = #equipped < Config.inventory.slots or top > worst
+					local cost = Rules.eggCost(Config, egg, data)
+					if room and (not cheapest or cost < cheapest.cost) then
+						cheapest = { egg = egg, cost = cost }
+					end
+				end
+			end
+			if cheapest then
+				hatch(cheapest.egg)
+			end
 		end
 	end
 	for day = 1, DAYS do
@@ -129,6 +193,25 @@ local function week(t: any): any
 				end
 				spend(day)
 				finite()
+				-- The stall detector (#1756): parked at the next zone the rebirth gate
+				-- allows while it stays unaffordable — the sim's player is always "at"
+				-- its gate, so each priced-out minute is a minute of stall.
+				local gate
+				for _, z in Config.zones do
+					if not Rules.isUnlocked(Config, data, z.id) then
+						gate = if (data.rebirths or 0) >= (z.rebirths or 0) then z else nil
+						break
+					end
+				end
+				stalled = if gate
+						and (data.currencies[Config.train.currency] or 0) < gate.cost
+					then stalled + 60
+					else 0
+				if HatchNudge.shouldNudge(stalled, HatchNudge.hatched(data), data.hatchNudge) then
+					data.hatchNudge = true -- once ever, like the save flag the server sets
+					curve.nudged = { day = day, at = now }
+					hatch(Rules.eggs(Config)[1]) -- the hub's egg, always the nearest
+				end
 			end
 		end
 		local balances = {}
@@ -138,6 +221,7 @@ local function week(t: any): any
 		table.insert(curve.days, { day = day, rebirths = data.rebirths or 0, balances = balances })
 	end
 	curve.currencies = Config.currencies
+	curve.hatched = data.hatched or 0
 	return curve
 end
 
@@ -156,6 +240,17 @@ return function(t)
 		t.expect(day.canopy and day.canopy <= 7, "canopy never opened in the week")
 		t.expect(curve.rebirths >= 1, "no rebirth in week one")
 		t.expect(curve.streakPet == Config.streakGift.pet, "day-7 streak pet")
+	end)
+
+	t.test("the gate stall nudges once, and the hatching player reaches the Reef", function()
+		t.expect(curve, "sim did not run")
+		t.expect(curve.nudged ~= nil, "ten priced-out minutes never nudged")
+		t.expect((curve.hatched or 0) >= 1, "the nudged player never hatched")
+		local day = {}
+		for _, u in curve.unlocks do
+			day[u.zone] = u.day
+		end
+		t.expect(day.reef and day.reef <= 7, `Reef opened day {day.reef or "never"}, not by 7`)
 	end)
 
 	t.test("the recorded curve matches tests/fixtures/economy/kite-rush.json", function()
