@@ -1,6 +1,5 @@
--- Boot harness, part 3 (#1756): the instance surface @lune/roblox leaves out. `globals` holds
--- the Roblox globals scripts call (an Instance.new that fills engine-computed properties, the
--- missing datatypes, Enum with newer members); `install` adds methods on instance classes.
+-- Boot harness, part 3 (#1756): the instance surface @lune/roblox leaves out: `globals` (an
+-- Instance.new with computed properties, missing datatypes, newer enums) and methods.
 local roblox = require("@lune/roblox") :: any
 local Signals = require("./Signals")
 
@@ -117,7 +116,9 @@ function Instances.install()
 			return if value == NONE then nil else value
 		end)
 	end
-	method("Workspace", "GetServerTimeNow", os.time)
+	method("Workspace", "GetServerTimeNow", function()
+		return os.time()
+	end)
 	-- A part's pivot is its CFrame; a model's moves its parts with it.
 	method("PVInstance", "GetPivot", function(inst)
 		return if inst:IsA("BasePart") then inst.CFrame else pivot(inst)
