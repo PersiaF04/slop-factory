@@ -37,6 +37,7 @@ local function rig(reply: any)
 			table.insert(s.sent, code)
 			return reply
 		end,
+		redeemed = nop,
 		spawn = function(fn)
 			fn()
 		end,

@@ -1,8 +1,10 @@
 --!strict
 -- CodeTicket (#1211): the Codes panel's paper ticket: an accent stub with the codes medallion,
--- a tear line, the code box and Redeem. The reply (CodeDesk.verdict) slams a rubber stamp on
--- it, green Redeemed with confetti into the medallion or red Void with a wobble, and the line
--- says why. One request at a time; the server decides rewards.
+-- a tear line, the code box (a TextBox, so pasted codes land and tidy as they arrive) and
+-- Redeem. The reply (CodeDesk.verdict) slams a rubber stamp on it, green Redeemed with
+-- confetti into the medallion or red Void with a wobble, and the line says why; a paid
+-- code goes to `redeemed` for the stub strip (ui/CodeStubs). One request at a time; the
+-- server decides rewards.
 -- `bind(inst, signal, fn)` connects a signal ("Text" is the box's) and returns a disconnect.
 local IconArt = require("./IconArt")
 local PaperKit = require("./PaperKit")
@@ -18,6 +20,7 @@ export type Options = {
 	icons: any, -- shared/Icons
 	bind: (inst: any, signal: string, fn: (...any) -> ()) -> () -> (), -- returns a disconnect
 	redeem: (code: string) -> any, -- RedeemCode:InvokeServer, pcall'd: the reply, or nil
+	redeemed: (code: string) -> (), -- a paid code, for the redeemed stub strip
 	spawn: (fn: () -> ()) -> (),
 }
 
@@ -121,6 +124,7 @@ function CodeTicket.new(env: any, o: Options)
 			busy, line.Text = false, if prize then `{v.text} {prize}` else v.text
 			if v.ok then
 				box.Text = ""
+				o.redeemed(code)
 			end
 			slam(v)
 		end)
