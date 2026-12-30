@@ -4,6 +4,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+require(ReplicatedStorage.Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)

@@ -95,6 +95,8 @@ Analytics.CUSTOM = {
 	"TutorStarted", -- each minigame's locked tutorial (#1756): once per game per save (server/Funnel.tutor)
 	"TutorFinished",
 	"TutorSkipped",
+	"ScriptError", -- live error reports (#1756): Errors sends these straight to AnalyticsService
+	"ErrorsSuppressed",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.
