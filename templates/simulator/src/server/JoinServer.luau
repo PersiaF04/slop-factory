@@ -24,7 +24,7 @@ local JoinServer = {}
 -- trades (recover), onboarding, accessibility, tutorials (zero-arg getter), dress
 -- (showPets), inventorySync, welcome, eco (live + gainOf plumbing), workshop (sync),
 -- quests, social, codes, hubBoards (zero-arg getter), gifts (zero-arg getter), zoneOf,
--- multipliersKit, products (passBonus).
+-- multipliersKit, products (passBonus), trio (MinigameHub's Daily Trio: sync on join).
 function JoinServer.start(ctx: any)
 	local Config, Rules = ctx.Config, ctx.rules
 	local saves, economy, inventory, analytics =
@@ -137,6 +137,9 @@ function JoinServer.start(ctx: any)
 		local gifts = ctx.gifts()
 		if gifts then
 			gifts.join(player)
+		end
+		if ctx.trio then
+			ctx.trio.sync(player)
 		end
 	end
 
