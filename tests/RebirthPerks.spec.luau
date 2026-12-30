@@ -70,8 +70,9 @@ return function(t)
 	end)
 
 	t.test("titles: Cosmic Rebirth at 100, the silly list cycles every 50", function()
-		t.expect(Perks.title(kite, 120) == nil, "not a milestone")
 		t.expect(Perks.title(kite, 100) == "Cosmic Rebirth")
+		t.expect(Perks.title(kite, 120) == "Cosmic Rebirth", "sticky between milestones")
+		t.expect(Perks.title(kite, 199) == Perks.title(kite, 150), "sticky to the last milestone")
 		local titles = Perks.TITLES
 		for i, expected in titles do
 			t.expect(
