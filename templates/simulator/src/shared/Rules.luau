@@ -1011,6 +1011,26 @@ Rules.GOAL_TEXT = {
 	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
+-- Collectible ids, built once per (immutable) spec like setsByConfig above: the index goal
+-- counts the held set `seen.pets` against it, so the rail's 10 Hz tick walks the handful of
+-- ids held instead of every spec row, and an empty inventory never walks at all (#1756).
+-- A held-count or table-identity cache would go stale (trades swap pets at a constant
+-- count; callers rebuild `seen` each tick); counting the held side is identical because
+-- spec ids are unique (Collectibles.new asserts it) and non-collectible ids never match.
+local indexIdsByConfig = setmetatable({}, { __mode = "k" })
+
+local function indexIds(config: any): { [any]: boolean }
+	local ids = indexIdsByConfig[config]
+	if not ids then
+		ids = {}
+		for _, pet in config.collection.collectibles do
+			ids[pet.id] = true
+		end
+		indexIdsByConfig[config] = ids
+	end
+	return ids
+end
+
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
 -- `have`/`need` are the amounts behind the progress, for the quest line's count (#1144):
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
@@ -1073,8 +1093,11 @@ function Rules.goals(config: any, seen: any): { any }
 		need = cost,
 	})
 	local found, total = 0, #config.collection.collectibles
-	for _, pet in config.collection.collectibles do
-		found += if seen.pets[pet.id] then 1 else 0
+	if next(seen.pets) ~= nil then
+		local ids = indexIds(config)
+		for id, held in seen.pets do
+			found += if held and ids[id] then 1 else 0
+		end
 	end
 	if found < total then
 		table.insert(queue, {
