@@ -30,6 +30,7 @@ local SPECS = {
 	RemoteDecls = require("./RemoteDecls.spec"),
 	RemoteSpam = require("./RemoteSpam.spec"),
 	RateLimitForget = require("./RateLimitForget.spec"),
+	Moderation = require("./Moderation.spec"),
 	DefenceSession = require("./DefenceSession.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
