@@ -876,7 +876,8 @@ task.spawn(function()
 				if skyZones then -- generated zones (#1756): built and flagged near the farthest
 					local far = Rules.farthest(Config, saved)
 					skyZones.ensure(far)
-					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
+					local listed = require(ReplicatedStorage.Simulator.ZoneMap).WINDOW -- the map's
+					for n = math.max(#Config.zones + 1, far + 3 - listed), far + 2 do
 						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
 					end
 					player:SetAttribute("ZoneReach", far)
@@ -1809,9 +1810,9 @@ end)
 -- and EnterZone it fires beside this check the save.
 remote(
 	"GateUsed",
-	{ "enum(unlock|travel)", `enum({table.concat(zoneIds, "|")})` },
-	function(player, _, how, zoneId)
-		local index = table.find(zoneIds, zoneId)
+	{ "enum(unlock|travel)", skyZones.arg },
+	function(player, _, how, zoneId) -- a generated island's gate too (#1756)
+		local index = skyZones.gen.number(Config, zoneId)
 		if how == "unlock" then
 			analytics.custom(player, "ZoneGateUnlock", index)
 		else
