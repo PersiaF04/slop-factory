@@ -90,4 +90,30 @@ return function(t)
 		local route = ZoneMap.layout(deep)
 		t.expect(#route == ZoneMap.WINDOW and ZoneMap.aspect(#deep) < 15, "the map stays small")
 	end)
+	t.test("the server's generated Zone_ flags follow the map's window and stay bounded", function()
+		local first, flags = #KiteRush.zones + 1, {}
+		local lo, hi, from, to = ZoneMap.flags(KiteRush, nil, 5000)
+		t.expect(lo == from and hi == to and to == 5002, "a join flags only the window")
+		t.expect(to - from + 1 == ZoneMap.WINDOW, "the window's size")
+		t.expect(select(3, ZoneMap.flags(KiteRush, nil, 3)) == first, "never a spec zone")
+		local was: number? = nil
+		for far = 1, 200 do -- a session climbing 200 zones, flags set as the server does
+			lo, hi, from, to = ZoneMap.flags(KiteRush, was, far)
+			for n = lo, hi do
+				flags[n] = if n >= from and n <= to then n <= far else nil
+			end
+			was = far
+		end
+		local kept = 0
+		for n in flags do
+			kept += 1
+			t.expect(n >= from and n <= to, `zone {n} left the window and was cleared`)
+		end
+		t.expect(
+			kept == ZoneMap.WINDOW and flags[200] and not flags[201],
+			"owned to 200, two ahead"
+		)
+		lo, hi, from = ZoneMap.flags(KiteRush, 200, 50) -- a lower farthest zone clears the top
+		t.expect(lo == from and hi == 202, "both windows are swept")
+	end)
 end
