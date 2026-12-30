@@ -92,16 +92,18 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingDropOff` | `Onboarding`: steps completed when the player left mid-onboarding |
 | `OnboardingSkipButton` | `Onboarding`: the step a new player was on when they tapped Skip (#1213) |
 | `ClipJoin` | 1 when a player joins through a promo post's deep link; custom fields `platform` (CustomField01) and `clip` variant id (CustomField02) from its `launchData` |
+| `FunnelJoined`, `FunnelTrained`, `FunnelHatched`, `FunnelMinigame`, `FunnelRebirth` | Simulator: the first-session funnel (#1756), each once ever per save (`server/Funnel`, kept in `data.funnel` so a rejoin doesn't re-fire); value is the step's order, 1-5 |
+| `TutorStarted`, `TutorFinished`, `TutorSkipped` | Simulator: each minigame's locked tutorial (#1756), once per game per save (`server/Funnel.tutor`, marks kept in `data.funnel`); value is the game's index in `MinigameList.TEXT.rows`. A skip is leaving the run or the game mid-tutorial — the only server-side not-finished signal |
 
 ## Errors
 
-`Errors` (in `packages/framework`) reports live-server script errors. Each distinct error is sent once per 60-second window, and at most 10 distinct errors are sent per window. Repeats and rate-limited errors are counted into one summary at the end of the window. Every event carries `version` (the game version) and `place` (the place id).
+`Errors` (in `packages/framework`) reports live script errors, on the server and on each client. Each distinct error is sent once per 60-second window, at most 10 distinct errors are sent per window, and at most 50 are sent over a session. Repeats and rate-limited errors are counted into one summary at the end of the window. Every event carries `version` (the game version) and `place` (the place id).
 
 | Name | Value | Fields |
 | --- | --- | --- |
 | `ScriptError` | 1 | `signature` (script and line kept, other numbers as `#`, plus the top trace line), `message` (first 200 characters), `version`, `place` |
 | `ErrorsSuppressed` | Reports held back in the window that ended | `version`, `place` |
 
-Every template server calls `Errors.startLive()`. It reports `ScriptContext.Error` and errors raised in any `Remote.guard` handler, which are caught with a traceback. AnalyticsService custom events need a player, so each report is logged against one player on the server and dropped when the server is empty. The fields go in `CustomField01` (signature), `CustomField02` (version, the place's `PlaceVersion`) and `CustomField03` (place id).
+Every template's server and client calls `Errors.startLive()`. It reports `ScriptContext.Error` and errors raised in any `Remote.guard` handler, which are caught with a traceback. AnalyticsService custom events need a player: a client reports against its `LocalPlayer`, a server against one player, dropping reports while the server is empty. The fields go in `CustomField01` (signature), `CustomField02` (version, the place's `PlaceVersion`) and `CustomField03` (place id).
 
 The winners dashboard (`tools/dashboard`) reads `errors` per day and `releases` (`{ date, version }`) per game from the export. It shows errors per 1000 DAU and flags `spike after <version>` when the latest release's rate is over twice the rate before it.

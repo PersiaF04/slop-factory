@@ -1,7 +1,7 @@
 --!strict
 -- The Critter Defence arena's set dressing (#1611 art pass): the island's rock underside,
 -- the Torn Seam as a stitched rip in the sky, the Kite Anchor as a wound spool flying a big
--- kite, glowing chevrons down each route, stone rings under the build pads, lanterns at the
+-- kite, stone rings under the build pads, lanterns at the
 -- bends, a flag on the hill and pastel trees on the free grass. All of it is decor: anchored,
 -- never collides, queries or touches, in its own non-persistent model so streaming can drop
 -- it. Everything is placed from DefenceLayout through DefenceWorld.world, so it follows a
@@ -15,8 +15,9 @@ local DefenceDressing = {}
 local L = DefenceLayout
 
 DefenceDressing.BUDGET = 420 -- parts at most; checked by the spec
-DefenceDressing.CHEVRON_STEP = 14 -- studs between route chevrons
-DefenceDressing.TREE_STEP = 15 -- grid spacing of tree candidates
+-- The Meadow board (#1893) is 3.3x the old plateau's area, so the tree spacing grew to
+-- keep about the old part count under the budget.
+DefenceDressing.TREE_STEP = 30 -- grid spacing of tree candidates (was 15 on 180 x 140)
 DefenceDressing.TREE_CLEAR = 11 -- a tree stands this far from any route centreline
 DefenceDressing.COLOURS = {
 	rock = { 98, 94, 88 },
@@ -124,6 +125,7 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 	end
 	local light = rbx.Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Parent = rgb(rbx, C.seam), 24, 2, rip
+	light:AddTag("WorldFx") -- Lite drops the seam's glow client-side
 	local wisps = rbx.Instance.new("ParticleEmitter")
 	wisps.Color = rbx.ColorSequence.new(rgb(rbx, C.seam))
 	wisps.LightEmission, wisps.Rate = 0.8, 12
@@ -164,27 +166,6 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 		put("KiteBow", kx, ky - 5 - i * 2.6, kz + i * 0.8, v(0.3, 0.9, 1.8), C.kite[i])
 	end
 
-	-- Chevrons down every route segment, pointing the way the drones walk.
-	for _, route in { { name = "main", colour = C.main }, { name = "branch", colour = C.branch } } do
-		local name, colour = route.name, route.colour
-		local length = L.length(name)
-		for d = 8, length - 6, DefenceDressing.CHEVRON_STEP do
-			local x, z, hx, hz = L.at(name, d)
-			if name == "main" or L.gap("main", x, z) > 1 then
-				local heading = math.atan2(-hz, hx)
-				for side = -1, 1, 2 do
-					local arm = glow(
-						put("Chevron", x, -DefenceWorld.SINK + 0.05, z, v(2.6, 0.1, 0.5), colour)
-					)
-					arm.CFrame = arm.CFrame
-						* ang(0, heading + side * math.rad(35), 0)
-						* cf(-1, 0, 0)
-					arm.Transparency = if name == "branch" then 0.4 else 0.1
-				end
-			end
-		end
-	end
-
 	-- A stone ring with a soft glow under every build pad.
 	for _, p in L.PADS do
 		put("PadRing", p.x, 0.1, p.z, v(L.PAD_SIZE + 2, 0.2, L.PAD_SIZE + 2), C.ring).Material =
@@ -205,6 +186,7 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?, tree: any?): 
 		local lamp = glow(put("Lantern", lx, 6.6, lz, v(1.4, 1.4, 1.4), C.gold))
 		local lit = rbx.Instance.new("PointLight")
 		lit.Color, lit.Range, lit.Brightness, lit.Parent = rgb(rbx, C.gold), 14, 1.2, lamp
+		lit:AddTag("WorldFx") -- Lite drops the lantern's glow client-side
 	end
 
 	-- A flag on the hill.

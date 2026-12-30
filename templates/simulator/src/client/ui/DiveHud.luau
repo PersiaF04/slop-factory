@@ -1,7 +1,8 @@
 --!strict
 -- Kite Dive's HUD (#1167): what the server says on DiveSync, shown. While diving, a meter under
--- the goal line (rings passed and studs/s, its fill the speed) and DiveFlare's Open kite button,
--- armed only mid-dive and cued while the kite is inside the Perfect band. After the landing
+-- the goal line (rings passed and studs/s, its fill the speed), DiveBand's altitude strip on
+-- the right edge (its step feeds the window check) and DiveFlare's Open kite button, armed
+-- only mid-dive and cued while the kite is inside the Perfect band. After the landing
 -- DiveCard shows the result and the best-dive board. Every element sits at a Slots slot; text
 -- comes from DiveScore.TEXT. Deps are injected so specs run it under Lune.
 local DiveHud = {}
@@ -20,6 +21,7 @@ export type Deps = {
 	top: number, -- Skydive.top: the speed that fills the meter
 	sync: any, -- the DiveSync RemoteEvent
 	button: any, -- DiveFlare
+	band: any, -- DiveBand: the altitude strip; step(height) reports the flare window
 	onFrame: (fn: () -> ()) -> () -> (), -- PreRender; returns a disconnect
 	cue: (name: string) -> (), -- sfx.play
 	delay: (seconds: number, fn: () -> ()) -> (),
@@ -56,14 +58,13 @@ function DiveHud.start(deps: Deps): any
 
 	local function frame()
 		local speed, height = deps.flight.reading()
-		local band = deps.spec.flare.perfect
 		reading.Text = if live.grade
 			then live.grade
 			else string.format(text.rings, live.rings, deps.spec.rings.count)
 				.. " · "
 				.. string.format(text.speed, math.floor(speed))
 		fill.Size = UDim2.fromScale(math.clamp(speed / live.top, 0, 1), 1)
-		button.cue(height ~= nil and height >= band[1] and height <= band[2])
+		button.cue(height ~= nil and deps.band.step(height) == "perfect")
 	end
 
 	local function finish()
@@ -72,6 +73,7 @@ function DiveHud.start(deps: Deps): any
 			live.stop()
 		end
 		button.disarm()
+		deps.band.hide()
 		live, meter.Visible = nil, false
 	end
 
@@ -81,6 +83,7 @@ function DiveHud.start(deps: Deps): any
 			deps.flight.start(payload)
 			live = { rings = 0, top = deps.top, stop = deps.onFrame(frame) }
 			meter.Visible = true
+			deps.band.show(if payload.drop then payload.drop.y - payload.land.y else nil)
 			card.hide()
 			button.arm()
 			deps.cue("newKite")
@@ -98,7 +101,9 @@ function DiveHud.start(deps: Deps): any
 		elseif kind == "end" then
 			finish()
 			if not payload.cancelled then
-				card.result(payload)
+				if not payload.tutorial then -- the guided run uses the shared ResultCard instead
+					card.result(payload)
+				end
 				deps.cue(if payload.landed then "levelUp" else "needMore")
 				deps.cameraFx.shake(if payload.landed then 0.6 else 0.3) -- the touchdown
 			end

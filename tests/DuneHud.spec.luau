@@ -172,17 +172,19 @@ return function(t)
 	end)
 	t.test("the server runs the dune place only on its own place id", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		-- RushServer (#1756): the place-id guard and the Rush tick loop moved with the block.
+		local rushSrc = fs.readFile("templates/simulator/src/server/RushServer.luau")
 		local at = string.find(
-			server,
+			rushSrc,
 			'game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")',
 			1,
 			true
 		)
 		t.expect(at ~= nil, "gated on the place id")
-		t.expect(string.find(server, "require(script.Dune).start({", at, true) ~= nil)
+		t.expect(string.find(server, "require(script.Dune).start({", 1, true) ~= nil)
 		local rush =
-			"if not inDune then\n\ttask.spawn(function()\n\t\twhile true do\n\t\t\trush.tick"
-		t.expect(string.find(server, rush, 1, true), "no Breeze Rush loop in the dune place")
+			"if not inDune then\n\t\ttask.spawn(function()\n\t\t\twhile true do\n\t\t\t\trush.tick"
+		t.expect(string.find(rushSrc, rush, 1, true), "no Breeze Rush loop in the dune place")
 		t.expect(
 			string.find(server, "teleport = teleport,\n\t\tclock = os.clock", 1, true),
 			"the shared hop"

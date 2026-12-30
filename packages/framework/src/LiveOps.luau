@@ -25,6 +25,10 @@ export type Options = {
 	send: ((player: any, view: { [string]: any }) -> ())?, -- set by start: fires StreakSync
 	-- After a paid claim: the save and its new streak day (a game's own day-N gift, #888).
 	claimed: ((player: any, data: any, streak: number) -> ())?,
+	-- Specs inject both: the Players service (its PlayerRemoving frees a leaving player's
+	-- claim bucket; in-game the service is used) and the claim limiter itself.
+	players: any?,
+	limiter: RateLimit.RateLimit?,
 }
 
 -- The fresh-save fields live ops uses: the last claimed streak day (-1 = never) and count.
@@ -127,14 +131,16 @@ function LiveOps.start(options: Options, remotes: Instance)
 	local live = LiveOps.new(wired)
 	local claim = Instance.new("RemoteEvent")
 	claim.Name, claim.Parent = "ClaimStreak", remotes
+	local limiter = options.limiter or RateLimit.new(2, 0.2)
 	claim.OnServerEvent:Connect(Remote.guard({
 		checks = {},
-		limiter = RateLimit.new(2, 0.2),
+		limiter = limiter,
 		handler = function(player)
 			live.claim(player)
 			live.push(player)
 		end,
 	}))
+	Remote.forgetOnLeave(limiter, options.players)
 	task.spawn(function()
 		while true do
 			live.refresh()

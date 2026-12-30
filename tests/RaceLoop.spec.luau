@@ -27,6 +27,21 @@ return function(t)
 		t.expect(l.place("a") == 1, "the finish places")
 	end)
 
+	t.test("field lists the roster: bots carry u, players carry a name (#1902 R12)", function()
+		local l = RaceLoop.new(S, track)
+		l.join({ Name = "Pilot1" })
+		l.join("b", { name = "Rookie", u = 1.25 })
+		local f = l.field("Pilot1")
+		t.expect(#f == 2, "both racers listed")
+		local mine, bot = f[1], f[2]
+		t.expect(mine.name == "Pilot1" and mine.self and not mine.bot, "the player marks self")
+		t.expect(
+			bot.name == "Rookie" and bot.bot and bot.u == 1.25 and not bot.self,
+			"the bot carries its spline u"
+		)
+		t.expect(mine.next == 1 and mine.lap == 1, "progress rides along")
+	end)
+
 	t.test("drafting counts close-behind seconds and fills the meter", function()
 		local l = RaceLoop.new(S, track)
 		l.join("a")
@@ -61,5 +76,41 @@ return function(t)
 		t.expect(l.place("a") == 1 and l.place("b") == 2, "order by ahead")
 		l.drop("a")
 		t.expect(l.racer("a") == nil and l.place("b") == 1, "drop reorders")
+	end)
+
+	t.test("tied on the gate, place follows the bounded pos (#1902 R11)", function()
+		local l = RaceLoop.new(S, track)
+		l.join("a")
+		l.join("b")
+		l.pass("a", cp(1), 0)
+		l.pass("b", cp(1), 0) -- both on gate 2
+		l.racer("a").pos, l.racer("b").pos = S.ring(track, 2), cp(1)
+		t.expect(l.place("a") == 1 and l.place("b") == 2, "nearer the gate ranks ahead")
+		l.racer("b").pos = S.ring(track, 2) -- same spot, same gate: a real tie
+		t.expect(l.place("a") == 1 and l.place("b") == 1, "a dead heat ties")
+	end)
+
+	t.test("a recorded on-course lap counts every gate, lap 2 starts (#1902 R14)", function()
+		-- The server's own path: sample the spline at the track's speed in
+		-- 0.1 s ticks, run each sample through the same `bound` cap the
+		-- server's pos() applies, and pass it — every gate must count.
+		local l = RaceLoop.new(S, track)
+		local r = l.join("p")
+		local len, speed, dt = S.length(track), S.speedOf(track), 0.1
+		local u, last, seen = 0, nil, 0
+		for _ = 1, math.ceil(len * 1.2 / (speed * dt)) do
+			u += speed * dt / len
+			local a = S.at(track, u)
+			last = S.bound(last, a, speed * 2 * dt)
+			if l.pass("p", last) then
+				seen += 1
+			end
+			if r.run.lap == 2 then
+				break
+			end
+		end
+		t.expect(seen == S.CHECKPOINTS, "all 12 gates in order")
+		t.expect(r.run.lap == 2 and r.run.next == 1, "lap 2 open at gate 1")
+		t.expect(r.rings == S.CHECKPOINTS, "the card's ring count matches")
 	end)
 end

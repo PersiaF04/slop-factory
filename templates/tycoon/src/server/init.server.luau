@@ -430,6 +430,7 @@ local function onPlayerAdded(player: Player)
 	end
 	local index = Rules.claim(plots, player)
 	if not index then
+		warn(`no free plot: kicking {player.Name}`)
 		player:Kick("No free plot on this server, please rejoin.")
 		return
 	end

@@ -1,0 +1,13 @@
+{
+  "name": "slop-factory-capture",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "description": "Captures a PR's Kite Rush build in Roblox Studio through its MCP server (Windows laptop)",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test 'test/*.test.mjs'" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "pngjs": "7.0.0"
+  }
+}

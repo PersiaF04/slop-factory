@@ -151,7 +151,8 @@ return function(t)
 	)
 
 	t.test("the client draws the ribbon locally and drops it on a low-end frame rate", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		-- The ribbon moved to client/GustView with the pull (#1756 split).
+		local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 		local function has(text: string)
 			t.expect(client:find(text, 1, true) ~= nil, text)
 		end
@@ -179,7 +180,8 @@ return function(t)
 			end
 			t.expect(math.abs(last.width - 0.06) < 1e-9, "widest at the cap, and no wider")
 			t.expect(Gust.edge(5, true) == nil, "reduced motion: no rim")
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- The Perfect burst moved to client/GustView (#1756 split).
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			t.expect(
 				client:find("Gust.edge(combo, not motion.enabled())", 1, true) ~= nil,
 				"wired to the Motion gate: reduced motion or Effects: Lite (#1146)"
@@ -207,7 +209,9 @@ return function(t)
 	end)
 
 	t.test("the server judges pulls on its own clock and pays mult Train taps", function()
+		-- GustServer (#1756): the seed and the pull remotes moved with the block.
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			.. fs.readFile("templates/simulator/src/server/GustServer.luau")
 		local function has(text: string)
 			t.expect(server:find(text, 1, true) ~= nil, text)
 		end
@@ -219,18 +223,29 @@ return function(t)
 		has("Gust.hold(pulls[player], workspace:GetServerTimeNow())")
 		has("Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)")
 		has("tapTrain(player, data, pull.mult)")
-		has("local gain = gainOf(player, data, combo) * (taps or 1)")
+		-- EconomyServer (#1756): the tap's gain moved with the economy plumbing.
+		has("local gain = eco.gainOf(player, data, combo) * (taps or 1)")
 		has("pulls[player] = nil")
 	end)
 
 	t.test(
 		"the client holds to pull: PullStart on press, PullRelease on let-go (#852 B)",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- Train's tap stays in init; the pull moved to client/GustView (#1756 split).
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			local function has(text: string)
 				t.expect(client:find(text, 1, true) ~= nil, text)
 			end
-			has("if not Config.train.gust then -- Gust Riding pulls instead (below)")
+			t.expect(
+				init:find(
+					"if not Config.train.gust then -- Gust Riding pulls instead (below)",
+					1,
+					true
+				),
+				"tap"
+			)
+			t.expect(init:find("require(script.GustView).mount(env)", 1, true) ~= nil, "mounted")
 			has("trainButton.MouseButton1Down:Connect(function()\n\t\tpull(true)")
 			has("trainButton.MouseButton1Up:Connect(function()\n\t\tpull(false)")
 			has("trainButton.MouseLeave:Connect(") -- a thumb sliding off still lets go
@@ -263,7 +278,9 @@ return function(t)
 			t.expect(math.abs(pitch - 2 ^ 0.5) < 1e-9, "half an octave up at the cap")
 			local feedback = fs.readFile("packages/framework/src/Feedback.luau")
 			t.expect(feedback:find("plan.speed * (o.pitch or 1)", 1, true) ~= nil, "Feedback pitch")
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(init:find("require(script.GustView).burst(env)", 1, true) ~= nil, "mounted")
+			local client = fs.readFile("templates/simulator/src/client/GustView.luau")
 			for _, text in
 				{
 					'player:GetAttributeChangedSignal("GustCombo"):Connect(function()',

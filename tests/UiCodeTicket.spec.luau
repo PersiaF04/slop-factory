@@ -19,6 +19,9 @@ local function rig(reply: any)
 	function motion.open()
 		s.opened += 1
 	end
+	function motion.spring()
+		return { snap = nop, set = nop, stop = nop }
+	end
 	local fx = { centre = function() end }
 	function fx.coins(_, _, opts)
 		s.coins += opts.count
@@ -37,6 +40,7 @@ local function rig(reply: any)
 			table.insert(s.sent, code)
 			return reply
 		end,
+		redeemed = nop,
 		spawn = function(fn)
 			fn()
 		end,
