@@ -5,7 +5,7 @@
    "name": "Head",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://80669354137816",
     "TextureID": "",
     "Size": [
      2.184,
@@ -49,7 +49,7 @@
    "name": "Eyes",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://103066481406405",
     "TextureID": "",
     "Size": [
      0.872,
@@ -93,7 +93,7 @@
    "name": "UpperTorso",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://92271633467428",
     "TextureID": "",
     "Size": [
      2.898,
@@ -137,7 +137,7 @@
    "name": "LowerTorso",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://122252128947850",
     "TextureID": "",
     "Size": [
      2.94,
@@ -181,7 +181,7 @@
    "name": "LeftUpperLeg",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://130094179274123",
     "TextureID": "",
     "Size": [
      0.84,
@@ -225,7 +225,7 @@
    "name": "LeftLowerLeg",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://95578987363051",
     "TextureID": "",
     "Size": [
      0.728,
@@ -269,7 +269,7 @@
    "name": "LeftFoot",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://94475771103816",
     "TextureID": "",
     "Size": [
      0.807,
@@ -313,7 +313,7 @@
    "name": "LeftUpperArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://123204763094213",
     "TextureID": "",
     "Size": [
      1.306,
@@ -357,7 +357,7 @@
    "name": "LeftLowerArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://80124023267751",
     "TextureID": "",
     "Size": [
      1.176,
@@ -401,7 +401,7 @@
    "name": "LeftHand",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://130369073471109",
     "TextureID": "",
     "Size": [
      0.605,
@@ -445,7 +445,7 @@
    "name": "RightUpperLeg",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://89982581241245",
     "TextureID": "",
     "Size": [
      0.84,
@@ -489,7 +489,7 @@
    "name": "RightLowerLeg",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://80708391954874",
     "TextureID": "",
     "Size": [
      0.728,
@@ -533,7 +533,7 @@
    "name": "RightFoot",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://83158402993854",
     "TextureID": "",
     "Size": [
      0.807,
@@ -577,7 +577,7 @@
    "name": "RightUpperArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://129167764049688",
     "TextureID": "",
     "Size": [
      1.306,
@@ -621,7 +621,7 @@
    "name": "RightLowerArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://80313617143226",
     "TextureID": "",
     "Size": [
      1.176,
@@ -665,7 +665,7 @@
    "name": "RightHand",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://91679636479268",
     "TextureID": "",
     "Size": [
      0.605,
@@ -709,7 +709,7 @@
    "name": "Staff",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "",
+    "MeshId": "rbxassetid://136617450035518",
     "TextureID": "",
     "Size": [
      0.99,

@@ -1,5 +1,5 @@
 -- ChosenMeshes (#1164): the Desert Chosen from tools/blender/chosen. Every R15 part plus its
--- Eyes and Staff ships an FBX with the palette embedded and a stub with an empty MeshId, and
+-- Eyes and Staff ships an FBX with the palette embedded and a stub holding its uploaded MeshId, and
 -- the build's mesh check (tools/blender/chosen/stats.json) has each closed and within budget.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -15,7 +15,7 @@ table.insert(R15, "Eyes")
 table.insert(R15, "Staff")
 
 return function(t)
-	t.test("the Desert Chosen ships every R15 part, closed, in budget, awaiting upload", function()
+	t.test("the Desert Chosen ships every R15 part, closed, in budget, uploaded", function()
 		local stats = serde.decode("json", fs.readFile("tools/blender/chosen/stats.json"))
 		local model = serde.decode("json", fs.readFile(`{DIR}/DesertChosen.model.json`))
 		local stubs = {}
@@ -29,7 +29,11 @@ return function(t)
 				s.open_edges == 0 and s.volume > 0 and s.triangles <= s.budget,
 				`{name}: closed`
 			)
-			t.expect(p.MeshId == "" and not p.CanCollide, `{name}: no MeshId until upload`)
+			-- Uploaded 2026-12-30 as group-owned Models; the MeshPart's mesh id is stored here.
+			t.expect(
+				string.match(p.MeshId, "^rbxassetid://%d+$") ~= nil and not p.CanCollide,
+				`{name}: an uploaded MeshId`
+			)
 			t.expect(
 				string.find(fs.readFile(`{DIR}/{name}.fbx`), "\137PNG", 1, true),
 				`{name}: palette`
