@@ -6,8 +6,10 @@ const devices = { phone: { name: "P" }, desktop: { name: "D" } };
 
 test("every shipped scenario loads; --scenario picks by name", () => {
 	const all = load();
-	assert.ok(all.scenarios.some((s) => s.name === "hub-idle"));
-	assert.deepEqual(load(["hub-idle"]).scenarios.map((s) => s.name), ["hub-idle"]);
+	assert.ok(all.scenarios.length >= 10);
+	for (const id of ["hub-idle", "mg-defence", "mg-race", "mg-dive", "mg-rings", "mg-tangle", "mg-gust", "mg-obby", "mg-raid", "atlas-map"])
+		assert.ok(all.scenarios.some((s) => s.name === id), id);
+	assert.deepEqual(load(["mg-race"]).scenarios.map((s) => s.name), ["mg-race"]);
 	assert.throws(() => load(["nope"]), /no scenario nope/);
 	assert.match(all.prelude, /local function go/);
 });
