@@ -43,9 +43,31 @@ local function roller(pool: any): () -> number
 end
 
 function Model.start(config: any, player: any): any
-	local rolls = {}
+	-- Per-egg facts are pure on the config: the egg list, its pool's seeded roll and the best
+	-- bonus a pet can still chase. goals() runs once an unlock (~27k times on a week), so
+	-- they are computed here, not per call (#1756). A pet whose own odds are under
+	-- Model.CHASE (a Mythic) is a lottery, not a step the curve waits on.
+	local rolls, eggs, tops = {}, {}, {}
 	for _, egg in Rules.eggs(config) do
-		rolls[egg.id] = roller(Rules.eggPool(config, egg.id))
+		local pool = Rules.eggPool(config, egg.id)
+		rolls[egg.id] = roller(pool)
+		local top, total, count = 0, 0, {}
+		for _, rarity in pool.rarities do
+			total += rarity.weight
+		end
+		for _, item in pool.collectibles do
+			count[item.rarity] = (count[item.rarity] or 0) + 1
+		end
+		for _, item in pool.collectibles do
+			for _, rarity in pool.rarities do
+				local odds = rarity.weight / total / count[item.rarity]
+				if rarity.name == item.rarity and odds >= Model.CHASE then
+					top = math.max(top, item.bonus or 0)
+				end
+			end
+		end
+		tops[egg.id] = top
+		table.insert(eggs, egg)
 	end
 	return {
 		config = config,
@@ -56,6 +78,8 @@ function Model.start(config: any, player: any): any
 		pets = {}, -- equipped bonuses, best first (players drop the rest, so capacity is ignored)
 		clicks = math.min(player.clicksPerSecond, 1 / config.train.cooldown),
 		rolls = rolls, -- one seeded roll per egg
+		eggs = eggs,
+		tops = tops,
 	}
 end
 
@@ -94,25 +118,9 @@ function Model.goals(state: any): { any }
 		end
 	end
 	-- Each egg in an owned zone, while one of its pets could still beat the worst one equipped.
-	-- A pet whose own odds are under Model.CHASE (a Mythic) is a lottery, not a step the curve
-	-- waits on.
-	for _, egg in Rules.eggs(config) do
-		local pool, top, total, count = Rules.eggPool(config, egg.id), 0, 0, {}
-		for _, rarity in pool.rarities do
-			total += rarity.weight
-		end
-		for _, item in pool.collectibles do
-			count[item.rarity] = (count[item.rarity] or 0) + 1
-		end
-		for _, item in pool.collectibles do
-			for _, rarity in pool.rarities do
-				local odds = rarity.weight / total / count[item.rarity]
-				if rarity.name == item.rarity and odds >= Model.CHASE then
-					top = math.max(top, item.bonus or 0)
-				end
-			end
-		end
-		local room = #state.pets < config.inventory.slots or state.pets[#state.pets] < top
+	for _, egg in state.eggs do
+		local room = #state.pets < config.inventory.slots
+			or state.pets[#state.pets] < state.tops[egg.id]
 		if room and Rules.isUnlocked(config, owned, egg.id) then
 			table.insert(goals, {
 				name = egg.name,
