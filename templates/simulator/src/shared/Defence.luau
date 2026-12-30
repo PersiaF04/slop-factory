@@ -328,6 +328,14 @@ Defence.TEXT = {
 	},
 }
 
+-- The Quit chip and its confirm card (playtest, 12-30).
+Defence.TEXT.quit = {
+	button = "Quit",
+	ask = "Leave this run?",
+	yes = "Quit",
+	no = "Stay",
+}
+
 -- The placement tray's strings (#1611 redesign): the card row over a pad.
 Defence.TEXT.tray = {
 	pick = "Pick a critter",
