@@ -255,14 +255,15 @@
         "reset": { "type": "array", "items": { "type": "string" } },
         "perks": {
           "type": "array",
-          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; titles every 50 past 100 are generated",
+          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; `title` rungs (#888) carry `name` for the earned overhead title below 100 — titles every 50 past 100 are generated",
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["at", "perk"],
             "properties": {
               "at": { "type": "integer", "minimum": 1 },
-              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth"] },
-              "amount": { "type": "number", "exclusiveMinimum": 0 }
+              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth", "title"] },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "name": { "type": "string", "minLength": 1 }
             }
           }
         }

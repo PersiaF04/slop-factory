@@ -364,6 +364,17 @@ local CHECKS = {
 		if spec.zones[1].cost ~= 0 then
 			table.insert(errors, "zones[1].cost: the first zone must be free")
 		end
+		-- Title rungs (#888): the name stamps the overhead title; 100+ is generated.
+		for index, rung in spec.rebirth.perks or {} do
+			if rung.perk == "title" then
+				if type(rung.name) ~= "string" or rung.name == "" then
+					table.insert(errors, `rebirth.perks[{index}].name: a title rung needs a name`)
+				end
+				if rung.at >= 100 then
+					table.insert(errors, `rebirth.perks[{index}].at: generated titles own 100+`)
+				end
+			end
+		end
 		local ok, collection = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {collection}`)

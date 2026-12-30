@@ -2487,7 +2487,7 @@ function Rules.perkLine(rung: any): string
 	elseif rung.perk == "cosmicRebirth" then
 		return "Cosmic Rebirth"
 	elseif rung.perk == "title" then
-		return "A new title"
+		return rung.name or "A new title"
 	end
 	return tostring(rung.perk)
 end
