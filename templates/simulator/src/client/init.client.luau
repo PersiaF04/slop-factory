@@ -4007,12 +4007,12 @@ do
 	})
 	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
 	streakPanel.watch(calendar.set)
-	-- Playtime gifts shelf (#1564): zero new top-level locals.
+	-- Playtime gifts timeline (#1756): zero new top-level locals.
 	local retLogic = require(ReplicatedStorage.Simulator.RetentionGoals)
 	local theme = require(ReplicatedStorage.Simulator.Theme)
 	local giftSync = remotes:FindFirstChild("GiftSync")
 	local claimGift = remotes:FindFirstChild("ClaimGift")
-	local shelf = require(script.ui.GiftShelf).new(env, {
+	local timeline = require(script.ui.GiftTimeline).new(env, {
 		logic = retLogic,
 		theme = theme,
 		config = Config,
@@ -4030,15 +4030,15 @@ do
 			end
 		end,
 	})
-	shelf.root.LayoutOrder, shelf.root.Parent = 3, body
-	-- The shelf ticks its countdowns; the always-visible goal strip (#1597) is gone: it sat mid-
+	timeline.root.LayoutOrder, timeline.root.Parent = 3, body
+	-- The timeline ticks its countdowns; the always-visible goal strip (#1597) is gone: it sat mid-
 	-- screen with no close, and Spin, Quests and Gifts have their own buttons (Persia, 12-27).
 	if giftSync then
-		giftSync.OnClientEvent:Connect(shelf.sync)
+		giftSync.OnClientEvent:Connect(timeline.sync)
 	end
 	task.spawn(function()
 		while task.wait(1) do
-			shelf.tick()
+			timeline.tick()
 		end
 	end)
 end
