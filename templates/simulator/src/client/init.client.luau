@@ -509,7 +509,7 @@ local function button(
 	end
 	-- Menu-block slots are coloured tiles like the right-hand column's (Persia, 12-26: one style
 	-- for every HUD button); every other button stays a Ui pill.
-	local wrap, b, kite, art
+	local wrap, b, kite, art = nil, nil, nil, nil
 	if flies then
 		local read = Device.read()
 		local t = require(script.ui.ActionTile).new({
@@ -3991,7 +3991,7 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
 		else Rules.HOOK_TEXT.away
 	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
-	note(kind, text, nil, 6)
+	return note(kind, text, nil, 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index, the daily streak and Codes, each counting
