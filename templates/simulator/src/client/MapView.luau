@@ -9,7 +9,7 @@ function MapView.opener(env: any, mount: (any) -> any, deps: any, toggle: () -> 
 	return function()
 		local now = env.player:GetAttribute("ZoneReach")
 		if map and reach ~= now then
-			map.card:Destroy()
+			map.destroy() -- its player listeners too, not just the card
 			map = nil
 		end
 		if not map then

@@ -46,9 +46,12 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Clear every ring", nil, "finish"),
 	},
 	tangle = {
-		S("near", "Fly close to another kite", nil, "challenge"),
-		S("tap", "Tap when the marker hits centre", "jumpButton", "tap"),
-		S("win", "Win the duel to take Breeze", nil, "finish"),
+		S("watch", "Watch Gale Moth's marker", "TangleBar", "swing"),
+		S("tap", "Tap the bar at centre", "TangleBar", "tap", {
+			keyboard = "Press F at centre",
+			gamepad = "Press R2 at centre",
+		}),
+		S("centre", "Closest to centre takes it", nil, "finish"),
 	},
 	race = {
 		S("steer", "Lean to steer", nil, "steer"),
@@ -63,9 +66,13 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Break it together for the prize", nil, "finish"),
 	},
 	gust = {
-		S("catch", "Run under a falling star", nil, "catch"),
-		S("streak", "Catch three in a row", nil, "streak"),
-		S("done", "Beat the clock for stars", nil, "finish"),
+		S("catch", "Catch a falling star", "nextStar", "catch", {
+			touch = "Use the stick: chase the star",
+			keyboard = "Use WASD: chase the star",
+			gamepad = "Use the left stick: chase the star",
+		}),
+		S("streak", "Catch three to build a chain", "nextStar", "streak"),
+		S("done", "Catch stars before time ends", nil, "finish"),
 	},
 	obby = {
 		obbyStart,
