@@ -56,6 +56,9 @@ function DefenceServer.deps(ctx: any, body: any, solo: boolean?, mapId: string?)
 	return {
 		tutorial = solo,
 		map = mapId or BOARD.id, -- the voted board, else the one the world builds
+		roll = function()
+			return math.random() -- the endless modifier's roll, kept outside the replayable sim
+		end,
 		pay = function(player, amount)
 			local data = ctx.saves.get(player)
 			if data then

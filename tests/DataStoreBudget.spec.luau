@@ -89,13 +89,15 @@ return function(t)
 
 	t.test("the only write loops are the ones the model counts", function()
 		-- The framework's ordered-store writes are Leaderboards.raise/submit; the only
-		-- periodic write loop in the codebase is hubBoards.pass every SAVE_EVERY (the
-		-- autosave loop lives inside vendored ProfileStore). LiveOps reads, never writes.
+		-- periodic write loop in the codebase is hubBoards.pass every SAVE_EVERY in
+		-- BoardsServer (the autosave loop lives inside vendored ProfileStore). LiveOps reads,
+		-- never writes.
 		local LEADERBOARDS = fs.readFile("packages/framework/src/Leaderboards.luau")
 		local SERVER = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local BOARDS = fs.readFile("templates/simulator/src/server/BoardsServer.luau")
 		t.expect(string.find(LEADERBOARDS, "UpdateAsync") ~= nil, "raise")
 		t.expect(string.find(LEADERBOARDS, "SetAsync") ~= nil, "submit")
-		t.expect(string.find(SERVER, "hubBoards%.pass") ~= nil, "the minute pass is wired")
+		t.expect(string.find(BOARDS, "hubBoards%.pass") ~= nil, "the minute pass is wired")
 		t.expect(string.find(SERVER, "saves%.release") ~= nil, "release on leave is wired")
 		for _, source in { SAVES, LEADERBOARDS, HUB } do
 			t.expect(string.find(source, "MemoryStore") == nil, "an unbudgeted store")

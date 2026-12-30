@@ -79,7 +79,7 @@ return function(t)
 		-- home ride the same teleport and their clients toast on it too.
 		local hooksAt = string.find(server, 'hooks.Name, hooks.Parent = "Hooks", remotes', 1, true)
 		local afkAt = string.find(server, "afkPlaceId == game.PlaceId", 1, true)
-		local duneAt = string.find(server, "if inDune then", 1, true)
+		local duneAt = string.find(server, "if rush.inDune then", 1, true)
 		t.expect(
 			hooksAt ~= nil
 				and afkAt ~= nil
