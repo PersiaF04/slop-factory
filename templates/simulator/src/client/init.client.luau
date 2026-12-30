@@ -2426,6 +2426,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"catch",
 			"pinata",
 			"raid",
+			"nudge", -- a server's one-time hint (the gate-stall hatch nudge, #1756)
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
@@ -3985,6 +3986,10 @@ end
 remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 	if kind == "welcome" or kind == "welcomePaid" then
 		return env.welcome(kind, amount, ...)
+	end
+	if kind == "nudge" then -- a server's one-time hint: text and seconds from the payload
+		local text = ...
+		return note("nudge", if type(text) == "string" then text else nil, nil, amount)
 	end
 	local fmt = if kind == "afk"
 		then Rules.AFK_TEXT.paid

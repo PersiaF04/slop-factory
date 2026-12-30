@@ -1862,6 +1862,92 @@ remote("Warp", { skyZones.arg }, function(player, data, zoneId)
 	end
 end)
 
+-- Stall nudge (#1756): the 7-day economy sim shows a player who never hatches can't climb the
+-- curve past the early gates, so a player parked at a locked zone gate for HatchNudge.STALL
+-- seconds without ever hatching gets one toast naming the nearest egg — the game teaches the
+-- loop instead of easing it. The save's data.hatchNudge flag keeps the nudge once-ever.
+task.spawn(function()
+	local ZoneGateRules = require(ReplicatedStorage.Simulator.ZoneGates)
+	local HatchNudge = require(ReplicatedStorage.Simulator.HatchNudge)
+	local sold = {}
+	for _, egg in Rules.eggs(Config) do
+		sold[egg.id] = egg
+	end
+	local firstEgg = sold[Config.zones[1].id]
+	local stands: { HatchNudge.Egg }? = nil -- gathered once; nothing moves the world's eggs
+	local function eggStands(): { HatchNudge.Egg }
+		if stands then
+			return stands
+		end
+		local list: { HatchNudge.Egg } = {}
+		for _, item in CollectionService:GetTagged("HatchStation") do
+			-- a hand-built map's own stands; the template plaza's pedestal is below
+			if
+				item:IsA("BasePart")
+				and item:IsDescendantOf(workspace)
+				and not item:IsDescendantOf(world.root)
+			then
+				local at = item.Position
+				table.insert(list, { id = firstEgg.id, name = firstEgg.name, x = at.X, z = at.Z })
+			end
+		end
+		for _, d in world.root:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "EggPedestal" then
+				local zone = d.Parent and d.Parent:GetAttribute("Zone") or Config.zones[1].id
+				local egg = sold[zone] or firstEgg
+				local at = d.Position
+				table.insert(list, { id = egg.id, name = egg.name, x = at.X, z = at.Z })
+			end
+		end
+		stands = list
+		return list
+	end
+	local stall: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(player)
+		stall[player] = nil
+	end)
+	while true do
+		task.wait(1)
+		local gates = {}
+		for _, gate in CollectionService:GetTagged(ZoneGateRules.TAG) do
+			local zone = gate:GetAttribute("Zone")
+			local step = if gate:IsA("Model") then gate.PrimaryPart else nil
+			if type(zone) == "string" and step then
+				local at = step.Position
+				table.insert(gates, { zone = zone, x = at.X, z = at.Z })
+			end
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if data and root then
+				local at = (root :: BasePart).Position
+				local near = HatchNudge.stalledAt(gates, { x = at.X, z = at.Z }, function(zoneId)
+					return not Rules.isUnlocked(Config, data, zoneId)
+				end)
+				stall[player] = if near then (stall[player] or 0) + 1 else 0
+				if
+					HatchNudge.shouldNudge(
+						stall[player] or 0,
+						HatchNudge.hatched(data),
+						data.hatchNudge
+					)
+				then
+					data.hatchNudge = true
+					local egg = HatchNudge.nearestEgg(eggStands(), { x = at.X, z = at.Z })
+						or firstEgg
+					hooks:FireClient(
+						player,
+						"nudge",
+						HatchNudge.SHOW,
+						HatchNudge.hint(egg, Config.train.currency)
+					)
+				end
+			end
+		end
+	end
+end)
+
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
 local dive: any -- built before the tutorial runner and hub; wired once they exist
 local function rootAt(player: Player): { x: number, y: number, z: number }?

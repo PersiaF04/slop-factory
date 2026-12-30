@@ -91,6 +91,7 @@ local SPECS = {
 	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	EconomySim = require("./EconomySim.spec"),
+	HatchNudge = require("./HatchNudge.spec"),
 	Rebirth = require("./Rebirth.spec"),
 	RebirthFinite = require("./RebirthFinite.spec"),
 	RebirthPerks = require("./RebirthPerks.spec"),
