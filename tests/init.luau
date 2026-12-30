@@ -374,6 +374,7 @@ local SPECS = {
 	UiRebirthSheet = require("./UiRebirthSheet.spec"),
 	UiCritterView = require("./UiCritterView.spec"),
 	UiRebirthFold = require("./UiRebirthFold.spec"),
+	UiRebirthHold = require("./UiRebirthHold.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
 	UiOddsShelf = require("./UiOddsShelf.spec"),
 	Tame = require("./Tame.spec"),
