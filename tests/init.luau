@@ -644,6 +644,7 @@ local SPECS = {
 	ZoneSource = require("./ZoneSource.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
+	ZoneIndex = require("./ZoneIndex.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
 	MapView = require("./MapView.spec"),

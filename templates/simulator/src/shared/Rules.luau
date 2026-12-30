@@ -19,26 +19,12 @@ function Rules.trainGain(config: any, zoneId: string, multiplier: number): numbe
 end
 
 -- A spec zone, or a generated one past the spec (shared/ZoneGen: id `z<n>`, up to its MAX).
--- The spec lookup is cached per config: it is pure on the (immutable) spec, and the
--- linear scan ran once per isUnlocked/trainGain call — ~8 times on each of a sim run's
--- ~27k income ticks (#1756). Generated zones are never cached: each call makes a fresh one.
-local zoneById = setmetatable({}, { __mode = "k" }) -- config -> { [zoneId] = spec zone }
-
+-- ZoneGen.number memoizes the id->index map per zones table, so this is O(1), not a scan.
 function Rules.zone(config: any, zoneId: string): any
-	local byId = zoneById[config]
-	if not byId then
-		byId = {}
-		for _, zone in config.zones do
-			-- The old linear scan returned the first zone with a duplicate id.
-			byId[zone.id] = byId[zone.id] or zone
-		end
-		zoneById[config] = byId
-	end
-	local zone = byId[zoneId]
-	if zone then
-		return zone
-	end
 	local n = ZoneGen.number(config, zoneId)
+	if n ~= nil and n <= #config.zones then
+		return config.zones[n]
+	end
 	return n and ZoneGen.zone(config, n)
 end
 
