@@ -75,7 +75,7 @@ local it mirrors):
 | 2755-2943 | goal rail | GoalRailView |
 | 2944-3158 | Daily card and spin wheel | SpinView |
 | 3159-3221 | quests and the notice board | QuestView |
-| 3222-3338 | Sky Journey card | JourneyCardView |
+| 3222-3338 | Sky Journey card (its zone-map opener: MapView, moved) | JourneyCardView |
 | 3339-3386 | DEV overlay, trade ask | DevView |
 | 3387-3447 | egg odds cards | OddsView |
 | 3448-3466 | leaderboards | LeaderboardView |

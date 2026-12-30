@@ -45,7 +45,7 @@ function PanelFx.mount(env: any, roots: { [string]: GuiObject }, close: ((GuiObj
 		BackgroundTransparency = 1,
 		ImageTransparency = 1,
 		AutoButtonColor = false,
-		Selectable = false,
+		Selectable = false, -- device-check: ignore (the scrim sinks taps; it never takes the selection)
 		Active = true, -- sinks taps, clicks and camera drags before they reach the world
 		ZIndex = SCRIM_Z,
 		Visible = false,

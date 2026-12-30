@@ -68,6 +68,7 @@ function WelcomeView.mount(env: any)
 	local remotes, pills, sfx = env.remotes, env.pills, env.sfx
 	local currency = Config.train.currency
 	local card = WelcomeView.card(env) -- built hidden on the Panels layer
+	env.roots.welcome = card.root -- PadNav selects the claim
 	local _, passName = WelcomeBack.doublePass(Config)
 	local function bindClaim(claim: () -> ())
 		Actions.bind(ContextActionService, "WelcomeClaim", {
