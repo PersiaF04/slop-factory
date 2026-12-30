@@ -1,17 +1,16 @@
 --!strict
 -- HatchMoves (#1140): each hatch reveal beat on client/ui/HatchStage (HatchPlayer runs the
 -- clock): the egg broods and rocks, alternate sides, each swing quicker and harder; the shell
--- tears off with the hatch sound (a camera punch on rare tiers); then the critter turning in
--- CritterView on a turning sunburst, or a multi-hatch as inventory cells, rarest first. Gated
+-- tears off with the hatch sound (a camera punch on rare tiers); then the bare critter turning in
+-- CritterView, or a multi-hatch as inventory cells, rarest first. Gated
 -- motion holds still; tweens go through Motion, which snaps them.
 local HatchMoves = {}
 
 HatchMoves.SWAY = 14 -- degrees the egg rocks at the first swing; each later swing 15% more
 HatchMoves.SPIN = 0.9 -- radians a second the camera orbits the critter
-HatchMoves.TURN = 20 -- degrees a second the sunburst turns
 HatchMoves.FLY = { top = { 0.3, -0.6, -30 }, bottom = { 0.6, 1.4, 20 } } -- x, y, degrees
 
--- True for the top two tiers above the commonest: the glow rings and the camera punch.
+-- True for the top two tiers above the commonest: the camera punch.
 function HatchMoves.rare(rank: number, top: number): boolean
 	return rank > 1 and rank >= top - 1
 end
@@ -28,7 +27,7 @@ function HatchMoves.new(env: any)
 	-- The card (rarest first, up to GRID.max cells), its featured critter and its swings.
 	function m.set(list: { any }, chosen: any, swingList: { number })
 		card, featured, swings = list, chosen, swingList
-		stage.egg.Rotation, stage.burst.Rotation = 0, 0
+		stage.egg.Rotation = 0
 	end
 
 	local function fly(half: any, to: { number })
@@ -72,7 +71,7 @@ function HatchMoves.new(env: any)
 	}
 
 	-- One frame of `phase`, `t` seconds into its beat: the rocking, or the turning critter.
-	function m.frame(phase: string, t: number, elapsed: number, dt: number)
+	function m.frame(phase: string, t: number, elapsed: number, _dt: number)
 		if not motion.enabled() then
 			return
 		elseif phase == "wobble" then
@@ -86,7 +85,6 @@ function HatchMoves.new(env: any)
 				t -= s
 			end
 		elseif phase == "reveal" or phase == "hold" then
-			stage.burst.Rotation = (stage.burst.Rotation + HatchMoves.TURN * dt) % 360
 			env.view.turn(elapsed * HatchMoves.SPIN)
 		end
 	end
