@@ -456,8 +456,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		if wantArm then
 			arm() -- the rig or camera may have streamed in since the count sync (#1902 R5)
 		end
+		if not armed then
+			return -- between races the root lookup is the loop's only cost
+		end
 		local root, character = rootPart(), player.Character
-		if armed and root and character and pos and base then
+		if root and character and pos and base then
 			local at, face, anchor, rig = pos, base, root, character
 			local speed = S.speedOf(trackP) * (player:GetAttribute("RaceSpeed") or 1)
 			local cam = workspace.CurrentCamera
