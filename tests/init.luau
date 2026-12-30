@@ -81,6 +81,7 @@ local SPECS = {
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
+	SaveSafety = require("./SaveSafety.spec"),
 	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
