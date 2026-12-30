@@ -9,6 +9,9 @@ local RaceTracks = require("./RaceTracks")
 
 local Gen = {}
 Gen.SEED = 1756
+-- Rounds race pick()'s track once client/RaceFly flies the synced `track` (Devin, #1958);
+-- until then RaceFly flies RaceTracks[1], so every round does.
+Gen.ROTATE = false
 Gen.MAX = 25000 -- studs: the longest lap, ~190 s at the 130 studs/s cruise
 Gen.CENTRE = { x = -100, z = 800 } -- the middle of the map (x -2,400..2,200, z -1,200..2,800)
 local SCALE = (RaceTrack :: any).RING_SCALE or 2.5 -- #1958: ring radius over tube radius
@@ -52,6 +55,49 @@ end
 -- The race level track n opens at: RaceTracks' own, then every second level past 15.
 function Gen.unlock(n: number): number
 	return if n <= #RaceTracks then RaceTracks[n].unlock else 15 + 2 * (n - #RaceTracks)
+end
+
+-- How many tracks race level `level` has opened (never fewer than one).
+function Gen.count(level: number): number
+	local n = 1
+	while Gen.unlock(n + 1) <= level do
+		n += 1
+	end
+	return n
+end
+
+-- The race level tracks open by: MinigameStats' curve (level n at 25·(n−1)² xp) without its
+-- MAX_LEVEL cap, so a new circuit keeps opening forever.
+function Gen.level(xp: number): number
+	return math.floor(math.sqrt(math.max(0, xp) / 25)) + 1
+end
+
+-- Track of the Day: a seeded pick of the first 60 tracks for UTC `day` (os.time() // 86400),
+-- open to every racer whatever their level.
+function Gen.daily(day: number): number
+	-- A square in the seed: a linear one walks neighbouring days round a few tracks.
+	return 1 + math.floor(stream(Gen.SEED + day % 65536 * (day % 65536) * 7919 + day)() * 60)
+end
+
+-- The track a round races for `data` on `day`: the Grand Sky Tour before a first race, then
+-- today's Track of the Day until it's finished (data.raceDaily), then the newest opened.
+function Gen.pick(data: any, day: number): number
+	local race = data and data.minigames and data.minigames.race
+	if not race then
+		return 1
+	end
+	return if data.raceDaily ~= day then Gen.daily(day) else Gen.count(Gen.level(race.xp or 0))
+end
+
+-- Track n for a synced id ("grand", "gen42"), nil when unknown.
+function Gen.find(id: string): number?
+	for n, t in RaceTracks do
+		if t.id == id then
+			return n
+		end
+	end
+	local n = tonumber(string.match(id, "^gen(%d+)$"))
+	return if n and n > #RaceTracks then n else nil
 end
 
 -- Lifts the points bracketing every stretch whose ring would meet an obstacle.
