@@ -31,6 +31,7 @@ local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local sprintf, HUD_TEXT, REBIRTH_TEXT = string.format, Rules.HUD_TEXT, Rules.REBIRTH_TEXT
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
@@ -813,7 +814,7 @@ local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -
 	}, row)
 	local buy
 	buy = button("", holder, function()
-		if buy.Text:sub(1, 5) == "Need " or buy:GetAttribute("ShopState") == "locked" then
+		if Rules.needsMore(buy.Text) or buy:GetAttribute("ShopState") == "locked" then
 			sfx.play("needMore")
 			return
 		end
@@ -1884,8 +1885,10 @@ local function refreshRebirth(balance: number)
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
 	env.rebirthGlow.set(require(ReplicatedStorage.Simulator.ActionStack).rebirth(cost, balance))
 	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
-	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
-	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
+	local nowLine = sprintf(REBIRTH_TEXT.now, n, Rules.times(now), currency)
+	local nextLine = sprintf(REBIRTH_TEXT.next, Rules.times(after), currency)
+	infoRow(rebirthInfo, 1, "★", nowLine, HUE.rebirth)
+	infoRow(rebirthInfo, 2, "🚀", nextLine, HUE.goals)
 	infoRow(
 		rebirthInfo,
 		3,
@@ -1898,7 +1901,7 @@ local function refreshRebirth(balance: number)
 		rebirthInfo,
 		4,
 		"↺",
-		`Resets {table.concat(Config.rebirth.reset, ", ")}. Keeps critters and zones.`,
+		sprintf(REBIRTH_TEXT.reset, table.concat(Config.rebirth.reset, ", ")),
 		HUE.locked
 	)
 	-- The milestone ladder (#976): every spec rung ticked off, the next one lit with a
@@ -1938,8 +1941,7 @@ local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 	remotes.Rebirth:FireServer()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
-rebirthItem.what.Text =
-	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
+rebirthItem.what.Text = sprintf(REBIRTH_TEXT.what, 1 + Config.rebirth.bonusPerRebirth, currency)
 do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
 	local LevelUp = require(ReplicatedStorage.Simulator.LevelUp)
 	local card = require(script.ui.LevelUp).new({
@@ -2053,10 +2055,8 @@ refreshPrices = function()
 	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
 	levelText:SetAttribute("Ready", balance >= nextCost) -- the bar's tap buys while it is
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
-		then "Level up!"
-		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
-			math.min(balance / nextCost, 1) * 100
-		)}%`
+		then HUD_TEXT.levelUp
+		else Rules.levelLine(lv + 1, stars, math.floor(math.min(balance / nextCost, 1) * 100))
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
 	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
@@ -2167,7 +2167,7 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
+local petsHeading = heading(petsPanel, 0, HUD_TEXT.equipHint)
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
 local petPreview = section(petsPanel, 1)
 local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
@@ -3214,7 +3214,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			DevOverlay.enabled(game.PlaceId, nil, game:GetService("RunService"):IsStudio()),
 			ReplicatedStorage:FindFirstChild("DevVendor")
 				and ReplicatedStorage.DevVendor:FindFirstChild("Iris"),
-			"Dev overlay",
+			HUD_TEXT.devOverlay,
 			function()
 				local stats = player:FindFirstChild("leaderstats")
 				local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -3300,7 +3300,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		})
 		for _, pet in pool.collectibles do
 			local petPrice = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
-			button(`Buy {pet.name} {Rules.abbreviate(petPrice)}`, odds, function()
+			button(sprintf(HUD_TEXT.buyPet, pet.name, Rules.abbreviate(petPrice)), odds, function()
 				remotes.BuyPet:FireServer(pet.id)
 			end, HUE.pets)
 		end
@@ -3398,7 +3398,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					board,
 					n * 10,
 					"★",
-					`{set.name} set {set.count}  ·  {set.bonus}`,
+					sprintf(Rules.INDEX_TEXT.setLine, set.name, set.count, set.bonus),
 					HUE.pets,
 					set.percent / 100
 				)
@@ -3569,7 +3569,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						i,
 						Rules.petName(Config, id),
 						if can
-							then `x{sets[id]} ready`
+							then sprintf(HUD_TEXT.fuseReady, sets[id])
 							else `{counts[id] % Config.fuse.count}/{Config.fuse.count}`,
 						if pet
 							then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
