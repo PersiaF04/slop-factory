@@ -316,16 +316,18 @@ local spinActions = Rules.actions(Config, spinDay, {
 		return (economy:apply(player, data, delta))
 	end,
 })
-local grantRevive = spinActions.raidRevive
-spinActions.raidRevive = function(player: Player?, data: any, product: any)
-	if player and tutorials and not tutorials.done(player, "raid") then
-		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+do -- scoped: frees a top-level local register (Luau allows 200)
+	local grantRevive = spinActions.raidRevive
+	spinActions.raidRevive = function(player: Player?, data: any, product: any)
+		if player and tutorials and not tutorials.done(player, "raid") then
+			return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+		end
+		local ok = grantRevive(player, data, product)
+		if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
+			task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
+		end
+		return ok
 	end
-	local ok = grantRevive(player, data, product)
-	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
-		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
-	end
-	return ok
 end
 -- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
 local grantSpin = spinActions.extraSpin
@@ -1903,6 +1905,7 @@ end
 
 -- Tangle duels (#852 lane G, spec tangle): players whose kites fly close tangle into a short
 -- timing game; TangleSync tells both clients when it starts and who won, judged here.
+local _minigameHub, tangleApi -- wire later; the closures below read them (tutorials: above)
 if Config.tangle then
 	local tangleSync = Instance.new("RemoteEvent")
 	tangleSync.Name, tangleSync.Parent = "TangleSync", remotes
@@ -1925,7 +1928,17 @@ if Config.tangle then
 		publish = function(player, state)
 			tangleSync:FireClient(player, state)
 		end,
+		enter = function(player)
+			return tutorials.active(player, "tangle") or tutorials.enter(player, "tangle")
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "tangle", event)
+		end,
+		hub = function()
+			return _minigameHub
+		end,
 	})
+	tangleApi = tangle
 	remote("TangleTap", {}, function(player)
 		tangle.tap(player, workspace:GetServerTimeNow())
 	end)
@@ -2132,7 +2145,7 @@ Players.PlayerRemoving:Connect(tutorials.leave)
 
 -- MinigameHub (#1756 C5): every minigame's session, result card and weekly board. Games take
 -- the hub in their deps; the result card's Again / Leave come back on MinigameIntent.
-local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
+_minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
 	local syncEvent, resultEvent = Instance.new("RemoteEvent"), Instance.new("RemoteEvent")
 	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
 	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
@@ -2185,6 +2198,14 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 end)()
 if dive then
 	dive.wire(tutorials)
+end
+if tangleApi then -- the guided first duel's result card; Again is a practice bot
+	_minigameHub.register("tangle", {
+		card = true,
+		again = function(player)
+			tangleApi.guide(player, workspace:GetServerTimeNow())
+		end,
+	})
 end
 if rings then -- the guided first trail scores rings passed and ends on the shared card
 	rings.wire(tutorials, function(player, score)
@@ -2240,6 +2261,9 @@ local starfall = (function()
 			if home and player.Character then
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "gust", event)
 		end,
 	})
 	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
@@ -3084,12 +3108,14 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
-		entered = function(player, id) -- a first entry's tutorial; Starfall starts its round
-			tutorials.enter(player, id)
+		entered = function(player, id) -- a first entry's tutorial; its game starts guided
+			local first = tutorials.enter(player, id)
 			if id == "gust" and starfall then
-				starfall.start(player, starfall.now())
+				starfall.start(player, starfall.now(), first)
 			elseif id == "defence" and defenceRun then
 				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
+			elseif id == "tangle" and first and tangleApi then
+				tangleApi.guide(player, workspace:GetServerTimeNow())
 			end
 		end,
 	})
