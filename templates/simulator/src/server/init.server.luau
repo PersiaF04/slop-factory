@@ -2184,7 +2184,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 				return ok, answer
 			end,
 			pay = function(player, data, trains)
-				local amount = math.floor(trains * gainOf(player, data))
+				local amount = math.floor(trains * eco.gainOf(player, data))
 				economy:apply(
 					player,
 					data,
