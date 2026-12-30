@@ -1,6 +1,6 @@
 # Build one cloud: blender --background --factory-startup --python run.py -- <name> <out> <renders>
-# Writes <out>/<Name>.fbx and <Name>.model.json, <renders>/<Name>.png, and <out>/<name>.json
-# (stats) or <out>/<name>.error.txt. Fails when the mesh is open, inside out or over budget.
+# Writes <out>/<Name>.fbx and <Name>.model.json, <renders>/<Name>.png, and stats/<name>.json (the
+# mesh check tests/CloudMeshes.spec.luau reads) or <out>/<name>.error.txt. Fails when the mesh is open, inside out or over budget.
 import importlib.util, json, os, sys, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,13 +20,14 @@ try:
         raise RuntimeError(f"{name}: not one closed, outward shell in budget {recipe.BUDGET}: {stats}")
     c.export(out)
     c.render(os.path.join(renders, title + ".png"), stats["size"])
-    with open(os.path.join(out, title + ".model.json"), "w") as f:  # the Studio stub: MeshId empty
+    with open(os.path.join(out, title + ".model.json"), "w", newline="\n") as f:  # the Studio stub
         json.dump({"className": "Model", "children": [{"name": title, "className": "MeshPart", "properties": {
             "MeshId": "", "TextureID": "", "Size": stats["size"], "Anchored": True, "CanCollide": False,
             "CanQuery": False, "CanTouch": False, "CastShadow": False, "CollisionFidelity": "Box"}}]}, f)
         f.write("\n")
-    with open(os.path.join(out, name + ".json"), "w") as f:
+    with open(os.path.join(HERE, "stats", name + ".json"), "w", newline="\n") as f:
         json.dump({"cloud": name, "budget": recipe.BUDGET, **stats}, f)
+        f.write("\n")
 except Exception:
     with open(os.path.join(out, name + ".error.txt"), "w", encoding="utf-8") as f:
         f.write(traceback.format_exc())

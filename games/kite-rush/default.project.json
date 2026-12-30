@@ -136,6 +136,7 @@
         "ZoneSky": { "$path": "shared/ZoneSky.luau" },
         "Config": { "$path": "Config.luau" }
       },
+      "CloudMeshes": { "$path": "assets/CloudMeshes" },
       "DiveMeshes": { "$path": "assets/DiveMeshes" },
       "DroneMeshes": { "$path": "assets/DroneMeshes" },
       "EggMeshes": { "$path": "assets/EggMeshes" },
