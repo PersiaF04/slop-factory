@@ -174,7 +174,7 @@ function Obby.new(deps: Deps)
 				continue
 			end
 			local rim = run.cp - run.cp % ObbyWorld.CHECK_EVERY -- the last rimmed checkpoint
-			local back = rim > 0 and deps.checkpoint and deps.checkpoint(run.zone, rim)
+			local back = if rim > 0 and deps.checkpoint then deps.checkpoint(run.zone, rim) else nil
 			if back and deps.respawn and (at :: Vector3).Y < back.Y - Obby.FALL then
 				run.deaths += 1
 				deps.respawn(player, back)
