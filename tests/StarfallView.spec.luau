@@ -118,7 +118,10 @@ return function(t)
 		t.expect(lead and lead[2] == StarfallView.HIGH, "starts at HIGH")
 		r.clock.t = 5.5 -- age 1.5 of 3 s: half way down
 		r.view.step()
-		t.expect(math.abs(r.moves[r.made[1].parts[1].part][2] - 20) < 0.01, "half way at half time")
+		t.expect(
+			math.abs(r.moves[r.made[1].parts[1].part][2] - StarfallView.HIGH / 2) < 0.01,
+			"half way at half time"
+		)
 		r.clock.t = 7.4 -- past FALL + grace: landed, parked for good
 		r.view.step()
 		t.expect(r.view.live() == 0, "parked after landing")
@@ -138,13 +141,27 @@ return function(t)
 
 	t.test("the pool never exceeds LIVE drops", function()
 		local many = {}
-		for i = 1, 40 do
+		for i = 1, StarfallView.LIVE + 16 do
 			table.insert(many, { kind = "star", x = i, z = i, at = 0 })
 		end
 		local r = rig({ drops = many })
 		r.view.render({ id = "catch", phase = "play", seed = 1 })
 		r.view.step()
-		t.expect(r.view.live() == StarfallView.LIVE, "24 live, the rest just aren't drawn")
+		t.expect(r.view.live() == StarfallView.LIVE, "LIVE live, the rest just aren't drawn")
+	end)
+
+	t.test("LIVE covers a real round's busiest moment, so every drop is drawn", function()
+		for _, seed in { 1, 7, 42, 99, 1234, 31337 } do
+			local drops, peak = Starfall.round(seed), 0
+			for now = 0, Starfall.ROUND, 0.05 do
+				local n = 0
+				for _, d in drops do
+					n += if now >= d.at and now - d.at <= Starfall.FALL + 0.3 then 1 else 0
+				end
+				peak = math.max(peak, n)
+			end
+			t.expect(peak <= StarfallView.LIVE, `seed {seed}: {peak} falling at once`)
+		end
 	end)
 
 	t.test("claim fires once, in reach only, with the touch magnet's wider reach", function()
@@ -156,7 +173,7 @@ return function(t)
 		t.expect(#out.claimed == 0, "no claim out of reach")
 		local inR = rig({ drops = drop, root = { 2, 2, 0 } }) -- inside REACH, at fall height
 		inR.view.render({ id = "catch", phase = "play", seed = 1 })
-		inR.clock.t = 1.5 -- age 0.5: y = 33, still far over the root's head
+		inR.clock.t = 1.5 -- age 0.5: y = 47, still far over the root's head
 		inR.view.step()
 		t.expect(#inR.claimed == 0, "a star still overhead isn't caught")
 		inR.clock.t = 2.9 -- y = 1.3: at the root's height
