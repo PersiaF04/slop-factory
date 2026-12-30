@@ -434,18 +434,19 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 	spawn.Neutral, spawn.Parent = true, camp
 	island.Parent = into
 
-	lighting.ClockTime, lighting.Brightness = 19.2, 2 -- a dusky sky the stars show through
+	-- Golden hour, not dusk: 19.2 with a thick haze read murky green-grey (#1164 capture).
+	lighting.ClockTime, lighting.Brightness = 17.5, 2.6
 	lighting.OutdoorAmbient = rbx.Color3.fromRGB(200, 140, 90)
 	local sky = rbx.Instance.new("Sky")
 	sky.StarCount, sky.Parent = 3000, lighting
-	-- Heat haze: a thick amber atmosphere with sun glare, and a warm tint over everything.
+	-- Heat haze: an amber atmosphere hugging the horizon with sun glare, and a warm tint.
 	local air = rbx.Instance.new("Atmosphere")
-	air.Density, air.Haze, air.Glare, air.Offset = 0.38, 2.6, 0.8, 0.1
-	air.Color, air.Decay = rbx.Color3.fromRGB(255, 186, 120), rbx.Color3.fromRGB(190, 92, 44)
+	air.Density, air.Haze, air.Glare, air.Offset = 0.34, 1.6, 0.9, 0
+	air.Color, air.Decay = rbx.Color3.fromRGB(255, 176, 104), rbx.Color3.fromRGB(214, 110, 58)
 	air.Parent = lighting
 	local warm = rbx.Instance.new("ColorCorrectionEffect")
 	warm.Name, warm.TintColor = "HeatTint", rbx.Color3.fromRGB(255, 236, 214)
-	warm.Saturation, warm.Contrast, warm.Parent = 0.12, 0.06, lighting
+	warm.Saturation, warm.Contrast, warm.Parent = 0.18, 0.08, lighting
 	warm:AddTag("WorldFx") -- Lite lifts the tint client-side; the dusk air stays
 	return { island = island, npc = npc, spawn = spawn, chests = chests, trail = trail }
 end
