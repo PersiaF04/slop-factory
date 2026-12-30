@@ -375,13 +375,24 @@ function JourneyMap.mount(deps: Deps)
 		end
 	end
 	local stats = deps.player:WaitForChild("leaderstats") -- mounted on first open: it's there
-	stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh)
-	deps.player.AttributeChanged:Connect(function(name: string)
-		if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
-			refresh()
-		end
-	end)
+	local links = { -- on the player, so they outlive the card: destroy() drops them (#1756)
+		stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh),
+		deps.player.AttributeChanged:Connect(function(name: string)
+			if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
+				refresh()
+			end
+		end),
+	}
 	local bob: Tween? = nil
+	function self.destroy() -- a rebuild for a new farthest zone (client/MapView)
+		for _, link in links do
+			link:Disconnect()
+		end
+		if bob then
+			bob:Cancel()
+		end
+		card:Destroy()
+	end
 	card:GetPropertyChangedSignal("Visible"):Connect(function()
 		if bob then
 			bob:Cancel()

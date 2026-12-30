@@ -14,11 +14,11 @@ return function(t)
 		local built, destroyed, opened = {}, 0, 0
 		local open = MapView.opener({ player = player }, function(d)
 			table.insert(built, d)
-			return { card = {
-				Destroy = function()
+			return {
+				destroy = function()
 					destroyed += 1
 				end,
-			} }
+			}
 		end, { config = Config, map = ZoneMap }, function()
 			opened += 1
 		end)
@@ -33,7 +33,10 @@ return function(t)
 		attrs.ZoneReach = 60
 		open()
 		local zones, from = ZoneMap.zones(Config, 60)
-		t.expect(#built == 2 and destroyed == 1, "a new farthest zone rebuilds the map")
+		t.expect(
+			#built == 2 and destroyed == 1,
+			"a new farthest zone destroys the old map, listeners and all, then rebuilds"
+		)
 		t.expect(
 			built[2].from == from and #built[2].zones == #zones,
 			"the rebuilt map lists reach 60's window"
