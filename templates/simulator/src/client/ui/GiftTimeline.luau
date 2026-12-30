@@ -42,7 +42,17 @@ function GiftTimeline.new(env: any, opts: any)
 		BackgroundTransparency = 1,
 	}, nil)
 	root:SetAttribute("OwnArt", true)
+	make(rbx, "UIPadding", {
+		-- Rows stop short of the Daily body's 6 px scrollbar.
+		PaddingRight = rbx.UDim.new(0, 8),
+	}, root)
 	make(rbx, "UIListLayout", { Padding = rbx.UDim.new(0, 4) }, root)
+	make(rbx, "Frame", { -- the canvas-end pad: AutomaticSize counts a real tail everywhere
+		Name = "CanvasEnd",
+		Size = UDim2.new(1, 0, 0, 12),
+		BackgroundTransparency = 1,
+		LayoutOrder = 999,
+	}, root)
 	local amount, status = UDim2.new(0, 64, 0, 22), UDim2.new(0, 96, 0, 18)
 	local words = UDim2.new(1, -224, 0, 18)
 	local rows: { any }, session: any = {}, nil
