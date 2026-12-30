@@ -83,6 +83,72 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 			cf(math.sin(a) * w.r, s.rise + w.height / 2, math.cos(a) * w.r) * ang(0, a, 0)
 		)
 	end
+	-- Visible dressing survives a plain or unresolved Blender mesh: scale bands, a
+	-- broken cloud rim and glowing lift columns make the bowl read from spawn.
+	local dress = rbx.Instance.new("Folder")
+	dress.Name, dress.Parent = "Dressing", bowl
+	local function visible(
+		name: string,
+		size: any,
+		there: any,
+		rgb: { number },
+		transparency: number,
+		shape: any?
+	): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, at * there
+		p.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		p.Transparency, p.CanCollide, p.CanQuery, p.CastShadow = transparency, false, false, false
+		if shape then
+			p.Shape = shape
+		end
+		if rbx.Enum.Material then
+			p.Material = rbx.Enum.Material.SmoothPlastic
+		end
+		p.Parent = dress
+		return p
+	end
+	for band, radius in { 20, 40, 60, 80 } do
+		local rgb = if band % 2 == 1 then { 145, 197, 255 } else { 242, 231, 207 }
+		visible(
+			`ScaleBand{band}`,
+			v(0.18, radius * 2, radius * 2),
+			cf(0, 0.42 + band * 0.02, 0) * ang(0, 0, math.pi / 2),
+			rgb,
+			0.42,
+			rbx.Enum.PartType.Cylinder
+		)
+	end
+	for i = 0, 15 do
+		local a = i * math.pi / 8
+		local r = StarfallArena.WALL.r - 3 + (i % 3)
+		visible(
+			`RimCloud{i}`,
+			v(8 + i % 4, 3 + i % 2, 6 + (i + 1) % 3),
+			cf(math.sin(a) * r, 1.4 + (i % 3) * 0.7, math.cos(a) * r),
+			if i % 2 == 0 then { 242, 231, 207 } else { 190, 220, 245 },
+			0.12,
+			rbx.Enum.PartType.Ball
+		)
+	end
+	local sp0 = StarfallArena.SPAWN
+	visible(
+		"SpawnRing",
+		v(0.2, 10, 10),
+		cf(sp0[1], sp0[2] + 0.1, sp0[3]) * ang(0, 0, math.pi / 2),
+		{ 216, 177, 60 },
+		0.2,
+		rbx.Enum.PartType.Cylinder
+	)
+	visible(
+		"SpawnStar",
+		v(2.2, 2.2, 2.2),
+		cf(sp0[1], sp0[2] + 5, sp0[3]),
+		{ 255, 214, 90 },
+		0,
+		rbx.Enum.PartType.Ball
+	)
+
 	local vents = rbx.Instance.new("Folder")
 	vents.Name, vents.Parent = "Vents", bowl
 	local ve, mesh = StarfallArena.VENTS, bowl:FindFirstChild("Vent0")
@@ -101,6 +167,17 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 		)
 		col.CanCollide, col.CanTouch, col.Parent = false, false, vents
 		col:SetAttribute("Top", ve.top)
+		local glow = visible(
+			`VentGlow{k}`,
+			v(ve.top * 0.72, ve.radius * 1.6, ve.radius * 1.6),
+			cf(x, ve.top * 0.36, z) * ang(0, 0, math.pi / 2),
+			{ 255, 214, 90 },
+			0.58,
+			rbx.Enum.PartType.Cylinder
+		)
+		if rbx.Enum.Material then
+			glow.Material = rbx.Enum.Material.Neon
+		end
 	end
 	local sp = StarfallArena.SPAWN
 	local spawn = block("CatchSpawn", v(6, 1, 6), cf(sp[1], sp[2] - 0.5, sp[3]))
