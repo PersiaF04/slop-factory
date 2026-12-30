@@ -1,4 +1,5 @@
 -- ZoneMap (#1181): node spots, the curved dotted route, states, tags, zoom and centring.
+local fs = require("@lune/fs")
 local ZoneMap = require("../templates/simulator/src/shared/ZoneMap")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local KiteRush = require("../games/kite-rush/Config")
@@ -96,14 +97,27 @@ return function(t)
 		t.expect(lo == from and hi == to and to == 5002, "a join flags only the window")
 		t.expect(to - from + 1 == ZoneMap.WINDOW, "the window's size")
 		t.expect(select(3, ZoneMap.flags(KiteRush, nil, 3)) == first, "never a spec zone")
-		local was: number? = nil
-		for far = 1, 200 do -- a session climbing 200 zones, flags set as the server does
-			lo, hi, from, to = ZoneMap.flags(KiteRush, was, far)
-			for n = lo, hi do
-				flags[n] = if n >= from and n <= to then n <= far else nil
-			end
-			was = far
+		local player = {
+			GetAttribute = function(self, name: string)
+				return self.attrs[name]
+			end,
+			SetAttribute = function(self, name: string, value: any)
+				self.attrs[name] = value
+			end,
+			attrs = {},
+		}
+		for far = 1, 200 do -- a session climbing 200 zones, flagged by the server's own call
+			ZoneMap.setFlags(KiteRush, player, function(n)
+				return `z{n}`
+			end, far)
 		end
+		for name, value in player.attrs do
+			local n = tonumber(name:match("^Zone_z(%d+)$"))
+			t.expect(n ~= nil or name == "ZoneReach", `only zone flags and ZoneReach: {name}`)
+			flags[n or 0] = if n then value else nil
+		end
+		t.expect(player.attrs.ZoneReach == 200, "ZoneReach records the farthest zone")
+		lo, hi, from, to = ZoneMap.flags(KiteRush, nil, 200)
 		local kept = 0
 		for n in flags do
 			kept += 1
@@ -115,5 +129,7 @@ return function(t)
 		)
 		lo, hi, from = ZoneMap.flags(KiteRush, 200, 50) -- a lower farthest zone clears the top
 		t.expect(lo == from and hi == 202, "both windows are swept")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(server:find("ZoneMap).setFlags(", 1, true) ~= nil, "the server's call")
 	end)
 end
