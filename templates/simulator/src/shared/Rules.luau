@@ -1043,6 +1043,7 @@ Rules.QUEST_TEXT = {
 	challenges = "Challenges",
 	weekly = "Weekly",
 	claim = "Claim",
+	claimAll = "Claim all", -- the ready header's button: one claim call per ready pick
 	claimed = "Done",
 	secReady = "Ready to claim", -- the board's phone-first sections (#1756)
 	secActive = "In progress",

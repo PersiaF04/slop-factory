@@ -1,6 +1,6 @@
 -- UiQuestPanel (#1756): the phone-first quests panel — "Ready to claim" / "In progress" /
--- "Done" sections by the real claim rule, x/y fraction bars, and a slot inside the
--- safe area. Claim all lands in the stacked follow-up.
+-- "Done" sections by the real claim rule, Claim all once per ready note, x/y fraction
+-- bars, and a slot inside the safe area.
 local roblox = require("@lune/roblox")
 local Board = require("../templates/simulator/src/client/ui/QuestBoard")
 local Notes = require("../templates/simulator/src/shared/QuestBoard")
@@ -14,9 +14,15 @@ local motion = { scale = nop, press = nop, tween = nop }
 function motion.spring(_, f: any)
 	return { set = f, snap = f }
 end
+local later, asked, taps = {}, {}, {}
 local deps =
 	{ rbx = roblox, theme = Theme, motion = motion, text = text, notes = Notes, phone = true }
-deps.delay = nop
+function deps.delay(_, fn: () -> ())
+	table.insert(later, fn)
+end
+function deps.activated(button: any, fn: () -> ())
+	taps[button] = fn
+end
 local function id(n: any)
 	return n.id
 end
@@ -37,8 +43,11 @@ local function find(root: any, pred: (any) -> boolean): any
 	return nil
 end
 local function rig()
+	later, asked, taps = {}, {}, {}
 	local o = { order = 2, onTab = nop, claimed = nop, goal = id, badge = id, timer = tostring }
-	o.tabs, o.claim = { { id = "d", label = "D" } }, nop
+	o.tabs, o.claim = { { id = "d", label = "D" } }, function(n)
+		table.insert(asked, n.id)
+	end
 	return Board.new(deps, o)
 end
 
@@ -74,6 +83,26 @@ return function(t)
 		end)
 		local fill = track:FindFirstChildOfClass("Frame").Size.X.Scale
 		t.expect(math.abs(fill - 0.3) < 0.01, "the bar paints the fraction")
+	end)
+
+	t.test("Claim all asks once per claimable note through the per-note claim", function()
+		local board = rig()
+		board.show("d", slate(), {})
+		local all = find(board.root, function(d)
+			return d.Name == "ClaimAll"
+		end)
+		t.expect(all.Text == text.claimAll, "the ready header's button")
+		t.expect(all:FindFirstChildOfClass("UISizeConstraint").MinSize.Y >= 44, "44 pt target")
+		for b, fn in taps do -- fire the stored key: the fake's descendants are wrappers
+			if b.Name == "ClaimAll" then
+				fn()
+			end
+		end
+		t.expect(#asked == 2 and asked[1] == "b" and asked[2] == "c", "one call per ready note")
+		t.expect(board.count(slate()) == 0 and not all.Parent.Visible, "waiting; header folds")
+		later[1]()
+		later[2]()
+		t.expect(board.count(slate()) == 2, "no server answer: the Claims reopen")
 	end)
 
 	t.test("the panel slot fits the safe area on every screen", function()
