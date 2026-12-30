@@ -16,11 +16,18 @@ local FriendBonus = {}
 function FriendBonus.new(options: Options)
 	assert(options.perFriend >= 0 and options.maxFriends >= 0, "friend bonus must not be negative")
 	local friends: { [any]: { [any]: true } } = {}
+	-- The lookups are spawned (Social): PlayerRemoving can land before a deferred join
+	-- runs. Leave is terminal — a player object never rejoins — so a late join must not
+	-- resurrect a departed player as a co-present friend of whoever is still here.
+	local gone: { [any]: true } = {}
 	local NONE: { [any]: true } = {}
 	local self = {}
 
 	-- Call from PlayerAdded with everyone already in the server.
 	function self.join(player: any, others: { any })
+		if gone[player] then
+			return
+		end
 		friends[player] = friends[player] or {}
 		for _, other in others do
 			if other ~= player and friends[other] and options.isFriends(player, other) then
@@ -34,6 +41,7 @@ function FriendBonus.new(options: Options)
 
 	-- Call from PlayerRemoving.
 	function self.leave(player: any)
+		gone[player] = true
 		for other in pairs(friends[player] or NONE) do
 			friends[other][player] = nil
 		end
