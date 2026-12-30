@@ -922,36 +922,20 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local artDeps = {
-	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
-		return game:GetService("InsertService"):LoadAsset(assetId)
-	end,
-	parent = workspace,
-	new = Instance.new,
-	warn = warn,
-}
--- A game's egg models (games/<slug>/assets/EggMeshes/<EggName>) stand at each hatch
--- station when one matches the egg's name with spaces stripped; else the ball (#888).
-local eggStore = game:GetService("ReplicatedStorage"):FindFirstChild("EggMeshes")
-local world = World.build(Config, Rules, MapKit, rbx, workspace, function(name, at, root, into)
-	local source = World.eggModel(eggStore, name)
-	return source and ArtWorld.place(source:Clone(), name, 5, at, root, into, artDeps)
-end)
-afkPad = world.afk
--- Beside a hand-built map the side-game area moves to spec world.arcade; the zone gates go,
--- since the map's own islands are the zones (Go lands there).
-local arcade = World.shift(Config, rbx)
+-- The world build, art deps, sky dressing and the Go-AFK offer live in WorldServer
+-- (#1756 — the register ceiling); it returns the built world, the arcade shift and the
+-- art deps the egg/pet dressing below shares.
+local built = require(script.WorldServer).start({
+	Config = Config,
+	rules = Rules,
+	mapKit = MapKit,
+	rbx = rbx,
+	artWorld = ArtWorld,
+	teleport = teleport,
+})
+local world = built.world
 local spec: any = Config -- world is optional, so the sample game's Config type lacks it
-local hasArcade = spec.world ~= nil and spec.world.arcade ~= nil
-if hasArcade then
-	world.root:PivotTo(arcade * world.root:GetPivot())
-	for _, area in world.root.Zones:GetChildren() do
-		local gate = area:FindFirstChild("Gate")
-		if gate then
-			gate:Destroy()
-		end
-	end
-end
+afkPad = world.afk
 -- Map markers and equipped-pet models live in DressingServer (#1756 — the register
 -- ceiling); dress.markers() serves every landing lookup, showPets the equip/join redraws.
 local dress = require(script.DressingServer).start({
@@ -962,30 +946,10 @@ local dress = require(script.DressingServer).start({
 	markersKit = Markers,
 	rbx = rbx,
 	players = Players,
-	artDeps = artDeps,
+	artDeps = built.artDeps,
 	inventory = inventory,
 	world = world,
 })
-World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
--- The next-buy teaser island floats above spawn (#888, first 60 seconds).
-World.nextIsland(Config, MapKit, rbx, world.root)
--- Sky depth (#1168): far floating islands and drifting clouds round a hand-built map.
-for _, map in workspace:GetChildren() do
-	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
-		require(script.SkyDepth).dress(map, rbx, MapKit, spec.slug or "simulator", workspace)
-	end
-end
--- The fuse machine and enchant altar props carry the prompts the client panels open on.
-World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
--- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
--- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
-local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
-if afkPlaceId and world.afk then
-	require(script.GoAfk).offer({
-		rbx = rbx,
-		teleport = teleport,
-	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
-end
 
 -- The tour's Skip chip (#1213): ends the flow for good; it changes no reward.
 remote("SkipTour", {}, function(player)
@@ -1134,7 +1098,7 @@ local spawn = require(script.SpawnServer).start({
 	players = Players,
 	saves = saves,
 	economy = economy,
-	hasArcade = hasArcade,
+	hasArcade = built.hasArcade,
 	teleport = teleport,
 })
 
@@ -1142,7 +1106,9 @@ local spawn = require(script.SpawnServer).start({
 -- each island's model so the Patchwork Sky below tilts them with it; then the zone gates.
 for _, map in workspace:GetChildren() do
 	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
-		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
+		local plaza = if built.hasArcade
+			then { { x = built.arcade.X, z = built.arcade.Z } }
+			else nil
 		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
 		require(script.GateWorld).start(map, Config, rbx, plaza) -- the hub's zone gates (#1193)
 	end
@@ -1155,7 +1121,7 @@ if spec.event then
 	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
 		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
 	end)
-	local floor = hasArcade and world.root.Plaza.Floor
+	local floor = built.hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
 		local data = saves.get(player)
@@ -1497,7 +1463,7 @@ if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
 	local cloud = World.pinata(Config, MapKit, rbx, world.root)
-	cloud:PivotTo(arcade * cloud:GetPivot())
+	cloud:PivotTo(built.arcade * cloud:GetPivot())
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -1892,8 +1858,8 @@ end
 		end
 		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
 		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
-		course.model:PivotTo(arcade * course.model:GetPivot())
-		course.origin = arcade * course.origin
+		course.model:PivotTo(built.arcade * course.model:GetPivot())
+		course.origin = built.arcade * course.origin
 		local track = table.clone(RaceTracks[1])
 		track.points = {}
 		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
@@ -2449,7 +2415,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			character:PivotTo(cframe)
 			return true
 		end,
-		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
+		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = built.afkPlaceId },
 		teleport = teleport,
 		entered = function(player, id) -- a first entry's tutorial; its game starts guided
 			local first = tutorials.enter(player, id)
