@@ -2166,6 +2166,9 @@ tutorials = (function()
 		push = function(player, payload)
 			event:FireClient(player, payload)
 		end,
+		tutor = function(player, data, id, kind, index) -- the tutorial funnel (#1756)
+			require(script.Funnel).tutor(analytics, player, data, id, kind, index)
+		end,
 	})
 end)()
 Players.PlayerRemoving:Connect(tutorials.leave)
