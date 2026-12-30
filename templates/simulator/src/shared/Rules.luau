@@ -1771,9 +1771,17 @@ function Rules.pinata(config: any, now: number): (boolean, number)
 	local into = now % pinata.every
 	return into < pinata.window, pinata.every - into
 end
--- The hits a burst takes, and each orb's share of the pot (at least one train).
-function Rules.pinataHits(config: any): number
-	return (Rules.minigames(config).pinata or {}).hits or 150
+-- The hits a burst takes: `hits` is the target for a `players`-strong server (10 by
+-- default). The round's HP scales with who's online when the window opens, but never
+-- drops below one player's share, so a solo server can still burst it — like the raid's
+-- `raidShields`, which also sizes the round at spawn.
+function Rules.pinataHits(config: any, players: number?): number
+	local pinata = Rules.minigames(config).pinata or {}
+	local hits, base = pinata.hits or 150, math.max(1, pinata.players or 10)
+	if not players then
+		return hits
+	end
+	return math.max(math.ceil(hits / base), math.ceil(hits * players / base))
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
