@@ -2013,6 +2013,12 @@ if (Config :: any).dive then
 			end,
 			-- the plaza HUD hides while a dive is live
 			session = require(ReplicatedStorage.Simulator.MinigameSession),
+			atlas = function(player) -- a Sky Atlas dive (#1756 E3): its drop and the goal check
+				return _minigameHub.params(player, "dive")
+			end,
+			report = function(player, run)
+				_minigameHub.report(player, "dive", run)
+			end,
 		}
 	)
 	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
