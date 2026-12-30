@@ -50,7 +50,7 @@ zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
-  - { id: canopy, name: Jelly Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
+  - { id: canopy, name: Crystal Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
   - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }
   - { id: aurora, name: Toaster Galaxy, cost: 3600000000, bonus: 45, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 36000000000 } }
   - { id: forge, name: Grandma's Attic Dimension, cost: 1300000000000, bonus: 135, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 13000000000000 } }

@@ -1,4 +1,4 @@
-# Wobblewing Moth (Rare, Jelly Canopy): a fluffy butter moth with wobbly jelly-blob wings and gumdrop antennae.
+# Wobblewing Moth (Rare, Crystal Canopy): a fluffy butter moth with wobbly jelly-blob wings and gumdrop antennae.
 import math
 
 

@@ -1638,7 +1638,7 @@ return {
 			cost = 400000,
 			egg = { cost = 12000000, name = "Jiggle Egg" },
 			id = "canopy",
-			name = "Jelly Canopy",
+			name = "Crystal Canopy",
 			scenery = { "JellyTree" },
 		},
 		{
