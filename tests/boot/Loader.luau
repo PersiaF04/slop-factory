@@ -57,6 +57,10 @@ local function build(name: string, path: string): any
 	return inst
 end
 
+-- Each `$path` is read and built once; every place gets its own clone (the boot specs build
+-- the same trees dozens of times, and the disk reads were a third of their time).
+local built: { [string]: any } = {}
+
 -- The place: a DataModel of the project's tree, minus a `$path` not on disk (unvendored).
 function Loader.place(project: string): any
 	local root = string.match(project, "^(.*)/[^/]+$") or "."
@@ -69,7 +73,9 @@ function Loader.place(project: string): any
 			if not fs.isFile(path) and not fs.isDir(path) then
 				return
 			end
-			inst = build(name, path)
+			built[path] = built[path] or build(name, path)
+			inst = built[path]:Clone()
+			inst.Name = name
 		else
 			inst = roblox.Instance.new(spec["$className"] or "Folder")
 			inst.Name = name
