@@ -2241,6 +2241,7 @@ local starfall = (function()
 		return workspace:GetServerTimeNow()
 	end
 	local StarfallRound = require(script.StarfallRound)
+	local atlasParams: ((any, string) -> any)? = nil -- AtlasServer.params, set by wireAtlas
 	local round = StarfallRound.new({
 		Starfall = require(ReplicatedStorage.Simulator.Starfall),
 		hub = _minigameHub,
@@ -2255,8 +2256,8 @@ local starfall = (function()
 		seed = function()
 			return Random.new():NextInteger(1, 2 ^ 30)
 		end,
-		atlas = function(player) -- a Sky Atlas level's round (#1756 E3)
-			return atlas.server.params(player, "gust")
+		atlas = function(player) -- a Sky Atlas level's round (#1756 E3), once wireAtlas runs
+			return atlasParams and atlasParams(player, "gust")
 		end,
 		now = clock,
 		exit = function(player) -- back to the train pad on the plaza
@@ -2300,7 +2301,13 @@ local starfall = (function()
 			task.wait(0.5)
 		end
 	end)
-	return { start = round.start, now = clock }
+	return {
+		start = round.start,
+		now = clock,
+		atlas = function(params) -- wireAtlas hands over AtlasServer's params(player, id)
+			atlasParams = params
+		end,
+	}
 end)()
 
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
@@ -3173,6 +3180,9 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			now = os.time,
 		})
 		_minigameHub.onFinish(server.finished)
+		if starfall then -- a Starfall round plays a pending level's seed and difficulty (E3)
+			starfall.atlas(server.params)
+		end
 		remote("AtlasPlay", { "integer(1,10000000)" }, function(player, _, n)
 			server.start(player, n)
 		end)
