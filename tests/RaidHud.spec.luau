@@ -85,4 +85,9 @@ return function(t)
 			t.expect(won.practice and won.body == "+625 Static", "a quarter of the win")
 		end
 	)
+	t.test("share: a raider's taps over every shield's taps, clamped (#2030)", function()
+		t.expect(RaidHud.share(30, 3, 40) == 0.25, "30 of 120")
+		t.expect(RaidHud.share(500, 3, 40) == 1 and RaidHud.share(5, 0, 40) == 0, "clamped")
+		t.expect(RaidHud.share(5, nil, nil) == 0, "no raid: no share")
+	end)
 end
