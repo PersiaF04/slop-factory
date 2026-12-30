@@ -820,7 +820,10 @@ task.spawn(function()
 					"KiteTrail",
 					held.kiteTrail and 1 + (saved.rebirths or 0) // 10 or 0
 				)
-				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
+				player:SetAttribute(
+					"RebirthTitle",
+					RebirthPerks.title(Config, saved.rebirths) or ""
+				)
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
 				passSlots[saved] = perkOf(player, "slots")
