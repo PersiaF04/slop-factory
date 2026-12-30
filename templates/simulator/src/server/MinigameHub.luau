@@ -30,6 +30,7 @@ function MinigameHub.new(deps: Deps)
 	local specs: { [string]: Spec } = {}
 	local at: { [any]: { id: string, phase: string } } = {}
 	local listener: ((player: any, id: string, run: any) -> any?)? = nil
+	local levelOf: ((player: any, id: string) -> any?)? = nil -- AtlasServer.params
 	local api = {}
 
 	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
@@ -47,8 +48,18 @@ function MinigameHub.new(deps: Deps)
 	end
 
 	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
-	function api.onFinish(fn: (player: any, id: string, run: any) -> any?)
-		listener = fn
+	-- `params` (AtlasServer.params) answers params() below for a game's pending level.
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?, params: any?)
+		listener, levelOf = fn, params
+	end
+
+	-- A game that runs outside the hub's session (Patchwork Climb) reads its pending Sky
+	-- Atlas level here and hands its finished run to the listener through report().
+	function api.params(player: any, id: string): any?
+		return if levelOf then levelOf(player, id) else nil
+	end
+	function api.report(player: any, id: string, run: any): any?
+		return if listener then listener(player, id, run) else nil
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.

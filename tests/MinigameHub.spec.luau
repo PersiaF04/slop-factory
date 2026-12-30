@@ -80,6 +80,32 @@ return function(t)
 		t.expect(heard[1] == p and heard[2] == "rings" and heard[3] == 41, "the run")
 		t.expect(pushes[#pushes][2].atlas.stars == 3, "its answer is on the result")
 	end)
+	t.test("a game outside the hub reads its Atlas level and reports to the listener", function()
+		local hub = MinigameHub.new({
+			session = MinigameSession,
+			stats = MinigameStats,
+			data = function()
+				return { minigames = {} }
+			end,
+			push = function() end,
+			now = function()
+				return 0
+			end,
+		})
+		local p = { UserId = 3 }
+		t.expect(hub.params(p, "obby") == nil and hub.report(p, "obby", {}) == nil, "unwired")
+		local heard
+		hub.onFinish(function(who, id, run)
+			heard = { who, id, run.metrics.time }
+			return { stars = 1 }
+		end, function(who, id)
+			return if who == p and id == "obby" then { goal = { target = 60 } } else nil
+		end)
+		t.expect(hub.params(p, "obby").goal.target == 60, "the pending level's params")
+		t.expect(hub.params(p, "gust") == nil, "only that game's")
+		local answer = hub.report(p, "obby", { score = 0, metrics = { time = 52 } })
+		t.expect(answer.stars == 1 and heard[2] == "obby" and heard[3] == 52, "the run reaches it")
+	end)
 	t.test(
 		"the result card's Again restarts through the game and Leave clears the session",
 		function()

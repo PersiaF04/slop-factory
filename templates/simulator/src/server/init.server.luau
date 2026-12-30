@@ -2414,10 +2414,10 @@ if Rules.minigames(Config).obby then
 	local obby = require(script.Obby).new({
 		session = MinigameSession,
 		atlas = function(player) -- a Sky Atlas obby level (#1756 E3): par and the goal check
-			return atlas.server.params(player, "obby")
+			return _minigameHub.params(player, "obby")
 		end,
 		report = function(player, run)
-			atlas.server.finished(player, "obby", run)
+			_minigameHub.report(player, "obby", run)
 		end,
 		send = function(player, state)
 			obbySync:FireClient(player, state)
@@ -3187,7 +3187,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			end,
 			now = os.time,
 		})
-		_minigameHub.onFinish(server.finished)
+		_minigameHub.onFinish(server.finished, server.params)
 		if starfall then -- a Starfall round plays a pending level's seed and difficulty (E3)
 			starfall.atlas(server.params)
 		end
