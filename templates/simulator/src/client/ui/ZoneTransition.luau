@@ -4,6 +4,7 @@
 -- SkyGrade. A token owns the card: crossings meanwhile wait and only the latest band plays
 -- next. Client-only look; nothing here touches rewards. A first read only sets the sky.
 local SkyGrade = require("./SkyGrade")
+local ZoneArrival = require("./ZoneArrival")
 local ZoneCard = require("./ZoneCard")
 
 local ZoneTransition = {}
@@ -32,6 +33,27 @@ function ZoneTransition.new(env: Env)
 	})
 	local shown: number? = nil -- the band the player is in (the latest one crossed)
 	local token = 0 -- the transition that owns the card; 0 while idle
+
+	-- First zone arrivals (#1756): the server fires ZoneArrival once per zone per save beside
+	-- the teleport; the big name card is the other zone title this lane owns. In Lune (or a
+	-- place without the remote) there is nothing to listen to.
+	local remotes = if game
+		then game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+		else nil
+	local ev = remotes and remotes:FindFirstChild("ZoneArrival")
+	if ev then
+		local sub = table.clone(env :: any) -- the shared env, but place sits on the card slot
+		sub.place = nil
+		local arrival = ZoneArrival.new(sub)
+		ev.OnClientEvent:Connect(function(zoneId: string)
+			for _, zone in env.config.zones do
+				if zone.id == zoneId then
+					arrival.show(zone.name)
+					break
+				end
+			end
+		end)
+	end
 
 	local function play(i: number)
 		token += 1

@@ -8,7 +8,7 @@ local ZONES = {
 	{ id = "meadow", name = "Meadow", cost = 0 },
 	{ id = "cliffs", name = "Windy Cliffs", cost = 5000 },
 	{ id = "peak", name = "Storm Peak", cost = 30000 },
-	{ id = "canopy", name = "Jelly Canopy", cost = 400000 },
+	{ id = "canopy", name = "Crystal Canopy", cost = 400000 },
 	{ id = "moon", name = "Moon", cost = 1.7e17, space = true },
 	{ id = "ring", name = "Ring Road", cost = 6e19, space = true },
 }

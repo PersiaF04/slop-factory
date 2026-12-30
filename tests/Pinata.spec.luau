@@ -2,24 +2,36 @@
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Pinata = require("../templates/simulator/src/server/Pinata")
 
-local function make(hits: number?)
-	local bursts, sent, attr, left = {}, {}, {}, {}
+local function make(hits: number?, baseline: number?, online: { any }?)
+	local bursts, sent, attr, left, clock, results = {}, {}, {}, {}, { n = 0 }, {}
+	-- results: player -> { score, won } from the record/send card deps (#1756 bug 5)
 	local pinata = Pinata.new(
 		{
 			minigames = {
-				pinata = { every = 100, window = 50, hits = hits or 3, orbs = 4, pot = 60 },
+				pinata = {
+					every = 100,
+					window = 50,
+					hits = hits or 3,
+					orbs = 4,
+					players = baseline or 1,
+					pot = 60,
+				},
 			},
 		},
 		Rules,
 		{
 			players = function()
-				return { { Name = "ana" } }
+				return online or { { Name = "ana" } }
 			end,
 			burst = function(orbs)
 				table.insert(bursts, orbs)
 			end,
 			publish = function(_, state)
 				sent.last = state
+			end,
+			clock = function(opensAt, endsAt)
+				clock.n += 1
+				clock.at, clock.ends = opensAt, endsAt
 			end,
 			session = { -- shared/MinigameSession's shape, recorded per player
 				enter = function(player, id)
@@ -30,9 +42,15 @@ local function make(hits: number?)
 					left[player] = id -- the guarded leave takes the game's id (#1939)
 				end,
 			},
+			record = function(_, score)
+				return { id = "pinata", score = score }
+			end,
+			send = function(player, result)
+				results[player] = result
+			end,
 		}
 	)
-	return pinata, bursts, sent, attr, left
+	return pinata, bursts, sent, attr, left, results, clock
 end
 
 return function(t)
@@ -110,5 +128,52 @@ return function(t)
 		t.expect(attr[ana] == "pinata", "a new round marks fresh")
 		pinata.tick(160) -- 60 s in: the window shut with the round unspent
 		t.expect(not attr[ana] and #pinata.hitters() == 0, "the first off-tick unmarks and forgets")
+	end)
+
+	-- #1756 bug 5: the burst cards every hitter with their own click count, once.
+	t.test("the burst cards every hitter with their own clicks", function()
+		local pinata, _, _, _, _, results = make(3)
+		local ana, bo = { Name = "ana" }, { Name = "bo" }
+		pinata.click(ana, 10)
+		pinata.click(ana, 11)
+		pinata.click(bo, 12) -- the third hit bursts it
+		t.expect(results[ana] and results[ana].score == 2, "ana's card scores her two clicks")
+		t.expect(results[bo] and results[bo].score == 1, "bo's card scores his one click")
+	end)
+
+	-- The round's HP fixes at spawn, scaled to the players online then (Rules.pinataHits):
+	-- `hits` is tuned for a `players`-strong server and never drops below one share.
+	t.test("the round's HP scales with who's online when the window opens", function()
+		local online = { { Name = "ana" }, { Name = "bo" }, { Name = "cy" } }
+		local pinata, bursts, sent = make(30, 10, online)
+		pinata.tick(10) -- the window opens on 3 of the tuned-for 10: a 9-hit round
+		t.expect(sent.last.left == 9, "30 tuned for 10 shrinks to 9 for 3 online")
+		local ana = online[1]
+		for i = 1, 8 do
+			pinata.click(ana, 10 + i)
+		end
+		t.expect(#bursts == 0, "eight of nine clicks: still holding")
+		pinata.click(ana, 20)
+		t.expect(#bursts == 1, "the ninth click bursts it")
+		for _ = 1, 7 do
+			table.insert(online, { Name = "late" }) -- a full server for the next round
+		end
+		pinata.tick(210)
+		t.expect(sent.last.left == 30, "10 online at the next open restores the tuned 30")
+	end)
+
+	-- The model's countdown reads PinataAt/PinataEndsAt (init.server sets them from the
+	-- clock dep, like HurricaneAt): the next open while idle, this round's close while on.
+	t.test("the clock attributes follow the window's flips", function()
+		local pinata, _, _, _, _, _, clock = make()
+		pinata.tick(60) -- mid-idle: the first tick announces the next round
+		t.expect(clock.n == 1 and clock.at == 100 and clock.ends == 150, "idle: opens at 100")
+		pinata.tick(110) -- the window opened
+		t.expect(clock.at == 100 and clock.ends == 150, "open: the same round's own close")
+		t.expect(clock.n == 2, "one push per flip")
+		pinata.tick(120)
+		t.expect(clock.n == 2, "no republish while the state holds")
+		pinata.tick(160) -- the window shut
+		t.expect(clock.at == 200 and clock.ends == 250, "the off-flip points at the next round")
 	end)
 end

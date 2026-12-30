@@ -44,6 +44,7 @@ function DiveTutor.mount(d: any)
 	cardDeps.tap = function(button, fn)
 		button.Activated:Connect(fn)
 	end
+	cardDeps.focus = require("./PadFocus") -- a pad lands on Again
 	cardDeps.panel = function(title)
 		return PaperPanel.new(
 			{ rbx = d.rbx, theme = d.Theme, close = Rules.HUD_TEXT.close, phone = phone },
@@ -68,6 +69,7 @@ function DiveTutor.mount(d: any)
 		card.play({
 			id = "dive",
 			outcome = if payload.landed then "win" else "lose",
+			grade = d.text.grade[payload.grade], -- the server's flare grade, rendered
 			score = payload.score or 0,
 			rewards = { { currency = d.currency, amount = payload.breeze or 0 } },
 		}, {

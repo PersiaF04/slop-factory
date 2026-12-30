@@ -1,8 +1,9 @@
 --!strict
--- CodesMount (#1211): puts the Codes panel in its menu card: the code ticket (CodeTicket) and,
--- when the spec pays one, the group card (GroupCard). It wires their signals, pcall'd remote
--- calls and Roblox's join prompt; opening the card logs the funnel. The server decides every
--- reward. One connection each, made once for the session (the HUD never resets on spawn).
+-- CodesMount (#1211): puts the Codes panel in its menu card: the code ticket (CodeTicket),
+-- the redeemed stub strip (CodeStubs) the ticket feeds, and, when the spec pays one, the
+-- group card (GroupCard). It wires their signals, pcall'd remote calls and Roblox's join
+-- prompt; opening the card logs the funnel. The server decides every reward. One connection
+-- each, made once for the session (the HUD never resets on spawn).
 --
 --   require(script.ui.CodesMount).mount(env, { card = codesCard, list = codesList })
 
@@ -40,6 +41,8 @@ function CodesMount.mount(env: any, o: { card: any, list: any })
 		return if ok then reply else nil -- the panel reads nil as "try again"
 	end
 	local redeem = remotes:WaitForChild("RedeemCode")
+	local stubs = (require(script.Parent.CodeStubs) :: any).new(view, { desk = desk })
+	stubs.frame.LayoutOrder, stubs.frame.Parent = 2, o.list
 	local ticket = (require(script.Parent.CodeTicket) :: any).new(view, {
 		desk = desk,
 		config = Config,
@@ -48,6 +51,7 @@ function CodesMount.mount(env: any, o: { card: any, list: any })
 		redeem = function(code: string)
 			return invoke(redeem, code)
 		end,
+		redeemed = stubs.add,
 		spawn = task.spawn,
 	})
 	ticket.frame.LayoutOrder, ticket.frame.Parent = 1, o.list
@@ -79,7 +83,7 @@ function CodesMount.mount(env: any, o: { card: any, list: any })
 				end,
 				spawn = task.spawn,
 			})
-			group.frame.LayoutOrder, group.frame.Parent = 2, o.list
+			group.frame.LayoutOrder, group.frame.Parent = 3, o.list
 			player:GetAttributeChangedSignal("GroupClaimed"):Connect(group.refresh)
 		end
 	end)

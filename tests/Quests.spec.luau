@@ -104,20 +104,28 @@ return function(t)
 
 	t.test("the simulator server refreshes, counts every kind and serves ClaimQuest", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			-- HatchServer/ClaimsServer (#1756): the buy roll and the claim remote moved.
+			.. fs.readFile("templates/simulator/src/server/HatchServer.luau")
+			.. fs.readFile("templates/simulator/src/server/ClaimsServer.luau")
+			-- ZonesServer (#1756): the unlockZone progress moved with enterZone.
+			.. fs.readFile("templates/simulator/src/server/ZonesServer.luau")
 		for _, needle in
 			{
-				"Quests.refresh(data, Config.quests",
-				'questSync.Name = "QuestSync"',
 				'remote("ClaimQuest"',
 				'questProgress(player, data, "train"',
 				'questProgress(player, data, "earn"',
-				'questProgress(player, data, "hatch"',
-				'questProgress(player, data, "unlockZone"',
+				'progress(player, data, "hatch"',
+				'progress(player, data, "unlockZone"',
 				'questProgress(player, data, "rebirth"',
 				'Quests.progress(saved, "playMinutes"',
 			}
 		do
 			t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+		end
+		-- QuestServer (#1756): the sync remote and the join refresh moved with the block.
+		local questServer = fs.readFile("templates/simulator/src/server/QuestServer.luau")
+		for _, needle in { "Quests.refresh(data, Config.quests", '"QuestSync"' } do
+			t.expect(string.find(questServer, needle, 1, true) ~= nil, `QuestServer lacks {needle}`)
 		end
 	end)
 end

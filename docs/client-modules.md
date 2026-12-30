@@ -35,6 +35,10 @@ local it mirrors):
 | `trainButton` | the Train button | GustView |
 | `hue` | `HUE`, the menu colour families | GustView |
 | `settings()` | the live Accessibility settings (a sync replaces the table) | GustView |
+| `sfx` | `sfx`, the sound cues | WelcomeView |
+| `pills` | `pills`, the currency pills by name | WelcomeView |
+| `list`, `section`, `heading`, `infoRow`, `paint`, `button` | the panel kit builders | WorkshopView |
+| `roots`, `shopBody` | `roots` (one open card at a time), `shop` (the Shop's list) | WorkshopView |
 
 ## Block map (main at 7c82e5e, 4725 lines)
 
@@ -64,28 +68,28 @@ local it mirrors):
 | 2068-2127 | level-up celebration | LevelView |
 | 2128-2204 | `refreshUpgrade` | ShopView |
 | 2205-2293 | zone unlock pop-up, funny fail | ZoneUnlockView |
-| 2294-2510 | Critters panel, trade, inventory tools | PetsView |
+| 2294-2510 | Critters panel, trade, inventory tools | PetsView (ui/CritterEquip exists) |
 | 2511-2567 | toasts (`note`) | NoticeView |
 | 2568-2636 | AFK Cloud banner, friends chip | AfkBannerView |
 | 2637-2754 | hatch reveal | HatchView |
 | 2755-2943 | goal rail | GoalRailView |
 | 2944-3158 | Daily card and spin wheel | SpinView |
 | 3159-3221 | quests and the notice board | QuestView |
-| 3222-3338 | Sky Journey card | JourneyCardView |
+| 3222-3338 | Sky Journey card (its zone-map opener: MapView, moved) | JourneyCardView |
 | 3339-3386 | DEV overlay, trade ask | DevView |
 | 3387-3447 | egg odds cards | OddsView |
 | 3448-3466 | leaderboards | LeaderboardView |
 | 3467-3555 | Critter Index book | IndexView |
 | 3556-3646 | enchant altar | EnchantView |
 | 3647-3744 | fuse machine | FuseView |
-| 3745-3859 | Breeze Rush column and winner aura | RushView |
+| 3745-3859 | Breeze Rush column and winner aura | RushView (moved) |
 | 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |
-| 4059-4158 | welcome-back card | WelcomeView |
+| 4059-4158 | welcome-back card | WelcomeView (moved) |
 | 4159-4268 | top-bar cues, Daily card | TopbarView |
 | 4269-4321 | settings button dress, left column | init |
-| 4322-4386 | Workshop | WorkshopView |
+| 4322-4386 | Workshop | WorkshopView (moved) |
 | 4387-4514 | panel fx, PadNav, Notify Me, titles, top bar, PlazaHide, menu keys | TopbarView |
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
 | 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
