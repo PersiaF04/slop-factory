@@ -18,7 +18,9 @@
       "properties": {
         "targetRadius": { "type": "integer", "minimum": 64, "maximum": 4096 },
         "minRadius": { "type": "integer", "minimum": 32, "maximum": 1024 },
-        "mode": { "enum": ["Default", "Atomic", "Persistent", "PersistentPerPlayer", "Nonatomic"] }
+        "mode": { "enum": ["Default", "Atomic", "Persistent", "PersistentPerPlayer", "Nonatomic"] },
+        "behavior": { "enum": ["Default", "Legacy", "Improved"], "$comment": "Workspace.ModelStreamingBehavior" },
+        "integrity": { "enum": ["Default", "Disabled", "MinimumRadiusPause"], "$comment": "Workspace.StreamingIntegrityMode" }
       }
     },
     "saveVersion": { "type": "integer", "minimum": 1 },

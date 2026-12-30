@@ -402,7 +402,10 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 		plume.Parent = burrow
 		table.insert(trail, { part = burrow, plume = plume })
 	end
-	group("Horizon")
+	-- The moons and dust storms mark the horizon from anywhere in the desert: keep the group
+	-- streamed in for good (#1569 decision).
+	local horizon = group("Horizon", "Model")
+	horizon.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
 	ball("Moon", 300, at(1400, 1300, -2600), MOON, mat.Neon)
 	ball("Moon", 180, at(-2000, 900, -1600), SPICE, mat.Neon)
 	for i = 1, 8 do -- the cinnamon dust storms, scattered out past the desert's edge
