@@ -952,9 +952,20 @@ if hasArcade then
 		end
 	end
 end
-local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
-	return Markers.anchors(World.anchors(Config, world))
-end)
+-- Map markers and equipped-pet models live in DressingServer (#1756 — the register
+-- ceiling); dress.markers() serves every landing lookup, showPets the equip/join redraws.
+local dress = require(script.DressingServer).start({
+	Config = Config,
+	artWorld = ArtWorld,
+	worldKit = World,
+	mapKit = MapKit,
+	markersKit = Markers,
+	rbx = rbx,
+	players = Players,
+	artDeps = artDeps,
+	inventory = inventory,
+	world = world,
+})
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- The next-buy teaser island floats above spawn (#888, first 60 seconds).
 World.nextIsland(Config, MapKit, rbx, world.root)
@@ -975,29 +986,6 @@ if afkPlaceId and world.afk then
 		teleport = teleport,
 	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
 end
-local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
--- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
--- detailed generated critters read better a little bigger than the 2-stud balls.
-local petStore = game:GetService("ReplicatedStorage"):FindFirstChild("PetMeshes")
-local petModels = {
-	make = function(id: string, at: any, root: any, into: any): any?
-		local source = petStore and petStore:FindFirstChild(id)
-		if not source then
-			return artPets.make(id, at, root, into)
-		end
-		return ArtWorld.place(source:Clone(), id, 3, at, root, into, artDeps)
-	end,
-}
-local function showPets(player: Player, data: any)
-	if player.Character then -- equipped pets fly beside their owner
-		local equipped, levels =
-			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
-		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
-		if pets then
-			World.own(pets, player)
-		end
-	end
-end
 
 -- The tour's Skip chip (#1213): ends the flow for good; it changes no reward.
 remote("SkipTour", {}, function(player)
@@ -1012,7 +1000,7 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 			onboarding.did(player, "Equip")
 		end
 	end
-	showPets(player, data)
+	dress.showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
 -- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
@@ -1026,7 +1014,7 @@ require(script.CritterTools).mount({
 	end,
 	petOf = Rules.pet,
 	sync = function(player, data)
-		showPets(player, data)
+		dress.showPets(player, data)
 		inventorySync:FireClient(player, data.inventory)
 	end,
 	analytics = analytics,
@@ -1130,7 +1118,9 @@ end
 -- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
 local function besideHatch(): CFrame?
 	local own = mapped("HatchStation")
-	local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
+	local hub = if own
+		then own.CFrame
+		else dress.markers() and dress.markers().cframe("HatchStation")
 	return hub and hub * CFrame.new(12, 0, 0)
 end
 -- The Sky Lift (#981): while the fortress is up, its pad carries players onto the deck.
@@ -1220,7 +1210,9 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	local index = table.find(zoneIds, zoneId)
 	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
 	local character = player.Character
-	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
+	local landing = if own
+		then own.CFrame
+		else ArtWorld.landing(dress.markers(), Config.zones, zoneId)
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
@@ -1237,7 +1229,9 @@ require(script.Cutscenes).start({
 	analytics = analytics,
 	at = function(index: number): CFrame?
 		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
-		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
+		return if own
+			then own.CFrame
+			else ArtWorld.landing(dress.markers(), Config.zones, zoneIds[index])
 	end,
 	-- the zone model's bounding box (#1569): a cutscene's parked eyes frame it from
 	-- outside, never from inside. Server-side because the client can't box an Atomic
@@ -1326,7 +1320,7 @@ if Config.rings then
 	local seed = Random.new():NextInteger(1, 1000000)
 	workspace:SetAttribute("RingSeed", seed)
 	local function anchor(): any
-		local pad = markers() and markers().cframe("TrainPad")
+		local pad = dress.markers() and dress.markers().cframe("TrainPad")
 		return pad and { x = pad.Position.X, y = pad.Position.Y, z = pad.Position.Z }
 	end
 	rings = Rings.new(Config.rings, seed, SkyRings, {
@@ -1481,7 +1475,7 @@ if (Config :: any).dive then
 	-- map's own markers come first, as enterZone lands players on them.
 	local function marker(tag: string, zone: number?): Vector3?
 		local own = mapped(tag, zone)
-		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		local cf = if own then own.CFrame else dress.markers() and dress.markers().cframe(tag, zone)
 		return cf and cf.Position
 	end
 	task.spawn(function()
@@ -1723,7 +1717,7 @@ local starfall = (function()
 		end,
 		now = clock,
 		exit = function(player) -- back to the train pad on the plaza
-			local home = markers() and markers().cframe("TrainPad")
+			local home = dress.markers() and dress.markers().cframe("TrainPad")
 			if home and player.Character then
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
@@ -2474,7 +2468,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			return CollectionService:GetTagged(tag)[1]
 		end,
 		marker = function(name: string): any?
-			return markers() and markers().cframe(name)
+			return dress.markers() and dress.markers().cframe(name)
 		end,
 	}
 	local go = GoMinigame.new({
@@ -2650,9 +2644,9 @@ local function onPlayerAdded(player: Player)
 		zoneOf[player] = nil
 		player:SetAttribute("Zone", nil)
 		character:WaitForChild("HumanoidRootPart", 10)
-		showPets(player, data)
+		dress.showPets(player, data)
 	end)
-	showPets(player, data)
+	dress.showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local stack = Rules.stack(
 		Config,
