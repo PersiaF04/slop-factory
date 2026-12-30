@@ -629,6 +629,7 @@ local SPECS = {
 	ZoneRules = require("./ZoneRules.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
+	MapView = require("./MapView.spec"),
 }
 
 local passed, failed = 0, 0
