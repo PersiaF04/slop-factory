@@ -199,10 +199,11 @@ collection:
     - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 60, exclusive: true }
   # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
   # multiplier and extra critter slots; the Index card shows all three with progress.
+  # The epic's split: +10% Breeze at 25 and 50 indexed, +1 critter slot at 100.
   milestones:
-    - { at: 25, breeze: 0.1, slots: 1 }
-    - { at: 50, breeze: 0.1, slots: 1 }
-    - { at: 100, breeze: 0.1, slots: 1 }
+    - { at: 25, breeze: 0.1 }
+    - { at: 50, breeze: 0.1 }
+    - { at: 100, slots: 1 }
 # The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }

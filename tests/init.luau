@@ -300,6 +300,7 @@ local SPECS = {
 	JourneyTap = require("./JourneyTap.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
+	IndexMilestones = require("./IndexMilestones.spec"),
 	KiteLocker = require("./KiteLocker.spec"),
 	UiKiteCard = require("./UiKiteCard.spec"),
 	UiKiteStage = require("./UiKiteStage.spec"),
