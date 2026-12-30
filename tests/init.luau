@@ -173,6 +173,7 @@ local SPECS = {
 	DefenceRun = require("./DefenceRun.spec"),
 	DefenceTutorial = require("./DefenceTutorial.spec"),
 	DefenceServer = require("./DefenceServer.spec"),
+	DefenceDeterminism = require("./DefenceDeterminism.spec"),
 	DefenceWorld = require("./DefenceWorld.spec"),
 	DefenceLayout = require("./DefenceLayout.spec"),
 	DefenceDrones = require("./DefenceDrones.spec"),
