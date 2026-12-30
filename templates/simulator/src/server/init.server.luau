@@ -2168,6 +2168,45 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		local _, _, answer = go.go(player, id, os.time())
 		reply:FireClient(player, answer)
 	end)
+	-- The Sky Atlas (#1756 E2): AtlasPlay starts a level through this Go; the hub hands each
+	-- finished run to AtlasServer (goal, pay, AtlasSync { at, stars, result? }). A function of
+	-- its own so its locals take no registers from the main chunk (Luau allows 200).
+	local function wireAtlas()
+		local sync = Instance.new("RemoteEvent")
+		sync.Name, sync.Parent = "AtlasSync", remotes
+		local AtlasServer = require(script.AtlasServer)
+		local server = AtlasServer.new({
+			atlas = require(ReplicatedStorage.Simulator.AtlasEpisodes).new((Config :: any).atlas),
+			data = saves.get,
+			go = function(player, id) -- an Atlas level's Play goes the same way, toast and all
+				local ok, _, answer = go.go(player, id, os.time())
+				reply:FireClient(player, answer)
+				return ok, answer
+			end,
+			pay = function(player, data, trains)
+				local amount = math.floor(trains * gainOf(player, data))
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = amount, reason = "atlas" }
+				)
+			end,
+			push = function(player, payload)
+				sync:FireClient(player, payload)
+			end,
+			now = os.time,
+		})
+		_minigameHub.onFinish(server.finished)
+		remote("AtlasPlay", { "integer(1,10000000)" }, function(player, _, n)
+			server.start(player, n)
+		end)
+		remote("AtlasHello", {}, function(player, data) -- the map's first paint
+			local state = AtlasServer.state(data)
+			sync:FireClient(player, { at = state.at, stars = state.stars })
+		end)
+		Players.PlayerRemoving:Connect(server.leave)
+	end
+	wireAtlas()
 	Players.PlayerRemoving:Connect(go.leave)
 end
 
