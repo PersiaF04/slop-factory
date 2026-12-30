@@ -49,7 +49,7 @@ local Onboarding = require(Framework.Onboarding)
 local Quests = require(Framework.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
-local RateLimit = require(Framework.RateLimit)
+local RateLimit = require(ReplicatedStorage.Simulator.RateLimit)
 local Remote = require(Framework.Remote)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
@@ -73,7 +73,6 @@ local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
-local WelcomeHold = require(script.WelcomeHold)
 local ObbySession = require(script.ObbySession)
 
 local saves = Saves.new({
@@ -200,13 +199,18 @@ end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 -- `schema` declares each argument (Remote.schema): a type string or a Validate check.
+-- Every bucket is keyed by UserId and forgotten on PlayerRemoving, like each per-player
+-- table at the end of this file, so a long server's buckets never outlive their players.
+local remoteLimiters: { any } = {}
 local function remote(name: string, schema: { any }, handler: (Player, any, ...any) -> ())
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
+	local limiter = RateLimit.new(5, 1 / Config.train.cooldown)
+	table.insert(remoteLimiters, limiter)
 	event.OnServerEvent:Connect(Remote.guard({
 		checks = Remote.schema(schema),
-		limiter = RateLimit.new(5, 1 / Config.train.cooldown),
+		limiter = limiter,
 		handler = function(player, ...)
 			local data = saves.get(player)
 			if data then
@@ -495,6 +499,7 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
+	require(script.Funnel).step(analytics, player, data, "FunnelTrained")
 	onboarding.rewarded(player)
 end
 
@@ -528,7 +533,7 @@ local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK c
 hooks.Name = "Hooks"
 hooks.Parent = remotes
 -- The welcome-back card (#1187): the away pay held for a claim, then paid once.
-local welcome = WelcomeHold.start({
+local welcome = require(script.WelcomeHold).start({
 	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
 	config = Config,
 	offline = Rules.OFFLINE,
@@ -773,6 +778,7 @@ local codes = require(script.CodeServer).start({
 	Config = Config,
 	rules = Rules,
 	rateLimit = RateLimit,
+	limiters = remoteLimiters, -- forgotten on PlayerRemoving
 	text = require(Framework.Text),
 	remote = remote,
 	remotes = remotes,
@@ -1208,6 +1214,12 @@ if (Config :: any).dive then
 			end,
 			-- the plaza HUD hides while a dive is live
 			session = require(ReplicatedStorage.Simulator.MinigameSession),
+			atlas = function(player) -- a Sky Atlas dive (#1756 E3): its drop and the goal check
+				return _minigameHub.params(player, "dive")
+			end,
+			report = function(player, run)
+				_minigameHub.report(player, "dive", run)
+			end,
 		}
 	)
 	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
@@ -1610,6 +1622,12 @@ if Rules.minigames(Config).obby then
 	end
 	local obby = require(script.Obby).new({
 		session = MinigameSession,
+		atlas = function(player) -- a Sky Atlas obby level (#1756 E3): par and the goal check
+			return _minigameHub.params(player, "obby")
+		end,
+		report = function(player, run)
+			_minigameHub.report(player, "obby", run)
+		end,
 		send = function(player, state)
 			obbySync:FireClient(player, state)
 		end,
@@ -2067,6 +2085,7 @@ remote("Rebirth", {}, function(player, data)
 		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
+		require(script.Funnel).step(analytics, player, data, "FunnelRebirth")
 	end
 end)
 do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
@@ -2208,7 +2227,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			end,
 			now = os.time,
 		})
-		_minigameHub.onFinish(server.finished)
+		_minigameHub.onFinish(server.finished, server.params)
 		if starfall then -- a Starfall round plays a pending level's seed and difficulty (E3)
 			starfall.atlas(server.params)
 		end
@@ -2356,6 +2375,9 @@ Players.PlayerRemoving:Connect(function(player)
 	trainer.leave(player)
 	gust.leave(player)
 	autoCarry[player] = nil
+	for _, limiter in remoteLimiters do -- each remote()'s UserId bucket (#1756)
+		limiter:forget(player.UserId)
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	products.policy.forget(player)

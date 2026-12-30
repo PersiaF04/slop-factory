@@ -10,7 +10,7 @@ local GroupReward = require("./GroupReward")
 
 local CodeServer = {}
 
--- ctx: Config, rules, rateLimit (RateLimit), text (Text), remote (the guarded intent
+-- ctx: Config, rules, rateLimit (RateLimit), limiters (forgotten on leave), text (Text), remote (the guarded intent
 -- helper), remotes, saves, economy, inventory, inventorySync, analytics.
 function CodeServer.start(ctx: any)
 	local Config, Rules = ctx.Config, ctx.rules
@@ -19,11 +19,17 @@ function CodeServer.start(ctx: any)
 	local redeemCode = Instance.new("RemoteFunction")
 	redeemCode.Name, redeemCode.Parent = "RedeemCode", ctx.remotes
 	local codeLimit = ctx.rateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
+	table.insert(ctx.limiters, codeLimit)
 	local codeText = ctx.text.new()
 	redeemCode.OnServerInvoke = function(player, input)
 		local data = saves.get(player)
-		if not data or not codeLimit:allow(player) then
+		if not data or not codeLimit:allow(player.UserId) then
 			return { ok = false, kind = "slow", message = "Slow down — try again soon." }
+		end
+		-- A RemoteFunction's argument has no Remote.schema; bound it before Rules.redeem and the
+		-- chat filter see it (CodeDesk.MAX_LEN is a typed code's longest form).
+		if type(input) ~= "string" or #input > CodeDesk.MAX_LEN then
+			return { ok = false, kind = "unknown", message = "That code doesn't work here." }
 		end
 		local result = Rules.redeem(Config, data, input, os.time())
 		local reward = result.reward
@@ -87,6 +93,7 @@ function CodeServer.start(ctx: any)
 			RateLimit = ctx.rateLimit,
 			wait = task.wait,
 		})
+		table.insert(ctx.limiters, groupReward.limiter)
 	end
 
 	return {

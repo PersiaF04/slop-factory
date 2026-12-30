@@ -105,6 +105,7 @@ function HatchServer.start(ctx: any)
 			ctx.moments.mark("hatch", id, player)
 			ctx.progress(player, data, "hatch", 1)
 			ctx.onboarding.did(player, "HatchEgg")
+			require(script.Parent.Funnel).step(ctx.analytics, player, data, "FunnelHatched")
 			local zones = Rules.indexZones(Config, data)
 			if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
 				ctx.analytics.custom(player, "IndexZoneComplete", zones)

@@ -5,6 +5,9 @@
 -- hub boards load behind a yield. Moved out of init.server.luau, which sits at Luau's
 -- 200-local-register ceiling (#1756).
 -- Shared rules live in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local MinigameSession = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameSession)
+	else require("../shared/MinigameSession")
 local Tour = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Tour)
 	else require("../shared/Tour")
@@ -35,6 +38,16 @@ function JoinServer.start(ctx: any)
 		end
 		ctx.trades.recover(data) -- a trade a crash cut short finishes the same on both sides
 		analytics.joined(player)
+		local Funnel = require("./Funnel")
+		Funnel.step(analytics, player, data, "FunnelJoined")
+		-- The funnel's first minigame (#1756): the MinigameSession attribute marks a run's start.
+		local minigames = MinigameSession
+		player:GetAttributeChangedSignal(minigames.ATTR):Connect(function()
+			local save = saves.get(player)
+			if save and minigames.active(player) then
+				Funnel.step(analytics, player, save, "FunnelMinigame")
+			end
+		end)
 		local now = os.time()
 		local returning = data.rebirths > 0
 			or (data.upgrade or 0) > 0
