@@ -41,6 +41,15 @@ function DefenceSession.new(me: any)
 		end
 	end
 
+	-- The server's session mark (MinigameSession.ATTR): a Go on the Minigames card joins on
+	-- the server with no pad prompt, so "defence" landing on the player joins as a hit does
+	-- (#2173). The arena check and the sync's acks still end it as before.
+	function api.entered(id: string?)
+		if id == "defence" then
+			s.joined = true
+		end
+	end
+
 	function api.reset() -- respawn: the strip never survives a new character
 		s.joined, s.seen = false, false
 	end

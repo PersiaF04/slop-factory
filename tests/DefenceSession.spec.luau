@@ -43,4 +43,29 @@ return function(t)
 		s.see(run(3))
 		t.expect(s.inRun(), "re-prompting on the island rejoins the same run")
 	end)
+
+	t.test(
+		"a Go from the Minigames card joins through the server's session mark (#2173)",
+		function()
+			local s = DefenceSession.new(me)
+			s.entered("obby")
+			t.expect(not s.inRun(), "another minigame's mark is not a Defence join")
+			s.entered("defence")
+			s.see(run(2))
+			t.expect(s.inRun(), "the menu entrant sees the HUD with no pad prompt")
+			s.near(false)
+			t.expect(not s.inRun(), "the arena check still ends it")
+			s.entered(nil)
+			t.expect(not s.inRun(), "the mark clearing never rejoins")
+			-- The view wires the mark: without it the gate opens only on the pad's prompt.
+			local view =
+				require("@lune/fs").readFile("templates/simulator/src/client/DefenceView.luau")
+			t.expect(
+				string.find(view, "GetAttributeChangedSignal(mark)", 1, true) ~= nil
+					and string.find(view, "session.entered(me:GetAttribute(mark))", 1, true)
+						~= nil,
+				"DefenceView feeds the session mark to the gate"
+			)
+		end
+	)
 end
