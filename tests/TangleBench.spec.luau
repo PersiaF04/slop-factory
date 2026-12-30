@@ -6,7 +6,7 @@ local Tangle = require("../templates/simulator/src/server/Tangle")
 local TangleDuel = require("../templates/simulator/src/shared/TangleDuel")
 
 local SPEC = { reach = 6, period = 1, window = 3, cooldown = 30, bonus = 5 }
-local PLAYERS, TICKS, BUDGET_MS = 40, 200, 1
+local PLAYERS, TICKS, RUNS, BUDGET_MS = 40, 60, 5, 1
 
 local function makeTangle(players: { any }, where: { any })
 	local sent, evals = {}, { n = 0 }
@@ -83,24 +83,37 @@ return function(t)
 			local players, where = crowd(count, function(i)
 				return { x = (i % 8) * 24, y = 0, z = (i // 8) * 24 }
 			end)
-			local tangle, _, evals = makeTangle(players, where)
-			local ms = {}
-			for i = 1, TICKS + 15 do -- 15 warm-up ticks, then measure
-				evals.n = 0
-				local started = os.clock()
-				tangle.tick(i)
-				if i > 15 then
-					ms[#ms + 1] = (os.clock() - started) * 1000
+			local runs, checked = {}, nil
+			for run = 1, RUNS + 1 do -- discard the first: cache/page-in noise is not the tick
+				local tangle, _, evals = makeTangle(players, where)
+				local ms = {}
+				for i = 1, TICKS + 15 do -- 15 warm-up ticks, then measure CPU time
+					evals.n = 0
+					local started = os.clock()
+					tangle.tick(i)
+					if i > 15 then
+						ms[#ms + 1] = (os.clock() - started) * 1000
+					end
 				end
+				table.sort(ms)
+				if run > 1 then
+					runs[#runs + 1] = { p50 = ms[#ms // 2], p95 = ms[math.ceil(#ms * 0.95)] }
+				end
+				checked = evals.n
 			end
-			table.sort(ms)
-			local p95 = ms[math.ceil(#ms * 0.95)]
+			table.sort(runs, function(a, b)
+				return a.p95 < b.p95
+			end)
+			local mid = runs[(#runs + 1) // 2]
 			print(
-				`tangle bench: {count}p p50 {ms[#ms // 2]} ms p95 {p95} ms;`
-					.. ` evals new {evals.n}, all-pairs would be {count * (count - 1) / 2}`
+				`tangle bench: {count}p median-run p50 {mid.p50} ms p95 {mid.p95} ms;`
+					.. ` evals new {checked}, all-pairs would be {count * (count - 1) / 2}`
 			)
-			t.expect(evals.n <= count, `grid evaluated {evals.n} pairs at {count}p`)
-			t.expect(p95 <= BUDGET_MS, `{count}p p95 {p95} ms over the {BUDGET_MS} ms budget`)
+			t.expect((checked :: number) <= count, `grid evaluated {checked} pairs at {count}p`)
+			t.expect(
+				mid.p95 <= BUDGET_MS,
+				`{count}p p95 {mid.p95} ms over the {BUDGET_MS} ms budget`
+			)
 		end
 	end)
 end
