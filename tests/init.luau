@@ -137,6 +137,7 @@ local SPECS = {
 	PerkTree = require("./PerkTree.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
+	TangleBench = require("./TangleBench.spec"),
 	SkyJourney = require("./SkyJourney.spec"),
 	SimulatorRings = require("./SimulatorRings.spec"),
 	Skydive = require("./Skydive.spec"),
@@ -654,6 +655,7 @@ local SPECS = {
 	DataStoreBudget = require("./DataStoreBudget.spec"),
 	ConnLeaks = require("./ConnLeaks.spec"),
 	Teleport = require("./Teleport.spec"),
+	PerFrame = require("./PerFrame.spec"),
 	SpecRegistry = require("./SpecRegistry.spec"),
 }
 
