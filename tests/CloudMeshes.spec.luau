@@ -1,5 +1,5 @@
 -- CloudMeshes (#1756): the six Blender cloud prototypes (tools/blender/clouds). Each ships an FBX
--- with the palette embedded, a Studio stub whose MeshId stays empty until upload, and the build's
+-- with the palette embedded, a Studio stub holding its uploaded MeshId, and the build's
 -- mesh check (tools/blender/clouds/stats/<recipe>.json): one closed shell, outward, within its recipe's triangle budget.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -36,7 +36,12 @@ return function(t)
 			local part = serde.decode("json", fs.readFile(`{DIR}/{name}.model.json`)).children[1]
 			local p = part.properties
 			t.expect(part.name == name and part.className == "MeshPart", name)
-			t.expect(p.MeshId == "" and p.TextureID == "", `{name}: no MeshId until upload`)
+			-- Uploaded 2026-12-30 (group-owned Model assets; the MeshPart's mesh id is stored here).
+			t.expect(
+				string.match(p.MeshId, "^rbxassetid://%d+$") ~= nil,
+				`{name}: an uploaded MeshId`
+			)
+			t.expect(p.TextureID == "", `{name}: the colour comes from the part, not a texture`)
 			t.expect(not p.CanCollide and not p.CanQuery and not p.CanTouch, `{name}: scenery only`)
 			for i = 1, 3 do
 				t.expect(p.Size[i] == stats.size[i] and p.Size[i] > 0, `{name}: the stub's size`)
