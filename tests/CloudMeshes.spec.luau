@@ -1,10 +1,11 @@
 -- CloudMeshes (#1756): the six Blender cloud prototypes (tools/blender/clouds). Each ships an FBX
 -- with the palette embedded, a Studio stub whose MeshId stays empty until upload, and the build's
--- mesh check (<recipe>.json): one closed shell, outward, within its recipe's triangle budget.
+-- mesh check (tools/blender/clouds/stats/<recipe>.json): one closed shell, outward, within its recipe's triangle budget.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
 local DIR = "games/kite-rush/assets/CloudMeshes"
+local STATS = "tools/blender/clouds/stats" -- out of the Rojo tree: .json there becomes a module
 local CLOUDS = {
 	PuffSmall = "puff_small",
 	PuffMedium = "puff_medium",
@@ -25,7 +26,7 @@ return function(t)
 					"BUDGET = (%d+)"
 				)
 			)
-			local stats = serde.decode("json", fs.readFile(`{DIR}/{recipe}.json`))
+			local stats = serde.decode("json", fs.readFile(`{STATS}/{recipe}.json`))
 			t.expect(
 				stats.budget == budget and stats.triangles <= budget,
 				`{name}: {stats.triangles} tris`
@@ -44,7 +45,7 @@ return function(t)
 	end)
 
 	t.test("the island base sits flat on its bottom-centre pivot", function()
-		local stats = serde.decode("json", fs.readFile(`{DIR}/island_base.json`))
+		local stats = serde.decode("json", fs.readFile(`{STATS}/island_base.json`))
 		t.expect(stats.budget == 4000 and stats.floor_faces > 0, `{stats.floor_faces} floor faces`)
 	end)
 end

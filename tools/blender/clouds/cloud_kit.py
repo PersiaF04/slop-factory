@@ -71,7 +71,7 @@ class Cloud:
         bm.from_mesh(ob.data)
         lo = min(v.co.z for v in bm.verts)
         if self.floor is not None:  # clamp the underside flat: an island base sits on it
-            cut = lo + self.floor * (max(v.co.z for v in bm.verts) - lo)
+            cut = self.cut = lo + self.floor * (max(v.co.z for v in bm.verts) - lo)
             for v in bm.verts:
                 v.co.z = max(v.co.z, cut)
             bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.02)
@@ -84,6 +84,9 @@ class Cloud:
         bm = bmesh.new()
         bm.from_mesh(ob.data)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        if self.floor is not None:  # the decimate nudges the floor's verts: lay them flat again
+            for v in bm.verts:
+                v.co.z = self.cut if v.co.z < self.cut + 0.05 else v.co.z
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         xs, ys, zs = (sorted(v.co[i] for v in bm.verts) for i in range(3))
         base = zs[0] if self.floor is not None else (zs[0] + zs[-1]) / 2
@@ -102,6 +105,7 @@ class Cloud:
             "triangles": len(bm.faces),
             "open_edges": sum(1 for e in bm.edges if not e.is_manifold),
             "shells": shells(bm),
+            "floor_faces": sum(1 for f in bm.faces if all(abs(v.co.z) < 1e-4 for v in f.verts)),
             "volume": round(bm.calc_volume(signed=True), 2),
             "size": [round(xs[-1] - xs[0], 2), round(zs[-1] - zs[0], 2), round(ys[-1] - ys[0], 2)],
         }
