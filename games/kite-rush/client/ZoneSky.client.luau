@@ -7,6 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ZoneSky = require(ReplicatedStorage.Simulator.ZoneSky)
+-- The place's Motion and low-end gate (#1569): the tint grade is juice over the zone's own
+-- air blend, which still runs — Lite lifts the post-effect and keeps the look.
+local world = require(script.Parent:WaitForChild("Client"):WaitForChild("KiteWorld"))
 
 local grade = Instance.new("ColorCorrectionEffect")
 grade.Name, grade.Parent = "ZoneGrade", Lighting
@@ -17,6 +20,7 @@ local function rgb(c: { number }): Color3
 end
 
 RunService.Heartbeat:Connect(function(dt)
+	grade.Enabled = world.juice() -- the grade follows Lite and reduced motion as they change
 	local storm = workspace:FindFirstChild("PatchworkSky") ~= nil
 	if storm ~= wasStorm then
 		wasStorm, settling = storm, ZoneSky.EASE * 2 -- blend anew as the storm rises or lifts

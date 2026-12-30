@@ -17,7 +17,15 @@ AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM, AtlasMap.BOSS =
 AtlasMap.TINTS = table.freeze({ "sky", "buy", "premium", "kraft", "close", "skyDeep" })
 AtlasMap.WASH = 0.6
 
-AtlasMap.TEXT = table.freeze({ star = "★", episode = "Episode %d" })
+AtlasMap.TEXT = table.freeze({
+	star = "★",
+	episode = "Episode %d",
+	zoomIn = "+",
+	zoomOut = "-",
+	you = "You",
+	away = "Clear +%d", -- a locked level's chip: this many clears still to go
+})
+AtlasMap.ZOOM = table.freeze({ lo = 0.7, hi = 1.8, step = 1.3 }) -- the ± buttons' range/step
 AtlasMap.CHEST_STEP, AtlasMap.BANNER = 20, table.freeze({ fade = 0.14, hold = 1.6 })
 
 -- The string's sideways position for level n as a 0-1 fraction of the canvas width: two
@@ -34,8 +42,18 @@ function AtlasMap.chestAt(n: number): number?
 	local k = if n >= 1 then (3 * n) // AtlasMap.CHEST_STEP else 0
 	return if k > (3 * (n - 1)) // AtlasMap.CHEST_STEP then k * AtlasMap.CHEST_STEP else nil
 end
-function AtlasMap.kiteAt(level: number, width: number): (number, number)
-	return curve(level) * width, AtlasMap.CANVAS - (level - 1) * AtlasMap.GAP - AtlasMap.NODE
+function AtlasMap.kiteAt(level: number, width: number, gap: number?): (number, number)
+	return curve(level) * width,
+		AtlasMap.CANVAS - (level - 1) * (gap or AtlasMap.GAP) - AtlasMap.NODE
+end
+
+-- The ± buttons' next zoom factor, clamped to ZOOM's range; `dir` is +1 or -1.
+function AtlasMap.zoomStep(zoom: number, dir: number): number
+	return math.clamp(
+		zoom * AtlasMap.ZOOM.step ^ math.sign(dir),
+		AtlasMap.ZOOM.lo,
+		AtlasMap.ZOOM.hi
+	)
 end
 
 function AtlasMap.mount(d: any)
@@ -166,6 +184,20 @@ function AtlasMap.mount(d: any)
 		}, lock)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, shackle)
 		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, shackle)
+		local cost = new("TextLabel", { -- the unlock chip on a locked silhouette: "Clear +N"
+			Name = "Cost",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = s(0.5, 1.15),
+			Size = UDim2.fromOffset(64, 20), -- device-check: ignore (the chip's px size)
+			FontFace = font,
+			TextScaled = true,
+			TextColor3 = hex(tokens.ink),
+			BackgroundColor3 = hex(tokens.chalk),
+			Visible = false,
+		}, b)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, cost)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, cost)
+		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 16 }, cost)
 		nodes[i] = b
 	end
 
@@ -196,6 +228,20 @@ function AtlasMap.mount(d: any)
 		BackgroundColor3 = hex(tokens.accent),
 	}, kite)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, diamond)
+	local you = new("TextLabel", { -- the "you are here" tag under the kite
+		Name = "You",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = s(0.5, 1.1),
+		Size = UDim2.fromOffset(44, 20), -- device-check: ignore (the tag's px size)
+		FontFace = font,
+		TextScaled = true,
+		Text = AtlasMap.TEXT.you,
+		TextColor3 = hex(tokens.ink),
+		BackgroundColor3 = hex(tokens.paper),
+	}, kite)
+	new("UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, you)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, you)
+	new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 16 }, you)
 	if d.idle then
 		d.idle.bob(diamond)
 	end
@@ -215,9 +261,29 @@ function AtlasMap.mount(d: any)
 	end
 	local banner = pill(root, "EpisodeBanner", 10, 20, s(0.5, 0.09))
 	banner.AnchorPoint, banner.Position = Vector2.new(0.5, 0), s(0.5, 0.03)
+	local function zoomChip(name: string, y: number, label: string): any
+		local b = new("TextButton", {
+			Name = name,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, y), -- device-check: ignore (44 px zoom chip on the map's corner)
+			Size = UDim2.fromOffset(44, 44), -- device-check: ignore (the 44 px touch floor)
+			FontFace = font,
+			TextScaled = true,
+			Text = label,
+			TextColor3 = hex(tokens.ink),
+			BackgroundColor3 = hex(tokens.paper),
+			AutoButtonColor = false,
+		}, root)
+		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, b)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, b)
+		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 20 }, b)
+		return b
+	end
+	local zin = zoomChip("ZoomIn", 8, AtlasMap.TEXT.zoomIn)
+	local zout = zoomChip("ZoomOut", 56, AtlasMap.TEXT.zoomOut)
 
 	local at, stars, pick = 1, {}, nil :: any
-	local centre = 1 -- the level the scroll sits on
+	local centre, zoom, gapPx = 1, 1, AtlasMap.GAP -- the scroll's level and spacing (GAP×zoom)
 	local totalStars, kiteLevel, hasSet, shownEp, bannerSeq = 0, 1, false, 0, 0
 	local delay: ((number, () -> ()) -> any)? = d.delay or (if task then task.delay else nil)
 	-- The viewport's px size; ScrollingFrame.AbsoluteSize only exists in a real place.
@@ -233,12 +299,12 @@ function AtlasMap.mount(d: any)
 	-- Where level n's node centre sits on the canvas: the string climbs from the bottom.
 	local function spot(n: number): (number, number)
 		local w = view()
-		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * AtlasMap.GAP
+		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * gapPx
 	end
 	local kiteSpring = d.motion
 		and d.motion.spring(1, function(lv: number)
 			kiteLevel = lv
-			kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(lv, (view()))) -- device-check: ignore (canvas px)
+			kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(lv, (view()), gapPx)) -- device-check: ignore (canvas px)
 		end, 0.75, 3)
 	local function showBanner(ep: number)
 		bannerSeq += 1
@@ -269,7 +335,8 @@ function AtlasMap.mount(d: any)
 			local band = bands[bi]
 			local _, y = spot(e * 15)
 			band.Visible = true
-			band.Position = UDim2.fromOffset(0, y - AtlasMap.GAP / 2) -- device-check: ignore (canvas px)
+			band.Position = UDim2.fromOffset(0, y - gapPx / 2) -- device-check: ignore (canvas px)
+			band.Size = UDim2.new(1, 0, 0, 15 * gapPx)
 			band.BackgroundColor3 = tint(AtlasMap.TINTS[(e - 1) % 6 + 1])
 		end
 		for i = bi + 1, #bands do
@@ -311,6 +378,12 @@ function AtlasMap.mount(d: any)
 			local locked = n > at
 			b.Lock.Visible, b.Num.TextTransparency = locked, if locked then 0.5 else 0
 			b.Active = not locked
+			if locked then -- a dark silhouette plus its "Clear +N" cost chip
+				b.BackgroundColor3, b.Num.TextTransparency, b.Stars.Visible = col("ink"), 0.8, false
+				b.Cost.Text, b.Cost.Visible = string.format(AtlasMap.TEXT.away, n - at), true
+			else
+				b.Cost.Visible, b.Stars.Visible = false, true
+			end
 		end
 		for i, l in links do
 			local n = centre - AtlasMap.SPAN - 1 + i
@@ -339,7 +412,7 @@ function AtlasMap.mount(d: any)
 			chests[i].Visible = false
 		end
 		local kx, ky = spot(at)
-		kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(kiteLevel, (view()))) -- device-check: ignore (canvas px)
+		kite.Position = UDim2.fromOffset(AtlasMap.kiteAt(kiteLevel, (view()), gapPx)) -- device-check: ignore (canvas px)
 		kite.Visible = at >= first and at <= last
 		ring.Position, ring.Visible = UDim2.fromOffset(kx, ky), kite.Visible -- device-check: ignore (canvas px, around the kite's node)
 		local ep = (math.max(1, math.floor(centre)) - 1) // 15 + 1
@@ -349,7 +422,7 @@ function AtlasMap.mount(d: any)
 		end
 	end
 	local function scrollTo(n: number)
-		centre = math.max(1, n)
+		centre = math.max(1, math.floor(n + 0.5)) -- a whole level: Atlas.level asserts integers
 		paint()
 		local _, y = spot(centre)
 		local _, vh = view()
@@ -360,8 +433,22 @@ function AtlasMap.mount(d: any)
 		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 			local y = scroll.CanvasPosition.Y
 			local _, vh = view()
-			scrollTo((AtlasMap.CANVAS - y - vh * 0.6) / AtlasMap.GAP + 1)
+			scrollTo((AtlasMap.CANVAS - y - vh * 0.6) / gapPx + 1)
 		end)
+	end)
+	local function zoomBy(dir: number) -- ± chips spread or bunch the string around the centre
+		local z = AtlasMap.zoomStep(zoom, dir)
+		if z ~= zoom then
+			zoom, gapPx = z, AtlasMap.GAP * z
+			paint()
+			scrollTo(centre)
+		end
+	end
+	tap(zin, function()
+		zoomBy(1)
+	end)
+	tap(zout, function()
+		zoomBy(-1)
 	end)
 	local api = { root = root, scroll = scroll }
 	function api.set(v: { at: number, stars: { [number]: number }?, totalStars: number? })

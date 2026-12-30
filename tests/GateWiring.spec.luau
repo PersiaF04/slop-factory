@@ -29,8 +29,9 @@ return function(t)
 	end)
 
 	t.test("GateUsed is a schema-checked funnel step with documented names", function()
-		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
-		t.expect(has(server, '\t"GateUsed",\n\t{ "enum(unlock|travel)", '), "schema-checked")
+		-- ZonesServer (#1756): the remote and its schema moved with the zone intents.
+		local server = fs.readFile("templates/simulator/src/server/ZonesServer.luau")
+		t.expect(has(server, '\t\t"GateUsed",\n\t\t{ "enum(unlock|travel)", '), "schema-checked")
 		local docs = fs.readFile("docs/analytics.md")
 		t.expect(has(docs, "`ZoneGateUnlock`") and has(docs, "`ZoneGateTravel`"), "documented")
 	end)

@@ -435,7 +435,8 @@ function World.build(
 		end
 	end
 	root.Parent = parent
-	return { root = root, pads = pads, afk = pad, chests = chests }
+	-- `dress`: the prop builders, for the generated zones' themed kits (server/ZoneKit).
+	return { root = root, pads = pads, afk = pad, chests = chests, dress = dress }
 end
 
 -- The side-game area's offset (spec world.arcade): the template builds at the origin and the
@@ -515,6 +516,7 @@ function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: a
 	if terrain then
 		local clouds = rbx.Instance.new("Clouds")
 		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.7, terrain
+		clouds:AddTag("WorldFx") -- Lite drops the cloud layer client-side
 	end
 end
 

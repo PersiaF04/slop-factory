@@ -8,11 +8,12 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 
 local S, track = RaceTrack, RaceTracks[1]
 
-local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?)
+local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?, choose: any?)
 	local pushes, speeds, finishes, events, box, lastPos, progs = {}, {}, {}, {}, {}, nil, {}
 	local round = RaceRound.new({
 		S = S,
 		track = track,
+		choose = choose,
 		hub = {
 			begin = function(p)
 				return p ~= "busy"
@@ -147,7 +148,7 @@ return function(t)
 	end)
 
 	t.test("an unfinished racer past the track's cap cards as a DNF (#1902 R5)", function()
-		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not the fallback")
+		t.expect(S.cap(track) ~= RaceRound.TIMEOUT, "the track's cap, not the fallback")
 		local round, _, _, finishes = rig({ still = true })
 		round.ready("still", 0)
 		round.tick(RaceRound.FILL, 0.1) -- the lobby closes, the count starts
@@ -200,5 +201,23 @@ return function(t)
 		round.leave("a") -- the card's Leave (hub.intent → spec.leave)
 		round.tick(fin + RaceRound.RESULT_HOLD, 0.1)
 		t.expect(not box.left.a, "no second leave after the intent")
+	end)
+
+	t.test("the first ready picks the round's track and its cap bounds the race (#1756)", function()
+		local picked, tiny = {}, { id = "tiny", radius = 16, points = {} }
+		for _, q in { { 0, 0 }, { 100, 0 }, { 100, 100 } } do
+			table.insert(tiny.points, { x = q[1], y = 300, z = q[2] })
+		end
+		local round, _, _, finishes = rig({ still = true }, nil, function(p)
+			table.insert(picked, p)
+			return tiny
+		end)
+		round.ready("still", 0)
+		round.tick(RaceRound.FILL, 0.1)
+		local go = RaceRound.FILL + RaceRound.COUNT
+		round.tick(go, 0.1)
+		round.tick(go + S.cap(tiny) + 1, 0.1) -- a minute: far inside the Grand Sky Tour's cap
+		t.expect(#picked == 1 and picked[1] == "still", "the first ready chose once")
+		t.expect(finishes.still and finishes.still.dnf == true, "the chosen track's cap DNFs")
 	end)
 end

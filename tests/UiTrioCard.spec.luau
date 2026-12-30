@@ -36,7 +36,7 @@ return function(t)
 				claims += 1
 			end,
 		})
-		t.expect(card.root.Name == "TrioCard", "root")
+		t.expect(card.root.Name == "TrioCard" and not card.root.Visible, "hidden till sync")
 		card.sync(nil, 0)
 		t.expect(not card.root.Visible, "hidden until the server's view lands")
 		card.sync(view(0, true), 0)
