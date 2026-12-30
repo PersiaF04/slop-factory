@@ -1,6 +1,5 @@
 -- Simulator server: wires the framework to this game's Config. Server authority lives here;
 -- clients only send intents through guarded remotes.
-local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 -- An unpublished place file has no DataStores, and GetDataStore throws there, which stopped
 -- the server before it built the world. Every store use is pcalled, so a stand-in whose calls
@@ -544,6 +543,7 @@ local welcome = WelcomeHold.start({
 })
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
+local skyZones: any = nil -- the generated zones' islands (server/ZoneWorld, #1756), likewise
 
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
@@ -648,6 +648,14 @@ task.spawn(function()
 				end
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
+				end
+				if skyZones then -- generated zones (#1756): built and flagged near the farthest
+					local far = Rules.farthest(Config, saved)
+					skyZones.ensure(far)
+					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
+						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
+					end
+					player:SetAttribute("ZoneReach", far)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
@@ -870,6 +878,14 @@ require(script.CritterTools).mount({
 	analytics = analytics,
 })
 
+-- The endless sky (#1756): generated zones past the spec (shared/ZoneGen) build lazily near the
+-- farthest zone anyone owns (server/ZoneWorld); zone remotes take their ids up to ZoneGen.MAX.
+skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace)
+skyZones.gen = require(ReplicatedStorage.Simulator.ZoneGen)
+function skyZones.arg(value: any): boolean
+	return type(value) == "string" and #value <= 16 and skyZones.gen.number(Config, value) ~= nil
+end
+
 -- Fuse machine and enchant altar (#888): the sync remotes and both guarded intents live
 -- in MachineServer (#1756 — the register ceiling).
 require(script.MachineServer).start({
@@ -1008,6 +1024,7 @@ end
 local zones = require(script.ZonesServer).start({
 	Config = Config,
 	rules = Rules,
+	skyZones = skyZones,
 	remote = remote,
 	economy = economy,
 	analytics = analytics,
@@ -1440,6 +1457,9 @@ local starfall = (function()
 			if home and player.Character then
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "gust", event)
 		end,
 	})
 	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
@@ -1954,7 +1974,7 @@ local meta = require(script.MetaServer).start({
 	saves = saves,
 	badges = Badges,
 	Milestones = Milestones,
-	badgeService = BadgeService,
+	badgeService = game:GetService("BadgeService"),
 	board = boards.top,
 })
 -- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
@@ -2117,7 +2137,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		entered = function(player, id) -- a first entry's tutorial; its game starts guided
 			local first = tutorials.enter(player, id)
 			if id == "gust" and starfall then
-				starfall.start(player, starfall.now())
+				starfall.start(player, starfall.now(), first)
 			elseif id == "defence" and defenceRun then
 				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
 			elseif id == "tangle" and first and tangleApi then

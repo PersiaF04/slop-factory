@@ -12,19 +12,21 @@ local ZonesServer = {}
 
 -- ctx: Config, rules, remote (the guarded intent helper), economy, analytics, mapped (the
 -- CollectionService tag lookup), artWorld, markers (the dressing's zero-arg getter),
--- progress (questProgress), onboarding, perkOf, zoneOf (the live per-player zone table).
+-- progress (questProgress), onboarding, perkOf, zoneOf (the live per-player zone table),
+-- skyZones (ZoneWorld's generated islands, with gen = ZoneGen and arg, the zone id check).
 -- Returns { ids, enter }.
 function ZonesServer.start(ctx: any)
 	local Config, Rules, remote = ctx.Config, ctx.rules, ctx.remote
-	local economy, analytics = ctx.economy, ctx.analytics
+	local economy, analytics, skyZones = ctx.economy, ctx.analytics, ctx.skyZones
 
 	local zoneIds = {}
 	for _, zone in Config.zones do
 		table.insert(zoneIds, zone.id)
 	end
 
-	remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	remote("UnlockZone", { skyZones.arg }, function(player, data, zoneId)
 		if Rules.unlockZone(Config, economy, player, data, zoneId) then
+			skyZones.ensure(Rules.farthest(Config, data))
 			ctx.progress(player, data, "unlockZone", 1)
 			local first = Tour.firstZone(Config)
 			if first and zoneId == first.id then -- the zone the tour names, not any paid zone
@@ -41,6 +43,11 @@ function ZonesServer.start(ctx: any)
 		local landing = if own
 			then own.CFrame
 			else ctx.artWorld.landing(ctx.markers(), Config.zones, zoneId)
+		local far = Rules.isUnlocked(Config, data, zoneId) and skyZones.landing(zoneId)
+		if far then -- a generated island (#1756): stream it in before the character arrives
+			landing = far
+			pcall(player.RequestStreamAroundAsync, player, far.Position, 10)
+		end
 		if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 			ctx.zoneOf[player] = zoneId
 			player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
@@ -50,7 +57,7 @@ function ZonesServer.start(ctx: any)
 		return false
 	end
 
-	remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	remote("EnterZone", { skyZones.arg }, function(player, data, zoneId)
 		enterZone(player, data, zoneId)
 	end)
 	-- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is
@@ -81,13 +88,13 @@ function ZonesServer.start(ctx: any)
 			analytics.custom(player, "InvitePrompted", 1)
 		end
 	end)
-	remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	remote("MapFly", { skyZones.arg }, function(player, data, zoneId)
 		if enterZone(player, data, zoneId) then
-			analytics.custom(player, "ZoneMapFlew", table.find(zoneIds, zoneId) :: number)
+			analytics.custom(player, "ZoneMapFlew", skyZones.gen.number(Config, zoneId) :: number)
 		end
 	end)
 	-- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
-	remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	remote("Warp", { skyZones.arg }, function(player, data, zoneId)
 		if ctx.perkOf(player, "warp") > 0 then
 			enterZone(player, data, zoneId)
 		end
