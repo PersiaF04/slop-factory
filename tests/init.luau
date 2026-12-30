@@ -634,6 +634,7 @@ local SPECS = {
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),
 	MapView = require("./MapView.spec"),
+	Idempotency = require("./Idempotency.spec"),
 }
 
 local passed, failed = 0, 0
