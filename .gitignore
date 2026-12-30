@@ -12,3 +12,5 @@ out/
 # Promo footage stays local (#329): only each game's captures README is tracked.
 games/*/captures/*
 !games/*/captures/README.md
+# Studio captures (tools/capture) stay local; they are pushed to captures/pr-<n> branches.
+/captures/

@@ -1,9 +1,11 @@
 --!strict
 -- The Critter Defence arena (#1611 redesign), code-built from DefenceLayout: a floating
--- plateau whose build ground stands SINK over the channel every route walks, kerbs along
--- it, the central hill, twelve build pads (a PadId attribute each), the Torn Seam where
--- the routes start, the Kite Anchor where they end, a join pad carrying a DefenceJoin
--- prompt and a parked pool of drone bodies the run reuses. Plateau-local (x, z) is
+-- plateau whose build ground stands SINK over the channel every route walks, the central
+-- hill, twelve quilted build pads (a PadId attribute each), the Torn Seam where the
+-- routes start, the Kite Anchor where they end, a join pad carrying a DefenceJoin
+-- prompt and a parked pool of drone bodies the run reuses. The channel is a worn cobble
+-- trail — soft grass edges, no road lines — with small stitched footprints showing the
+-- way the drones walk (#1893's look pass). Plateau-local (x, z) is
 -- SITE + local in the world. `rbx` is Roblox (or Lune's roblox); every part is anchored,
 -- and set dressing never collides, queries or touches.
 local DefenceLayout = if game
@@ -20,6 +22,7 @@ DefenceWorld.PAD_RISE = 0.5 -- a build pad stands this far over the build ground
 DefenceWorld.JOIN = { x = -80, z = -66 } -- the join pad, plateau-local: north of the Seam
 DefenceWorld.POOL = 40 -- parked drone bodies; a wave never holds more alive at once
 DefenceWorld.PARK_Y = -15 -- studs under the island where returned bodies wait
+DefenceWorld.TRAIL_STEP = 18 -- studs between the stitched footprints (12 was the old plateau's spacing)
 
 -- A drone body's colour by type, read on every spawn; towers get a species hue.
 DefenceWorld.BODIES = {
@@ -120,12 +123,12 @@ end
 
 export type Rect = { x: number, z: number, w: number, d: number } -- centre and size
 
--- The plateau's floor plan, plateau-local: `ground` boxes cover every cell off the channel
--- (cells merged into runs along x), and a 0.6-stud `kerbs` strip lines every ground edge
--- that meets the channel. The channel is what's left.
-function DefenceWorld.floor(): { ground: { Rect }, kerbs: { Rect } }
+-- The plateau's floor plan, plateau-local: `ground` boxes cover every cell off the
+-- channel (cells merged into runs along x). The trail is what's left — its soft grass
+-- edge needs no kerb line (#1893).
+function DefenceWorld.floor(): { ground: { Rect } }
 	local xs, zs, sunk = grid()
-	local ground, kerbs = {}, {}
+	local ground = {}
 	local function cell(i: number, j: number): boolean
 		return xs[i] ~= nil
 			and xs[i + 1] ~= nil
@@ -141,12 +144,6 @@ function DefenceWorld.floor(): { ground: { Rect }, kerbs: { Rect } }
 		while i < #xs do
 			local k = i
 			while xs[k + 1] and not cell(k, j) do
-				if cell(k, j - 1) then
-					add(kerbs, xs[k], xs[k + 1], z0, z0 + 0.6)
-				end
-				if cell(k, j + 1) then
-					add(kerbs, xs[k], xs[k + 1], z1 - 0.6, z1)
-				end
 				k += 1
 			end
 			if k == i then
@@ -154,16 +151,10 @@ function DefenceWorld.floor(): { ground: { Rect }, kerbs: { Rect } }
 				continue
 			end
 			add(ground, xs[i], xs[k], z0, z1)
-			if cell(i - 1, j) then
-				add(kerbs, xs[i], xs[i] + 0.6, z0, z1)
-			end
-			if cell(k, j) then
-				add(kerbs, xs[k] - 0.6, xs[k], z0, z1)
-			end
 			i = k
 		end
 	end
-	return { ground = ground, kerbs = kerbs }
+	return { ground = ground }
 end
 
 local function part(rbx: any, parent: any, name: string, size: any, cf: any, rgb: { number })
@@ -181,8 +172,9 @@ local function decor(p: any): any
 	return p
 end
 
--- The whole arena under one persistent model: the channel slab, the build ground and its
--- kerbs, the hill, the build pads, the Seam and the Anchor, ramp, join pad and pool.
+-- The whole arena under one persistent model: the trail slab, the build ground, the
+-- hill, the quilted build pads, the footprints, the Seam and the Anchor, ramp, join pad
+-- and pool.
 function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	local s, v, at = DefenceWorld.SITE, rbx.Vector3.new, rbx.CFrame.new
 	local arena = rbx.Instance.new("Model")
@@ -194,15 +186,13 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	end
 
 	local sink, flat = DefenceWorld.SINK, rbx.CFrame.Angles(0, 0, math.rad(90))
-	local channel = slab("Channel", 0, -sink - 1, 0, v(L.SIZE.x, 2, L.SIZE.z), { 92, 98, 120 })
-	channel.Material = rbx.Enum.Material.Slate
+	-- A worn cobble trail under the grass — the channel reads dirt-and-stones, not road.
+	local channel = slab("Channel", 0, -sink - 1, 0, v(L.SIZE.x, 2, L.SIZE.z), { 150, 132, 104 })
+	channel.Material = rbx.Enum.Material.Cobblestone
 	local plan = DefenceWorld.floor()
 	for _, g in plan.ground do
 		slab("Ground", g.x, -sink / 2, g.z, v(g.w, sink, g.d), { 96, 172, 84 }).Material =
 			rbx.Enum.Material.Grass
-	end
-	for _, k in plan.kerbs do
-		decor(slab("Kerb", k.x, 0.2, k.z, v(k.w, 0.4, k.d), { 232, 226, 200 }))
 	end
 	local h, lift, pads = L.HILL, DefenceWorld.PAD_RISE, {}
 	for i, tier in { { 2, 4, 2 * h.radius }, { 5.5, 3, 1.2 * h.radius } } do
@@ -216,16 +206,66 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 		)
 		hill.Shape, hill.CFrame = rbx.Enum.PartType.Cylinder, hill.CFrame * flat
 	end
+	-- Build spots: a low quilted pad — a kraft bevel rim under a fabric tile and a lighter
+	-- stitched square inset — so a spot reads "place here", not a yellow floor tile.
 	for _, p in L.PADS do
-		pads[p.id] = slab(
+		decor(
+			slab(
+				`PadRim{p.id}`,
+				p.x,
+				0.12,
+				p.z,
+				v(L.PAD_SIZE + 1.2, 0.24, L.PAD_SIZE + 1.2),
+				{ 140, 100, 68 }
+			)
+		)
+		local pad = slab(
 			`BuildPad{p.id}`,
 			p.x,
 			lift / 2,
 			p.z,
 			v(L.PAD_SIZE, lift, L.PAD_SIZE),
-			{ 230, 170, 110 }
+			{ 216, 168, 112 }
 		)
-		pads[p.id]:SetAttribute("PadId", p.id)
+		pad.Material = rbx.Enum.Material.Fabric
+		pad:SetAttribute("PadId", p.id)
+		pads[p.id] = pad
+		decor(
+			slab(
+				`PadQuilt{p.id}`,
+				p.x,
+				lift + 0.04,
+				p.z,
+				v(L.PAD_SIZE - 1.4, 0.08, L.PAD_SIZE - 1.4),
+				{ 238, 204, 150 }
+			)
+		).Material =
+			rbx.Enum.Material.Fabric
+	end
+	-- Small stitched footprints down each route at half opacity — a dash alternating off
+	-- the centreline, the way a walker's feet fall; the dressing's chevrons are gone.
+	for _, route in { "main", "branch" } do
+		local n = 0
+		for d = 8, L.length(route) - 6, DefenceWorld.TRAIL_STEP do
+			local x, z, hx, hz = L.at(route, d)
+			if route == "branch" and L.gap("main", x, z) <= 1 then
+				continue -- the main trail's prints already mark the shared leg
+			end
+			n += 1
+			local side = if n % 2 == 0 then 1 else -1
+			local mark = decor(
+				slab(
+					"Footprint",
+					x - hz * 1.2 * side,
+					-sink + 0.06,
+					z + hx * 1.2 * side,
+					v(0.7, 0.06, 1.5),
+					{ 255, 245, 230 }
+				)
+			)
+			mark.Transparency = 0.5
+			mark.CFrame = mark.CFrame * rbx.CFrame.Angles(0, math.atan2(-hz, hx), 0)
+		end
 	end
 	local m, a = L.ROUTES.main[1], L.ROUTES.main[#L.ROUTES.main]
 	local arch = slab("TornSeam", m.x - 3, 6, m.z, v(2, 12, L.PATH_WIDTH + 2), { 40, 36, 48 })

@@ -2,6 +2,7 @@
 -- NEW BEST and reward fly with Again/Leave intents; gated motion settles every beat at once;
 -- a bare result hides stamp, rank and chips.
 local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
 local Card = require("../templates/simulator/src/client/ui/ResultCard")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Session = require("../templates/simulator/src/shared/MinigameSession")
@@ -76,6 +77,20 @@ local RESULT = {
 }
 
 return function(t)
+	t.test("the simulator mounts the hub result listener once", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "require(script.ui.MinigameResult).mount(env, remotes)", 1, true)
+				~= nil,
+			"MinigameResult mount"
+		)
+		local mount = fs.readFile("templates/simulator/src/client/ui/MinigameResult.luau")
+		t.expect(
+			string.find(mount, "if result.card then", 1, true) ~= nil,
+			"only opted-in results use the shared card"
+		)
+	end)
+
 	t.test("a win plays stars, score, stamp, rewards and intents", function()
 		local r = rig(true)
 		local sent = {}

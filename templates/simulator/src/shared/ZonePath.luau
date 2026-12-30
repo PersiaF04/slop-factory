@@ -49,7 +49,8 @@ function ZonePath.waystations(k: number, landmark: boolean, before: boolean): { 
 	local x0, z0 = spine(k - 1)
 	local from = if k > 1 then ZonePath.at(k - 1, before) else { x = x0, y = at.y, z = z0 }
 	local out, steps: { number } = {}, if landmark then { 0.33, 0.66 } else { 0.5 }
-	for i, t in steps do
+	for i = 1, #steps do -- indexed: luau-lsp can't iterate the if-expression's union
+		local t = steps[i]
 		local wobble = 40 * math.sin(k * 1.3 + i)
 		table.insert(out, {
 			x = from.x + (at.x - from.x) * t + wobble,

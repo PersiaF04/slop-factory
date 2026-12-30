@@ -7,7 +7,7 @@ return {
 	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
-	saveVersion = 8,
+	saveVersion = 9,
 	currencies = { "Breeze", "Gems", "Shards" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
@@ -202,7 +202,7 @@ return {
 	-- Mini-games (#888): piñata/obby/race clocks and pays — the factory regenerates this
 	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
 	minigames = {
-		obby = { cooldown = 600, reward = 40 },
+		obby = { cooldown = 600, reward = 120 },
 		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
 		race = {
 			course = 1500,
