@@ -1,0 +1,20 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "GearCluster",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [9.957, 6.087, 3.6],
+        "CFrame": { "CFrame": { "position": [-0.122, 3.044, -0.0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

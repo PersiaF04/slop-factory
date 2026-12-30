@@ -1,0 +1,20 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "BuriedCog",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "",
+        "TextureID": "",
+        "Size": [7.337, 5.041, 3.024],
+        "CFrame": { "CFrame": { "position": [0.0, 2.521, -0.106], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CollisionFidelity": "Box"
+      }
+    }
+  ]
+}

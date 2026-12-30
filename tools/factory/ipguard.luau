@@ -78,19 +78,44 @@ local function strings(value: any, path: string, out: { { path: string, text: st
 	end
 end
 
+-- Squashed word runs checked against the same blocklist always match the same
+-- entries, and callers re-check overlapping text (Cast.generate re-rolls against
+-- one blocklist, spec fields repeat phrases), so memoize the hits per run. Weak
+-- keys let the cache die with its blocklist; the count guard drops it if a
+-- caller mutates the blocklist in place between checks.
+type RunCache = { count: number, hits: { [string]: { string } } }
+local memo = setmetatable({} :: { [{ string }]: RunCache }, { __mode = "k" })
+
+local function matches(run: string, blocklist: { string }): { string }
+	local cache = memo[blocklist]
+	if cache == nil or cache.count ~= #blocklist then
+		cache = { count = #blocklist, hits = {} }
+		memo[blocklist] = cache
+	end
+	local hits = cache.hits[run]
+	if hits == nil then
+		hits = {}
+		for _, entry in blocklist do
+			if near(run, entry) then
+				table.insert(hits, entry)
+			end
+		end
+		cache.hits[run] = hits
+	end
+	return hits
+end
+
 -- One error per blocked match, naming the field and the entry it is too close to.
 function IpGuard.check(spec: any, blocklist: { string }): { string }
 	local found, errors = {}, {}
 	strings(spec, "", found)
 	for _, field in found do
 		for _, run in runs(field.text) do
-			for _, entry in blocklist do
-				if near(run, entry) then
-					table.insert(
-						errors,
-						`{field.path}: "{field.text}" is too close to "{entry}" (IP guard)`
-					)
-				end
+			for _, entry in matches(run, blocklist) do
+				table.insert(
+					errors,
+					`{field.path}: "{field.text}" is too close to "{entry}" (IP guard)`
+				)
 			end
 		end
 	end

@@ -58,9 +58,33 @@ export type Zone = {
 	waystations: { ZonePath.Spot }, -- islets from the zone before
 }
 
+-- Spec ids to zone numbers, and the fitted curve, memoized per zones table: both used to
+-- rescan config.zones on every call (Rules.zone/isUnlocked sit in per-zone loops). Weak
+-- keys let the cache die with its table; the count guard rebuilds when a caller appends
+-- zones in place (the idiom from tools/factory/ipguard.luau's blocklist memo).
+type Cache = { count: number, numbers: { [string]: number }, curve: any? }
+local memo = setmetatable({} :: { [{ any }]: Cache }, { __mode = "k" })
+
+local function cached(zones: { any }): Cache
+	local entry = memo[zones]
+	if entry == nil or entry.count ~= #zones then
+		local numbers = {}
+		for index, zone in zones do
+			numbers[zone.id] = numbers[zone.id] or index -- the first id wins, as the scan did
+		end
+		entry = { count = #zones, numbers = numbers }
+		memo[zones] = entry
+	end
+	return entry
+end
+
 -- The spec's curve, fitted from its last two zones: the price's per-zone growth (decades),
 -- the bonus's elasticity to price and rebirths per decade of price.
 local function fit(config: any): any
+	local entry = cached(config.zones)
+	if entry.curve then
+		return entry.curve
+	end
 	local zones = config.zones
 	local last, prev = zones[#zones], zones[math.max(#zones - 1, 1)]
 	local top = math.log10(math.max(last.cost, 1))
@@ -88,6 +112,7 @@ local function fit(config: any): any
 	local base = { count = #zones, top = top, slope = slope, bend = lo, bonus = bonus }
 	base.elastic, base.rebirths, base.perDecade = elastic, last.rebirths or 0, perDecade
 	base.paid = if #paid > 0 then paid else { zones[1].id }
+	entry.curve = base
 	return base
 end
 
@@ -97,10 +122,9 @@ end
 
 -- A zone's number: a spec zone's index, or a generated id's n (past the spec, up to MAX).
 function ZoneGen.number(config: any, id: string?): number?
-	for index, zone in config.zones do
-		if zone.id == id then
-			return index
-		end
+	local numbers = cached(config.zones).numbers
+	if id and numbers[id] then
+		return numbers[id]
 	end
 	local n = tonumber(id and string.match(id, "^z(%d+)$"))
 	return if n and n > #config.zones and n <= ZoneGen.MAX then n else nil

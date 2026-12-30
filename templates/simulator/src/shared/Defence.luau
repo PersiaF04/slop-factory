@@ -11,6 +11,8 @@ local Defence = {}
 
 Defence.BOSS_EVERY = 5 -- every 5th wave fields a Sovereign walker
 Defence.ENDLESS_CAP = 45 -- past the last tuned wave the HP curve stops growing here
+Defence.MODIFIER_EVERY = 3 -- every 3rd endless wave rolls a modifier
+Defence.LIVE_BUDGET = 40 -- matches DefenceWorld.POOL / DefenceDrones.BODIES
 Defence.BASE_HP = 20
 Defence.HP_GROWTH = 1.12 -- per wave, before each drone type's hpMul
 Defence.BUILD_BREAK = 15 -- seconds to place/upgrade before the next wave
@@ -35,6 +37,21 @@ Defence.ENEMIES = {
 	medic = { speed = 9.0, hpMul = 0.9, heal = 0.1, healRadius = 4 },
 	walker = { speed = 4.9, hpMul = 8, boss = true },
 }
+
+export type Modifier = { hp: number?, speed: number?, count: number?, armour: number? }
+
+Defence.MODIFIER_ORDER = { "armoured", "swift", "swarm" }
+Defence.MODIFIERS = {
+	armoured = { hp = 1.4, armour = 2 },
+	swift = { speed = 1.25, hp = 0.9 },
+	swarm = { count = 1.5, hp = 0.75 },
+} :: { [string]: Modifier }
+
+local maxSpeed = 0
+for _, enemy: any in Defence.ENEMIES do
+	maxSpeed = math.max(maxSpeed, enemy.speed)
+end
+Defence.MAX_SPEED = maxSpeed
 
 -- Thirty tuned waves: each row lists `{ typeId, count }` runs in spawn order. Boss waves
 -- end on a walker. Past this table Defence.spawnList generates the endless march.
@@ -75,22 +92,48 @@ function Defence.isBoss(wave: number): boolean
 	return wave % Defence.BOSS_EVERY == 0
 end
 
+-- Deterministic endless wave modifier: nil on tuned waves and off-cadence waves, otherwise
+-- maps caller-supplied roll (0..1) into MODIFIER_ORDER with no internal randomness.
+function Defence.modifier(wave: number, roll: number?): string?
+	local endless = wave - #Defence.WAVES
+	if not roll or endless <= 0 or endless % Defence.MODIFIER_EVERY ~= 0 then
+		return nil
+	end
+	local order = Defence.MODIFIER_ORDER
+	local idx = math.min(math.floor(math.clamp(roll :: number, 0, 1) * #order) + 1, #order)
+	return order[idx]
+end
+
 -- A drone's hit points on a wave: the curve grows every wave but never past ENDLESS_CAP,
 -- so endless runs stay readable instead of ballooning into bullet sponges.
-function Defence.enemyHp(wave: number, typeId: string): number
+function Defence.enemyHp(wave: number, typeId: string, modKey: string?): number
 	local mul = (Defence.ENEMIES[typeId] or {}).hpMul
 	if not mul then
 		return 0
 	end
+	local mod = if modKey then Defence.MODIFIERS[modKey] else nil
+	local modHp = if mod and mod.hp then mod.hp else 1
 	local curve = Defence.BASE_HP * Defence.HP_GROWTH ^ (math.min(wave, Defence.ENDLESS_CAP) - 1)
-	return math.floor(curve * mul)
+	return math.floor(curve * mul * modHp)
+end
+
+-- A drone's march speed, scaled by a wave modifier and capped at the existing top speed.
+function Defence.enemySpeed(typeId: string, modKey: string?): number
+	local enemy = Defence.ENEMIES[typeId]
+	if not enemy then
+		return 0
+	end
+	local mod = if modKey then Defence.MODIFIERS[modKey] else nil
+	local speed = enemy.speed * (if mod and mod.speed then mod.speed else 1)
+	return math.min(speed, Defence.MAX_SPEED)
 end
 
 -- The spawn runs for a wave: the tuned table through wave 30, then generated runs that add
 -- bodies (not hit points) as the endless counter climbs. Bosses still land every 5th.
-function Defence.spawnList(wave: number): { { any } }
+-- Returns `(runs, modifierKey)` when an endless modifier lands.
+function Defence.spawnList(wave: number, roll: number?): ({ { any } }, string?)
 	if Defence.WAVES[wave] then
-		return Defence.WAVES[wave]
+		return Defence.WAVES[wave], nil
 	end
 	local extra = wave - #Defence.WAVES
 	local list: { { any } } = {
@@ -103,7 +146,32 @@ function Defence.spawnList(wave: number): { { any } }
 		local bossRun: { any } = { "walker", 2 + math.floor(extra / Defence.BOSS_EVERY) }
 		table.insert(list, bossRun)
 	end
-	return list
+	local modKey = Defence.modifier(wave, roll)
+	local mod = if modKey then Defence.MODIFIERS[modKey] else nil
+	if mod and mod.count then
+		local total = 0
+		for _, entry in list do
+			entry[2] = math.max(1, math.floor(entry[2] * mod.count + 0.5))
+			total += entry[2]
+		end
+		if total > Defence.LIVE_BUDGET then
+			local scale = Defence.LIVE_BUDGET / total
+			local capped = 0
+			for _, entry in list do
+				entry[2] = math.max(1, math.floor(entry[2] * scale))
+				capped += entry[2]
+			end
+			for i = #list, 1, -1 do
+				if capped <= Defence.LIVE_BUDGET then
+					break
+				end
+				local trim = math.min(list[i][2] - 1, capped - Defence.LIVE_BUDGET)
+				list[i][2] -= trim
+				capped -= trim
+			end
+		end
+	end
+	return list, modKey
 end
 
 Defence.REWARD_PER_WAVE = 15 -- run reward: wave reached times this many Breeze

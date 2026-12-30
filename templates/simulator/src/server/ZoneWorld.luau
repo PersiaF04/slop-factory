@@ -4,6 +4,7 @@
 -- its biome's hue mixed with its tint over the map's cliff dressing (IslandDress), a gate on
 -- the rim (GateWorld: GateMount draws its price card), a pedestal for its biome's egg, a
 -- Landing for travel and the islets from the zone before. A landmark is bigger, with a spire.
+-- With World.build's prop builders (`dress`), each island wears its theme's kit (ZoneKit).
 local ZoneGen = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.ZoneGen)
 	else require("../shared/ZoneGen")
@@ -15,6 +16,7 @@ local Theme = if game
 	else require("../shared/Theme")
 local GateWorld = require("./GateWorld")
 local IslandDress = require("./IslandDress")
+local ZoneKit = require("./ZoneKit")
 
 local ZoneWorld = {}
 
@@ -38,8 +40,8 @@ local function disc(rbx: any, into: any, x: number, y: number, z: number, r: num
 	return p
 end
 
--- One zone's island as a Model in `parent`.
-function ZoneWorld.island(config: any, zone: any, rbx: any, MapKit: any, parent: any)
+-- One zone's island as a Model in `parent`, dressed with its kit when `dress` is given.
+function ZoneWorld.island(config: any, zone: any, rbx: any, MapKit: any, parent: any, dress: any?)
 	local model = rbx.Instance.new("Model")
 	model.Name, model.ModelStreamingMode = zone.id, rbx.Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("Zone", zone.id)
@@ -66,6 +68,15 @@ function ZoneWorld.island(config: any, zone: any, rbx: any, MapKit: any, parent:
 	pedestal:SetAttribute("Egg", zone.biome) -- its biome's egg table (Rules.eggFor)
 	local shell = block(rbx, model, "Egg", v(4, 5, 4), side * at(0, 6.5, 0), Theme.base.premium)
 	shell.Shape = rbx.Enum.PartType.Ball
+	local egg = side.Position - v(zone.x, top, zone.z)
+	local reserved = { { 0, 0 }, { rim.X - zone.x, rim.Z - zone.z }, { egg.X, egg.Z } }
+	if dress then -- its theme's kit (ZoneKit), stood by World's own prop builders
+		for _, prop in ZoneKit.plan(config, zone, MapKit, r, reserved) do
+			local base = at(zone.x + prop.x, top, zone.z + prop.z)
+			local turn = rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
+			dress[prop.prop](model, base * turn, prop.scale)
+		end
+	end
 	if zone.landmark then -- a spire a long way off reads as a boss island
 		local spire = block(rbx, model, "Spire", v(10, 90, 10), at(zone.x, top + 45, zone.z), hue)
 		spire.Material, spire.CanCollide = rbx.Enum.Material.Neon, false
@@ -80,14 +91,14 @@ end
 -- The SkyZones folder in `parent`. ensure(top) builds the generated zones from top - BEHIND
 -- to top + AHEAD not built yet (none at or before the spec's last) and returns how many are
 -- built; landing(id) builds that one zone if it must and returns its Landing CFrame.
-function ZoneWorld.start(config: any, rbx: any, MapKit: any, parent: any): any
+function ZoneWorld.start(config: any, rbx: any, MapKit: any, parent: any, dress: any?): any
 	local root = rbx.Instance.new("Folder")
 	root.Name, root.Parent = "SkyZones", parent
 	local built, made, count = {}, 0, #config.zones
 	local function build(n: number): any
 		if not built[n] then
 			local zone = ZoneGen.zone(config, n) :: any
-			built[n], made = ZoneWorld.island(config, zone, rbx, MapKit, root), made + 1
+			built[n], made = ZoneWorld.island(config, zone, rbx, MapKit, root, dress), made + 1
 		end
 		return built[n]
 	end

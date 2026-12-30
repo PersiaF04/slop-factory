@@ -20,10 +20,14 @@ return function(t)
 	end)
 
 	t.test("init.server wires each step once, server-side", function()
-		local source = fs.readFile("templates/simulator/src/server/init.server.luau")
+		-- init.server and the blocks the #1756 split moved out of it (hatching, the join flow).
+		local source = ""
+		for _, file in { "init.server", "HatchServer", "JoinServer" } do
+			source ..= fs.readFile(`templates/simulator/src/server/{file}.luau`)
+		end
 		for _, name in Funnel.STEPS do
-			local _, sites =
-				string.gsub(source, `Funnel%).step%(analytics, player, %w+, "{name}"%)`, "")
+			local pattern = `Funnel%)?%.step%(%w*%.?analytics, player, %w+, "{name}"%)`
+			local _, sites = string.gsub(source, pattern, "")
 			t.expect(sites == 1, `{name}: {sites} wire sites`)
 		end
 	end)
