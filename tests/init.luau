@@ -49,6 +49,7 @@ local SPECS = {
 	KiteRushStore = require("./KiteRushStore.spec"),
 	KiteRushStoreLocales = require("./KiteRushStoreLocales.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
+	UiCritterEquip = require("./UiCritterEquip.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiCodeTicket = require("./UiCodeTicket.spec"),
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
