@@ -2426,6 +2426,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"catch",
 			"pinata",
 			"raid",
+			"nudge", -- a server's one-time hint (the gate-stall hatch nudge, #1756)
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
@@ -2677,8 +2678,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end)
 		-- Session summary (#295 part 20): what this session earned and the gap to the next zone or
 		-- rebirth, one tap away whenever the player pauses; tap again to close.
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
@@ -3991,7 +3990,7 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
 		else Rules.HOOK_TEXT.away
 	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
-	return note(kind, text, nil, 6)
+	return note(kind, kind == "nudge" and (...) or text, nil, kind == "nudge" and amount or 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index, the daily streak and Codes, each counting
@@ -4110,8 +4109,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsCard = access.root
