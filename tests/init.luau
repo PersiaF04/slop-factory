@@ -655,10 +655,10 @@ local SPECS = {
 
 -- CI timing guard (#1756): report each spec's runtime and fail the run when one
 -- spec exceeds MAX_SPEC_SECONDS, so a hung or runaway spec can't creep in unnoticed.
--- 90 s ≈ 1.5x the measured slowest spec (Cast ~57 s: a 300-seed property loop over
--- the IP guard's edit-distance check). Cutting those seeds would weaken the test;
--- trimming the cap below ~60 s would flake on slower CI machines.
-local MAX_SPEC_SECONDS = 90
+-- 30 s ≈ 1.5x-2.5x the measured slowest spec (Sim 12-21 s across runs; Cast
+-- dropped from ~57 s to <1 s after memoizing the IP guard's per-run blocklist
+-- matches). Trimming the cap lower would flake on slower CI machines.
+local MAX_SPEC_SECONDS = 30
 
 local passed, failed = 0, 0
 
