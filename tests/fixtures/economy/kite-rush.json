@@ -22,36 +22,36 @@
         },
         {
           "balances": [
-            42387,
+            0,
             72,
             0,
             0,
             0
           ],
           "day": 2,
-          "rebirths": 21
+          "rebirths": 22
         },
         {
           "balances": [
-            199236,
+            139827,
             108,
             0,
             0,
             0
           ],
           "day": 3,
-          "rebirths": 35
+          "rebirths": 38
         },
         {
           "balances": [
-            233475,
+            287715,
             144,
             0,
             0,
             0
           ],
           "day": 4,
-          "rebirths": 52
+          "rebirths": 57
         },
         {
           "balances": [
@@ -62,37 +62,37 @@
             0
           ],
           "day": 5,
-          "rebirths": 69
+          "rebirths": 72
         },
         {
           "balances": [
-            0,
+            3507507,
             216,
             0,
             0,
             0
           ],
           "day": 6,
-          "rebirths": 81
+          "rebirths": 83
         },
         {
           "balances": [
-            4680627,
+            6282627,
             252,
             0,
             0,
             0
           ],
           "day": 7,
-          "rebirths": 94
+          "rebirths": 97
         }
       ],
-      "hatched": 317,
+      "hatched": 314,
       "nudged": {
         "at": 600,
         "day": 1
       },
-      "rebirths": 94,
+      "rebirths": 97,
       "streakPet": "sunday_sunkite",
       "unlocks": [
         {
@@ -108,7 +108,7 @@
           "zone": "canopy"
         },
         {
-          "day": 7,
+          "day": 6,
           "zone": "reef"
         }
       ]
@@ -117,51 +117,51 @@
       "days": [
         {
           "balances": [
-            0,
+            12195,
             36,
             0,
             0,
             0
           ],
           "day": 1,
-          "rebirths": 15
+          "rebirths": 14
         },
         {
           "balances": [
-            68595,
+            65715,
             72,
             0,
             0,
             0
           ],
           "day": 2,
-          "rebirths": 34
+          "rebirths": 33
         },
         {
           "balances": [
-            233475,
+            173715,
             108,
             0,
             0,
             0
           ],
           "day": 3,
-          "rebirths": 52
+          "rebirths": 53
         },
         {
           "balances": [
-            1221934,
+            0,
             144,
             0,
             0,
             0
           ],
           "day": 4,
-          "rebirths": 67
+          "rebirths": 68
         },
         {
           "balances": [
-            750195,
+            1435827,
             180,
             0,
             0,
@@ -172,7 +172,7 @@
         },
         {
           "balances": [
-            2520435,
+            5545107,
             216,
             0,
             0,
@@ -183,7 +183,7 @@
         },
         {
           "balances": [
-            9138147,
+            6289347,
             252,
             0,
             0,

@@ -1324,11 +1324,11 @@ return {
 				reward = { spin = 1 },
 			},
 			{
-				at = 23,
+				at = 25,
 				reward = { amount = 10, currency = "Gems" },
 			},
 			{
-				at = 26,
+				at = 27,
 				reward = { boost = "breeze", minutes = 15 },
 			},
 			{

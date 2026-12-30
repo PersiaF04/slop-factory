@@ -329,8 +329,8 @@ playtime:
     - { at: 15, reward: { boost: luck, minutes: 10 } }
     - { at: 17, reward: { trains: 500 } }
     - { at: 20, reward: { spin: 1 } }
-    - { at: 23, reward: { currency: Gems, amount: 10 } }
-    - { at: 26, reward: { boost: breeze, minutes: 15 } }
+    - { at: 25, reward: { currency: Gems, amount: 10 } }
+    - { at: 27, reward: { boost: breeze, minutes: 15 } }
     - { at: 30, reward: { pet: giftwrap_gecko } }
 # Spawn perks (#888): touch the glowing orb on the spawn pad for 5 minutes of 2x Breeze (again
 # every 15); the potion stand pours a free 5-minute 2x Luck, then refills for 5 Gems.
