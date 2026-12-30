@@ -21,12 +21,16 @@ export type Deps = {
 function DefencePrompts.new(d: Deps)
 	local on, hidden = false, {} :: { [ProximityPrompt]: boolean }
 	local function hide(inst: Instance)
-		if not (on and inst:IsA("ProximityPrompt") and inst.Enabled) then
+		if not (on and inst:IsA("ProximityPrompt")) then
+			return
+		end
+		local prompt = inst :: ProximityPrompt
+		if not prompt.Enabled then
 			return
 		end
 		local arena = d.arena()
-		if not (arena and inst:IsDescendantOf(arena)) then
-			inst.Enabled, hidden[inst] = false, true
+		if not (arena and prompt:IsDescendantOf(arena)) then
+			prompt.Enabled, hidden[prompt] = false, true
 		end
 	end
 	local function check()
