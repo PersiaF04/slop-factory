@@ -658,6 +658,7 @@ local SPECS = {
 	ConnLeaks = require("./ConnLeaks.spec"),
 	Teleport = require("./Teleport.spec"),
 	PerFrame = require("./PerFrame.spec"),
+	ServerFrame = require("./ServerFrame.spec"),
 	SpecRegistry = require("./SpecRegistry.spec"),
 }
 
