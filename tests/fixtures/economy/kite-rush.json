@@ -1,0 +1,304 @@
+{
+  "currencies": [
+    "Breeze",
+    "Gems",
+    "Static",
+    "Shards",
+    "Spice"
+  ],
+  "profiles": {
+    "floor": {
+      "days": [
+        {
+          "balances": [
+            7635,
+            36,
+            0,
+            0,
+            0
+          ],
+          "day": 1,
+          "rebirths": 8
+        },
+        {
+          "balances": [
+            42387,
+            72,
+            0,
+            0,
+            0
+          ],
+          "day": 2,
+          "rebirths": 21
+        },
+        {
+          "balances": [
+            199236,
+            108,
+            0,
+            0,
+            0
+          ],
+          "day": 3,
+          "rebirths": 35
+        },
+        {
+          "balances": [
+            233475,
+            144,
+            0,
+            0,
+            0
+          ],
+          "day": 4,
+          "rebirths": 52
+        },
+        {
+          "balances": [
+            0,
+            180,
+            0,
+            0,
+            0
+          ],
+          "day": 5,
+          "rebirths": 69
+        },
+        {
+          "balances": [
+            0,
+            216,
+            0,
+            0,
+            0
+          ],
+          "day": 6,
+          "rebirths": 81
+        },
+        {
+          "balances": [
+            4680627,
+            252,
+            0,
+            0,
+            0
+          ],
+          "day": 7,
+          "rebirths": 94
+        }
+      ],
+      "hatched": 317,
+      "nudged": {
+        "at": 600,
+        "day": 1
+      },
+      "rebirths": 94,
+      "streakPet": "sunday_sunkite",
+      "unlocks": [
+        {
+          "day": 1,
+          "zone": "cliffs"
+        },
+        {
+          "day": 1,
+          "zone": "peak"
+        },
+        {
+          "day": 4,
+          "zone": "canopy"
+        },
+        {
+          "day": 7,
+          "zone": "reef"
+        }
+      ]
+    },
+    "hatching": {
+      "days": [
+        {
+          "balances": [
+            0,
+            36,
+            0,
+            0,
+            0
+          ],
+          "day": 1,
+          "rebirths": 15
+        },
+        {
+          "balances": [
+            68595,
+            72,
+            0,
+            0,
+            0
+          ],
+          "day": 2,
+          "rebirths": 34
+        },
+        {
+          "balances": [
+            233475,
+            108,
+            0,
+            0,
+            0
+          ],
+          "day": 3,
+          "rebirths": 52
+        },
+        {
+          "balances": [
+            1221934,
+            144,
+            0,
+            0,
+            0
+          ],
+          "day": 4,
+          "rebirths": 67
+        },
+        {
+          "balances": [
+            750195,
+            180,
+            0,
+            0,
+            0
+          ],
+          "day": 5,
+          "rebirths": 80
+        },
+        {
+          "balances": [
+            2520435,
+            216,
+            0,
+            0,
+            0
+          ],
+          "day": 6,
+          "rebirths": 94
+        },
+        {
+          "balances": [
+            9138147,
+            252,
+            0,
+            0,
+            0
+          ],
+          "day": 7,
+          "rebirths": 106
+        }
+      ],
+      "hatched": 314,
+      "rebirths": 106,
+      "streakPet": "sunday_sunkite",
+      "unlocks": [
+        {
+          "day": 1,
+          "zone": "cliffs"
+        },
+        {
+          "day": 1,
+          "zone": "peak"
+        },
+        {
+          "day": 3,
+          "zone": "canopy"
+        },
+        {
+          "day": 6,
+          "zone": "reef"
+        }
+      ]
+    },
+    "idle": {
+      "days": [
+        {
+          "balances": [
+            1340,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 1,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            8440,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 2,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            16040,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 3,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            23640,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 4,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            31740,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 5,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            39840,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 6,
+          "rebirths": 0
+        },
+        {
+          "balances": [
+            48940,
+            0,
+            0,
+            0,
+            0
+          ],
+          "day": 7,
+          "rebirths": 0
+        }
+      ],
+      "hatched": 0,
+      "rebirths": 0,
+      "streakPet": "sunday_sunkite",
+      "unlocks": {}
+    }
+  }
+}

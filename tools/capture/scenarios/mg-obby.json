@@ -1,0 +1,7 @@
+{
+	"title": "Sky Obby entry",
+	"setup": [
+		{"name": "Go obby", "datamodel": "Client", "luau": "return go(\"obby\")"}
+	],
+	"wait": 3
+}

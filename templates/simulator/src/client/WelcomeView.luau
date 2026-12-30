@@ -64,7 +64,7 @@ function WelcomeView.card(env: any)
 	return card
 end
 
-function WelcomeView.mount(env: any)
+function WelcomeView.mount(env: any): any
 	local remotes, pills, sfx = env.remotes, env.pills, env.sfx
 	local currency = Config.train.currency
 	local card = WelcomeView.card(env) -- built hidden on the Panels layer
@@ -112,6 +112,7 @@ function WelcomeView.mount(env: any)
 			sfx.play("levelUp")
 		end
 	end
+	return card -- init adds its root to roots, so PadNav lands on Claim
 end
 
 return WelcomeView
