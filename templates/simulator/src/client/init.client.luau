@@ -3834,47 +3834,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 end
 do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
 	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
-	local Tokens = require(ReplicatedStorage.Simulator.Theme)
-	local phone = Device.read().smallScreen
-	local card = require(script.ui.WelcomeCard).new({
-		rbx = env.rbx,
-		motion = motion,
-		fx = env.fx,
-		delay = task.delay,
-		connect = function(target, fn)
-			return target.Activated:Connect(fn)
-		end,
-		panel = function(title: string)
-			local assets = (Config :: any).assets
-			return PaperPanel.new(
-				{ rbx = env.rbx, theme = Tokens, close = Rules.HUD_TEXT.close, phone = phone },
-				{ title = title, image = assets and assets.paperPanel }
-			)
-		end,
-		counter = function()
-			return Counter.new({
-				rbx = env.rbx,
-				motion = motion,
-				theme = Tokens,
-				abbreviate = Rules.abbreviate,
-				phone = phone,
-				icon = function(name: string)
-					local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
-					return require(script.ui.IconArt).new(
-						{ rbx = env.rbx, motion = motion, theme = Tokens },
-						art
-					)
-				end,
-			}, { currency = currency })
-		end,
-		parts = require(script.ui.WelcomeParts).new({
-			rbx = env.rbx,
-			theme = Tokens,
-			phone = phone,
-		}),
-	}, { theme = Tokens, rules = WelcomeBack })
+	local card = require(script.WelcomeView).card(env) -- built hidden on the Panels layer
 	roots.welcome, card.root.Parent = card.root, layers.get("Panels") -- PadNav selects the claim
-	Fit.apply(card.root, Slots.welcome)
 	local _, passName = WelcomeBack.doublePass(Config)
 	local function bindClaim(claim: () -> ())
 		Actions.bind(ContextActionService, "WelcomeClaim", {
