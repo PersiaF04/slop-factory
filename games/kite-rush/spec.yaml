@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: every rebirth multiplies every gust again }
-saveVersion: 10 # v10: the Sky Race's best laps per track (data.raceLaps, #1756); v6-v10 only add defaults
+saveVersion: 11 # v11: per-zone first arrivals (data.zoneVisits); v10: the Sky Race's best laps per track (data.raceLaps, #1756); v6-v11 only add defaults
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
 # Streaming (#1569): a 1,024-stud window per player with a 256-stud floor under memory

@@ -10,10 +10,11 @@ local Tour = if game
 
 local ZonesServer = {}
 
--- ctx: Config, rules, remote (the guarded intent helper), economy, analytics, mapped (the
--- CollectionService tag lookup), artWorld, markers (the dressing's zero-arg getter),
--- progress (questProgress), onboarding, perkOf, zoneOf (the live per-player zone table),
--- skyZones (ZoneWorld's generated islands, with gen = ZoneGen and arg, the zone id check).
+-- ctx: Config, rules, remote (the guarded intent helper), remotes (the folder), economy,
+-- analytics, mapped (the CollectionService tag lookup), artWorld, markers (the dressing's
+-- zero-arg getter), progress (questProgress), onboarding, perkOf, zoneOf (the live
+-- per-player zone table), skyZones (ZoneWorld's generated islands, with gen = ZoneGen and
+-- arg, the zone id check).
 -- Returns { ids, enter }.
 function ZonesServer.start(ctx: any)
 	local Config, Rules, remote = ctx.Config, ctx.rules, ctx.remote
@@ -23,6 +24,9 @@ function ZonesServer.start(ctx: any)
 	for _, zone in Config.zones do
 		table.insert(zoneIds, zone.id)
 	end
+	-- First zone arrivals (#1756): a server push, not an intent — the client's name card.
+	local arrival = Instance.new("RemoteEvent")
+	arrival.Name, arrival.Parent = "ZoneArrival", ctx.remotes
 
 	remote("UnlockZone", { skyZones.arg }, function(player, data, zoneId)
 		if Rules.unlockZone(Config, economy, player, data, zoneId) then
@@ -52,6 +56,9 @@ function ZonesServer.start(ctx: any)
 			ctx.zoneOf[player] = zoneId
 			player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
 			character:PivotTo(landing + Vector3.new(0, 5, 0))
+			if Rules.visitZone(data, zoneId) then -- first arrival: the client's name card (#1756)
+				arrival:FireClient(player, zoneId)
+			end
 			return true
 		end
 		return false
