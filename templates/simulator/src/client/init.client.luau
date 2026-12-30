@@ -3934,7 +3934,7 @@ do -- the #1187 welcome-back card: the held away pay counts up, claimed with one
 			phone = phone,
 		}),
 	}, { theme = Tokens, rules = WelcomeBack })
-	card.root.Parent = layers.get("Panels")
+	roots.welcome, card.root.Parent = card.root, layers.get("Panels") -- PadNav selects the claim
 	Fit.apply(card.root, Slots.welcome)
 	local _, passName = WelcomeBack.doublePass(Config)
 	local function bindClaim(claim: () -> ())
