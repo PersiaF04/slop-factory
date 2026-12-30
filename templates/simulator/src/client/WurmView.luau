@@ -2,7 +2,8 @@
 -- The Mega-Wurm on screen (#1017): each client builds the goofy-eyed sand-wurm locally (a big
 -- golden head with googly eyes and glowing blue pupils, a trailing body, four glowing blue rings
 -- orbiting its head) and moves it every frame along WurmPath, the same seeded path the server
--- checks ring passes against, so nothing replicates per frame. Shown only while it erupts.
+-- checks ring passes against, so nothing replicates per frame. Shown only while it erupts; a
+-- sand ripple marks where it will breach next.
 -- A game with its own Wurm meshes (games/<slug>/assets/WurmMeshes: Head, Segment) gets the
 -- armoured sandstone head and plated body rings instead of the balls (#1164).
 local WurmView = {}
@@ -15,6 +16,7 @@ WurmView.RING_BEADS = 16
 WurmView.BEAD = 2.4 -- studs across; the pulse swells it by up to PULSE
 WurmView.PULSE = 0.3
 WurmView.FLINCH = 0.35 -- seconds the head jerks back after a hit
+WurmView.RIPPLE = 36 -- studs across the sand ripple grows to just before a breach
 
 export type Deps = {
 	rbx: any, -- Instance/Vector3/CFrame/Color3/Enum
@@ -114,8 +116,16 @@ function WurmView.new(deps: Deps)
 	spark.LightEmission, spark.Speed = 1, rbx.NumberRange.new(12, 24)
 	spark.Lifetime, spark.SpreadAngle = rbx.NumberRange.new(0.4, 0.8), rbx.Vector2.new(180, 180)
 	spark.Size = rbx.NumberSequence.new(1.2, 0)
+	-- The telegraph (#1164): a sand ripple on the spot it will breach, widening to RIPPLE
+	-- studs across as the moment nears; gone once the head is out.
+	local ripple = rbx.Instance.new("Part")
+	ripple.Name, ripple.Shape = "Ripple", rbx.Enum.PartType.Cylinder
+	ripple.Anchored, ripple.CanCollide, ripple.CanQuery, ripple.CanTouch = true, false, false, false
+	ripple.Color, ripple.Material =
+		rbx.Color3.fromRGB(GOLD[1], GOLD[2], GOLD[3]), rbx.Enum.Material.Sand
+	ripple.Transparency = 0.25
 	local nearestHoop, flinchUntil = hoops[1], -math.huge
-	local self = { model = model, hoops = hoops, glow = glow, head = head }
+	local self = { model = model, hoops = hoops, glow = glow, head = head, ripple = ripple }
 	function self.burst(now: number): any
 		flinchUntil = now + WurmView.FLINCH
 		spark.Parent = nearestHoop and nearestHoop:FindFirstChild("Ring") or head
@@ -131,6 +141,14 @@ function WurmView.new(deps: Deps)
 		local seed = math.floor(now) // deps.every
 		local function at(p: any): any
 			return rbx.CFrame.new(p.X, p.Y, p.Z)
+		end
+		local lurk = path.ripple(seed, now)
+		ripple.Parent = if lurk then model else nil
+		if lurk then -- a flat disc: the cylinder's axis turned upright
+			local d = WurmView.RIPPLE * (0.3 + 0.7 * lurk.t)
+			ripple.Size = v(0.6, d, d)
+			ripple.CFrame = rbx.CFrame.new(lurk.X, lurk.Y + 0.3, lurk.Z)
+				* rbx.CFrame.Angles(0, 0, math.pi / 2)
 		end
 		local h = path.head(seed, now)
 		local ahead = path.head(seed, now + 0.1)

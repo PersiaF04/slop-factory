@@ -5,9 +5,13 @@
 -- inside STAGGER_WINDOW stagger it, exposing its plate for STAGGER_FOR seconds: plate hits deal
 -- PLATE damage, not 1. The team's grade is a damage-free bar drained by knocks. Pure: the server
 -- (Wurm.luau), the client (WurmView) and specs all read it, on WurmPath's shared clock.
+local WurmPath = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.WurmPath)
+	else require("./WurmPath")
+
 local WurmFight = {}
 
-WurmFight.SURFACE = 20 -- head height (studs) at which it breaks the dunes
+WurmFight.SURFACE = 0 -- the head's height over the sand (WurmPath.floor) where it breaks through
 WurmFight.TELL = 2 -- seconds of dust plume before a breach
 WurmFight.BREACH_RADIUS = 14 -- studs round the breach a glider is knocked in
 WurmFight.BREACH_HIT = 0.6 -- seconds after surfacing the breach still knocks
@@ -18,19 +22,22 @@ WurmFight.PLATE = 5 -- damage a plate hit deals (a ring pass deals 1)
 WurmFight.KNOCKS_PER = 2 -- knocks per raider the damage-free bar absorbs
 WurmFight.STARS = { 0.33, 0.66 } -- bar left for 2 and 3 stars on a win
 
--- Breaches between `from` and `to`: the moments the head rises through SURFACE, sampled every
+-- Breaches between `from` and `to`: the moments the head rises through the sand, sampled every
 -- `step` seconds (default 0.1), each { at, x, z, tell = at - TELL }. `head(t)` is WurmPath.head
 -- bound to the eruption's seed.
 function WurmFight.breaches(head: (number) -> any, from: number, to: number, step: number?): { any }
 	local dt, out = step or 0.1, {}
-	local prev = head(from).Y
+	local function over(p: any): number
+		return p.Y - WurmPath.floor(p.X, p.Z)
+	end
+	local prev = over(head(from))
 	local t = from + dt
 	while t <= to do
 		local p = head(t)
-		if prev < WurmFight.SURFACE and p.Y >= WurmFight.SURFACE then
+		if prev < WurmFight.SURFACE and over(p) >= WurmFight.SURFACE then
 			table.insert(out, { at = t, x = p.X, z = p.Z, tell = t - WurmFight.TELL })
 		end
-		prev, t = p.Y, t + dt
+		prev, t = over(p), t + dt
 	end
 	return out
 end

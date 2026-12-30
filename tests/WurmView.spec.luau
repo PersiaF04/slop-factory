@@ -164,4 +164,23 @@ return function(t)
 		local off = seg1.CFrame.RightVector - want1.RightVector
 		t.expect(off.Magnitude < 1e-3, "ring 1's barrel points along the path at the head")
 	end)
+	t.test("a sand ripple marks the next breach until the head breaks through", function()
+		local view = WurmView.new({
+			rbx = roblox,
+			path = WurmPath,
+			into = roblox.Instance.new("Folder"),
+			every = 1800,
+			rings = 4,
+			reach = 8,
+		})
+		local dive = 1800 * 7 // WurmPath.DIVE * WurmPath.DIVE + WurmPath.DIVE -- a dive's start
+		view.step(dive + 1, true)
+		local ripple, want = view.model:FindFirstChild("Ripple"), WurmPath.ripple(7, dive + 1)
+		t.expect(ripple and want, "the ripple shows while it lurks")
+		local at = ripple.CFrame.Position
+		t.expect(math.abs(at.X - want.X) + math.abs(at.Z - want.Z) < 1e-3, "over the breach")
+		t.expect(math.abs(at.Y - want.Y) < 1, "on the sand")
+		view.step(dive + WurmPath.DIVE / 2, true) -- mid-arc: out of the sand
+		t.expect(view.model:FindFirstChild("Ripple") == nil, "gone once it's out")
+	end)
 end

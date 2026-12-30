@@ -2,6 +2,10 @@
 local F = require("../templates/simulator/src/shared/WurmFight")
 local Path = require("../templates/simulator/src/shared/WurmPath")
 
+local function over(p: any): number -- height over the bowl's sand
+	return p.Y - Path.floor(p.X, p.Z)
+end
+
 return function(t)
 	t.test(
 		"every breach on the real path is told TELL seconds ahead, rising through the dunes",
@@ -13,8 +17,8 @@ return function(t)
 			t.expect(#list >= 3, `a two-minute eruption breaches more than twice ({#list})`)
 			for _, b in list do
 				t.expect(
-					head(b.at - 0.1).Y < F.SURFACE and head(b.at).Y >= F.SURFACE,
-					"rising through"
+					over(head(b.at - 0.1)) < F.SURFACE and over(head(b.at)) >= F.SURFACE,
+					"rising through the sand"
 				)
 				t.expect(b.tell == b.at - F.TELL, "the plume leads it")
 			end
