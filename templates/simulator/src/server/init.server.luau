@@ -509,15 +509,21 @@ local function gainOf(player: Player, data: any, combo: number?): number
 end
 
 -- A hop to another place in the experience. TeleportAsync takes a list of players, and a
--- refused or failed hop must never break the remote or prompt that asked for it.
-local function teleport(placeId: number, player: Player)
-	local ok, err = pcall(function()
-		game:GetService("TeleportService"):TeleportAsync(placeId, { player })
-	end)
-	if not ok then
-		warn(`teleport to {placeId} failed: {err}`)
-	end
-end
+-- refused or failed hop must never break the remote or prompt that asked for it: Teleport
+-- retries with a doubling wait, then the Hooks "nudge" tells the player it fell short.
+-- `hooks` is made here, ahead of the AFK and dune early returns: every place's hops home
+-- ride the same path, so the remote has to exist in each of them (#1756).
+local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
+hooks.Name, hooks.Parent = "Hooks", remotes
+
+local teleport = require(script.Teleport).new({
+	service = game:GetService("TeleportService"),
+	wait = task.wait,
+	warn = warn,
+	notice = function(player, text, seconds)
+		hooks:FireClient(player, "nudge", seconds, text)
+	end,
+})
 
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
 -- island instead — the main game's remotes, world and tick loop all stay off.
@@ -749,9 +755,6 @@ if Config.train.gust then
 	end)
 end
 
-local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
-hooks.Name = "Hooks"
-hooks.Parent = remotes
 -- The welcome-back card (#1187): the away pay held for a claim, then paid once.
 local welcome = WelcomeHold.start({
 	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
