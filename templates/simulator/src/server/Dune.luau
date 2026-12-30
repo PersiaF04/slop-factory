@@ -23,6 +23,7 @@ export type Deps = {
 	terrain: any?, -- workspace.Terrain: the desert's ground (nil in specs: no Terrain fills)
 	lighting: any,
 	chosen: any?, -- ReplicatedStorage.ChosenMeshes.DesertChosen when the game ships it
+	meshApi: any?, -- AssetService + Content for rebuilding Rojo meshes with their real MeshSize
 	players: any, -- the Players service
 	saves: any,
 	economy: any,
@@ -55,7 +56,8 @@ export type Deps = {
 function Dune.start(deps: Deps): any
 	local config, rbx = deps.config, deps.rbx
 	local event = config.event
-	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting, deps.terrain, deps.chosen)
+	local world =
+		DuneWorld.build(rbx, deps.workspace, deps.lighting, deps.terrain, deps.chosen, deps.meshApi)
 	local quests = DuneQuests.start({
 		config = config,
 		rules = deps.rules,

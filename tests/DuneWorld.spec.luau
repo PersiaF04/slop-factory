@@ -336,21 +336,38 @@ return function(t)
 		do
 			local piece = roblox.Instance.new("MeshPart")
 			piece.Name, piece.Anchored, piece.CanCollide = row[1], false, true
+			piece.MeshId = "rbxassetid://123"
 			piece.Size = roblox.Vector3.new(1, row[5], 1)
 			piece.CFrame = roblox.CFrame.new(row[2], row[3], row[4])
 			piece.Parent = source
 			parts[row[1]] = piece
 		end
+		local rebuilds = 0
+		local meshApi = {
+			assets = {
+				CreateMeshPartAsync = function()
+					rebuilds += 1
+					return roblox.Instance.new("MeshPart")
+				end,
+			},
+			content = {
+				fromUri = function(id)
+					return id
+				end,
+			},
+		}
 		local world = DuneWorld.build(
 			roblox,
 			game:GetService("Workspace"),
 			game:GetService("Lighting"),
 			nil,
-			source
+			source,
+			meshApi
 		)
 		local holder = world.npc.Parent
 		local rig = holder and holder:FindFirstChild("BlenderChosen")
 		t.expect(rig ~= nil and rig ~= source, "the shipped model cloned")
+		t.expect(rebuilds == 4, "every Rojo mesh rebuilt before placement")
 		t.expect(holder:FindFirstChild("Robe") == nil, "no block figure beside the rig")
 		t.expect(world.npc.Name == "ChosenRoot" and world.npc.CanCollide, "the prompt root")
 		local head, eyes = rig:FindFirstChild("Head"), rig:FindFirstChild("Eyes")
