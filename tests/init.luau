@@ -82,6 +82,7 @@ local SPECS = {
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	Funnel = require("./Funnel.spec"),
+	TutorFunnel = require("./TutorFunnel.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
 	SaveSafety = require("./SaveSafety.spec"),
