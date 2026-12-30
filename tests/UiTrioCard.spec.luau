@@ -37,6 +37,7 @@ return function(t)
 			end,
 		})
 		t.expect(card.root.Name == "TrioCard", "root")
+		t.expect(not card.root.Visible, "a new card stays hidden before its first sync")
 		card.sync(nil, 0)
 		t.expect(not card.root.Visible, "hidden until the server's view lands")
 		card.sync(view(0, true), 0)
