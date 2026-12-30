@@ -246,9 +246,10 @@ return function(t)
 		for kind, mesh in StarfallDrops.MESH do
 			local body = StarfallDrops.build(kind, rbx, meshes, tokens)
 			t.expect(
-				#body.parts == 1 and asked[#asked] == mesh,
-				`{kind}: one mesh part, from {mesh}`
+				#body.parts == 2 and asked[#asked] == mesh,
+				`{kind}: mesh plus a visible core, from {mesh}`
 			)
+			t.expect(body.parts[2].part.Name == "VisibleCore", `{kind}: the fallback core draws`)
 			t.expect(
 				body.ring.Color == rbx.Color3.fromHex(tokens[StarfallDrops.TONE[kind]]),
 				`{kind} ring tone`

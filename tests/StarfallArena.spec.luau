@@ -27,8 +27,13 @@ local function fakeRbx()
 				return new()
 			end,
 		},
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { r, g, b }
+			end,
+		},
 		Enum = {
-			PartType = { Cylinder = "Cylinder" },
+			PartType = { Cylinder = "Cylinder", Ball = "Ball" },
 			ModelStreamingMode = { Persistent = "Persistent" },
 		},
 		Instance = {
@@ -83,10 +88,14 @@ return function(t)
 			"pivoted to AT"
 		)
 		local count = {}
+		local collision =
+			{ Floor = true, Slope = true, Wall = true, StarfallVent = true, CatchSpawn = true }
 		for _, i in made do
 			if i.ClassName == "Part" then
 				count[i.Name] = (count[i.Name] or 0) + 1
-				t.expect(i.Anchored and i.Transparency == 1, `{i.Name} invisible, anchored`)
+				if collision[i.Name] then
+					t.expect(i.Anchored and i.Transparency == 1, `{i.Name} invisible, anchored`)
+				end
 			end
 		end
 		t.expect(
@@ -95,6 +104,20 @@ return function(t)
 		)
 		t.expect(scaled == A.SCALE and A.SCALE >= 1.75, "the meshes scale up (>= 3x the area)")
 		t.expect(count.StarfallVent == 8 and count.CatchSpawn == 1, "vents and spawn")
+		local bands, clouds, glows = 0, 0, 0
+		for _, i in made do
+			if string.match(i.Name or "", "^ScaleBand") then
+				bands += 1
+				t.expect(i.Transparency < 1 and not i.CanCollide, "a visible non-blocking band")
+			elseif string.match(i.Name or "", "^RimCloud") then
+				clouds += 1
+			elseif string.match(i.Name or "", "^VentGlow") then
+				glows += 1
+				t.expect(i.Transparency < 1 and not i.CanCollide, "a visible lift column")
+			end
+		end
+		t.expect(bands == 4 and clouds == 16 and glows == 8, "the bowl is dressed")
+		t.expect(count.SpawnRing == 1 and count.SpawnStar == 1, "the spawn reads as a gate")
 		t.expect(#copies == 4 and copies[1].Parent == bowl, "the inner ring clones the vent mesh")
 		for _, i in made do
 			if i.Name == "StarfallVent" then

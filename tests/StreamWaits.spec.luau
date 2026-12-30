@@ -153,6 +153,18 @@ return function(t)
 		t.expect(sim.persistent.Race and sim.persistent.Plaza, "Race and Plaza stream Persistent")
 	end)
 
+	t.test("the Starfall mount waits for its Persistent bowl without a startup timeout", function()
+		local source = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(source, 'workspace:WaitForChild("StarfallBowl")', 1, true) ~= nil,
+			"the mount survives a slow build or join replication"
+		)
+		t.expect(
+			string.find(source, 'workspace:WaitForChild("StarfallBowl", 60)', 1, true) == nil,
+			"no 60 s race"
+		)
+	end)
+
 	t.test("the scan catches the #1630 regression and reads both build styles", function()
 		local k = { persistent = {}, folders = {} }
 		built('local root = Instance.new("Model")\nroot.Name, root.Parent = "Race", parent\n', k)

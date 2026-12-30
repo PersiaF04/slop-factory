@@ -4078,7 +4078,7 @@ end)
 -- the catch HUD and the vent lift from the hub's "catch" Sync.
 if Rules.minigames(Config).gust then
 	task.spawn(function()
-		local bowl = workspace:WaitForChild("StarfallBowl", 60)
+		local bowl = workspace:WaitForChild("StarfallBowl")
 		if bowl then
 			require(script.StarfallMount).mount(env, remotes, bowl :: Model)
 		end

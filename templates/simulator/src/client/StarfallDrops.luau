@@ -71,6 +71,22 @@ function StarfallDrops.build(
 			glow.Color, glow.Range, glow.Brightness, glow.Parent = tone, 10, 1.4, part
 		end
 		table.insert(parts, { part = part, offset = rbx.CFrame.new() })
+		-- Mesh assets can fail to resolve in a live client while their MeshPart instance
+		-- still replicates. A small emissive core inside the mesh keeps every drop visible
+		-- without replacing the Blender silhouette when it does load.
+		local core = rbx.Instance.new("Part")
+		core.Name, core.Shape = "VisibleCore", rbx.Enum.PartType.Ball
+		core.Anchored, core.CanCollide, core.CanQuery = true, false, false
+		core.Size = v(
+			if kind == "gold" then 2.2 elseif kind == "shard" then 1.4 else 1.8,
+			if kind == "gold" then 2.2 elseif kind == "shard" then 1.4 else 1.8,
+			if kind == "gold" then 2.2 elseif kind == "shard" then 1.4 else 1.8
+		)
+		core.Color, core.Transparency, core.Parent = tone, 0.15, model
+		if rbx.Enum.Material then
+			core.Material = rbx.Enum.Material.Neon
+		end
+		table.insert(parts, { part = core, offset = rbx.CFrame.new() })
 	end
 	local specs: { { any } } = if source then {} else LOOK[kind]
 	for _, spec in specs do
