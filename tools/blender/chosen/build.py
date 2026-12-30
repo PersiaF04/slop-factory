@@ -35,8 +35,8 @@ put("Head", k.cone("Peak", at(0, 5.2, 0.4), 0.4 * S, 0.05 * S, 0.7 * S, "sand", 
 put("Head", k.ball("Face", at(0, 4.6, -0.7), 0.55 * S, "night", scale=(1.0, 0.35, 0.95)))
 put("Head", k.ring("Brim", at(0, 4.6, -0.68), 0.55 * S, 0.13 * S, "sand", rot=(90, 0, 0), scale=(1, 1.05, 1)))
 for x in (-0.2, 0.2):
-    put("Eyes", k.ball("Eye", at(x, 4.68, -0.9), 0.11 * S, "neon", scale=(1, 0.6, 1.2)))
-put("Eyes", k.cyl("Bridge", at(0, 4.68, -0.88), 0.03 * S, 0.4 * S, "night", rot=(0, 90, 0)))
+    put("Eyes", k.ball("Eye", at(x, 4.68, -1.03), 0.11 * S, "neon", scale=(1, 0.6, 1.2)))
+put("Eyes", k.cyl("Bridge", at(0, 4.68, -1.01), 0.03 * S, 0.4 * S, "night", rot=(0, 90, 0)))
 # UpperTorso: the robe's shoulders and a wound scarf with its tail down the chest.
 put("UpperTorso", k.ball("Chest", at(0, 3.25), 0.9 * S, "sand", scale=(1.15, 0.7, 0.95)))
 put("UpperTorso", k.ring("Scarf", at(0, 3.95), 0.55 * S, 0.18 * S, "teal"))
@@ -52,9 +52,9 @@ for side, s in (("Left", -1), ("Right", 1)):
     put(f"{side}LowerArm", k.cone(f"{side}Cuff", at(s * 1.32, 2.55), 0.42 * S, 0.34 * S, 0.7 * S, "sand"))
     put(f"{side}Hand", k.ball(f"{side}Palm", at(s * 1.35, 2.05), 0.24 * S, "toast", scale=(0.9, 0.8, 1.1)))
 # Staff: a bark pole in the right hand with a small diamond kite on a teal tie.
-put("Staff", k.cyl("Pole", at(1.35, 2.9), 0.09 * S, 5.4 * S, "bark"))
-put("Staff", k.cone("Kite", at(1.35, 5.75), 0.5 * S, 0.0, 0.9 * S, "orange", verts=4, rot=(90, 45, 0), scale=(1, 1, 0.25)))
-put("Staff", k.ring("Tie", at(1.35, 5.3), 0.11 * S, 0.05 * S, "teal"))
+put("Staff", k.cyl("Pole", at(1.35, 2.9, -0.25), 0.09 * S, 5.4 * S, "bark"))
+put("Staff", k.cone("Kite", at(1.35, 5.75, -0.25), 0.5 * S, 0.0, 0.9 * S, "orange", verts=4, rot=(90, 45, 0), scale=(1, 1, 0.25)))
+put("Staff", k.ring("Tie", at(1.35, 5.3, -0.25), 0.11 * S, 0.05 * S, "teal"))
 
 dg, stats = bpy.context.evaluated_depsgraph_get(), {}
 for name, objs in parts.items():
@@ -129,7 +129,8 @@ for name in parts:
                              apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y")
     st = stats[name]
     children.append({"name": name, "className": "MeshPart", "properties": {
-        "MeshId": "", "TextureID": "", "Size": st["size"], "Anchored": True, "CanCollide": False,
+        "MeshId": "", "TextureID": "rbxassetid://94895525422094", "Color": {"Color3": [1, 1, 1]},
+        "Size": st["size"], "Anchored": True, "CanCollide": False,
         "Material": {"Enum": 288 if name == "Eyes" else 272},  # Neon glows; the rest SmoothPlastic
         "CFrame": {"CFrame": {"position": st["position"], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}}})
 with open(os.path.join(OUT, "DesertChosen.model.json"), "w", newline="\n") as f:

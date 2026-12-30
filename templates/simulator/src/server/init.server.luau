@@ -432,6 +432,7 @@ if rush.inDune then
 			NumberSequence = NumberSequence,
 			NumberSequenceKeypoint = NumberSequenceKeypoint,
 			NumberRange = NumberRange,
+			RaycastParams = RaycastParams,
 			UDim2 = UDim2,
 			Enum = Enum,
 		},

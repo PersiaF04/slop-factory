@@ -35,11 +35,22 @@ return function(t)
 				`{name}: an uploaded MeshId`
 			)
 			t.expect(
+				p.TextureID == "rbxassetid://94895525422094"
+					and p.Color
+					and p.Color.Color3
+					and p.Color.Color3[1] == 1
+					and p.Color.Color3[2] == 1
+					and p.Color.Color3[3] == 1,
+				`{name}: the shared palette, untinted`
+			)
+			t.expect(
 				string.find(fs.readFile(`{DIR}/{name}.fbx`), "\137PNG", 1, true),
 				`{name}: palette`
 			)
 		end
 		t.expect(#model.children == #R15, "nothing extra")
 		t.expect(stubs.Eyes.Material.Enum == 288, "the eyes glow as Neon")
+		t.expect(stubs.Eyes.CFrame.CFrame.position[3] <= -1.4, "the eyes sit proud of the hood")
+		t.expect(stubs.Staff.CFrame.CFrame.position[3] <= -0.3, "the staff reads from the front")
 	end)
 end
