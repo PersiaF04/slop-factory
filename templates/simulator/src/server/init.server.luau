@@ -2284,25 +2284,15 @@ if spawn.spawnAt then
 	end)
 end
 
--- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
-local badgeIds: { [string]: number } = {}
-local badgeDefs: { any } = Config.badges or {}
-for _, badge in badgeDefs do
-	badgeIds[badge.id] = badge.badgeId or 0
-end
-local badges = Badges.new(badgeIds, {
-	userHasBadge = function(userId, badgeId)
-		return BadgeService:UserHasBadgeAsync(userId, badgeId)
-	end,
-	awardBadge = function(userId, badgeId)
-		return BadgeService:AwardBadgeAsync(userId, badgeId)
-	end,
-})
-local milestones = Milestones.start({
-	config = Config,
+-- Badges and milestones (#324): the award service and the achievement tracker live in
+-- MetaServer (#1756 — the register ceiling); its leave clears both per-player caches.
+local meta = require(script.MetaServer).start({
+	Config = Config,
 	saves = saves,
-	badges = badges,
-	leaderboards = { topRebirths = board },
+	badges = Badges,
+	Milestones = Milestones,
+	badgeService = BadgeService,
+	board = board,
 })
 -- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
 require(script.Unlocks).start({
@@ -2676,8 +2666,7 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	products.policy.forget(player)
-	milestones.forget(player)
-	badges.forget(player)
+	meta.leave(player)
 	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then

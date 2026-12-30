@@ -162,7 +162,10 @@ return function(t)
 
 	for _, template in WIRED do
 		t.test(`{template} server starts Milestones and serves its boards`, function()
+			-- MetaServer (#1756): the simulator's Milestones.start moved with the block.
+			local meta = `templates/{template}/src/server/MetaServer.luau`
 			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+				.. (fs.isFile(meta) and fs.readFile(meta) or "")
 			t.expect(
 				string.find(server, "Milestones.start(", 1, true) ~= nil,
 				`{template} server never calls Milestones.start`
