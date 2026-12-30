@@ -51,7 +51,7 @@ local Onboarding = require(Framework.Onboarding)
 local Quests = require(Framework.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
-local RateLimit = require(Framework.RateLimit)
+local RateLimit = require(ReplicatedStorage.Simulator.RateLimit)
 local Remote = require(Framework.Remote)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
@@ -244,13 +244,18 @@ end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 -- `schema` declares each argument (Remote.schema): a type string or a Validate check.
+-- Every bucket is keyed by UserId and forgotten on PlayerRemoving, like each per-player
+-- table at the end of this file, so a long server's buckets never outlive their players.
+local remoteLimiters: { any } = {}
 local function remote(name: string, schema: { any }, handler: (Player, any, ...any) -> ())
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
+	local limiter = RateLimit.new(5, 1 / Config.train.cooldown)
+	table.insert(remoteLimiters, limiter)
 	event.OnServerEvent:Connect(Remote.guard({
 		checks = Remote.schema(schema),
-		limiter = RateLimit.new(5, 1 / Config.train.cooldown),
+		limiter = limiter,
 		handler = function(player, ...)
 			local data = saves.get(player)
 			if data then
@@ -679,6 +684,7 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
+	require(script.Funnel).step(analytics, player, data, "FunnelTrained")
 	onboarding.rewarded(player)
 end
 
@@ -1017,6 +1023,7 @@ local function buy(
 		moments.mark("hatch", id, player)
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
+		require(script.Funnel).step(analytics, player, data, "FunnelHatched")
 		local zones = Rules.indexZones(Config, data)
 		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
 			analytics.custom(player, "IndexZoneComplete", zones)
@@ -1124,48 +1131,59 @@ end)
 
 -- Redeem codes (#843): the Codes row invokes this RemoteFunction; attempts are
 -- rate-limited even when they fail, Rules.redeem decides, the server grants.
-local redeemCode = Instance.new("RemoteFunction")
-redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
-local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
-local codeText = Text.new()
-redeemCode.OnServerInvoke = function(player, input)
-	local data = saves.get(player)
-	if not data or not codeLimit:allow(player) then
-		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
-	end
-	local result = Rules.redeem(Config, data, input, os.time())
-	local reward = result.reward
-	if result.ok and reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
-		)
-		local balance = economy:balance(data, reward.currency)
-		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
-	elseif result.ok then
-		inventory:add(data, reward.pet)
-		inventorySync:FireClient(player, data.inventory)
-	end
-	local shown = nil
-	if result.ok then
-		analytics.custom(player, "CodeRedeemed", 1)
-		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and text ~= "" then
-			result.message, shown = `{text} accepted!`, text
+do -- scoped: frees top-level locals (Luau allows 200)
+	local redeemCode = Instance.new("RemoteFunction")
+	redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
+	local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
+	table.insert(remoteLimiters, codeLimit)
+	local codeText = Text.new()
+	redeemCode.OnServerInvoke = function(player, input)
+		local data = saves.get(player)
+		if not data or not codeLimit:allow(player.UserId) then
+			return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 		end
-	else
-		analytics.custom(player, "CodeRejected", 1)
+		-- A RemoteFunction's argument has no Remote.schema; bound it before Rules.redeem and the
+		-- chat filter see it (CodeDesk.MAX_LEN is a typed code's longest form).
+		if
+			type(input) ~= "string"
+			or #input > require(ReplicatedStorage.Simulator.CodeDesk).MAX_LEN
+		then
+			return { ok = false, kind = "unknown", message = "That code doesn't work here." }
+		end
+		local result = Rules.redeem(Config, data, input, os.time())
+		local reward = result.reward
+		if result.ok and reward.currency then
+			economy:apply(
+				player,
+				data,
+				{ currency = reward.currency, amount = reward.amount, reason = "Code" }
+			)
+			local balance = economy:balance(data, reward.currency)
+			analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
+		elseif result.ok then
+			inventory:add(data, reward.pet)
+			inventorySync:FireClient(player, data.inventory)
+		end
+		local shown = nil
+		if result.ok then
+			analytics.custom(player, "CodeRedeemed", 1)
+			-- The reply echoes the typed code back to its typist, so it is filtered for them.
+			local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+			if filtered and text ~= "" then
+				result.message, shown = `{text} accepted!`, text
+			end
+		else
+			analytics.custom(player, "CodeRejected", 1)
+		end
+		-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+		return {
+			ok = result.ok,
+			message = result.message,
+			kind = result.kind,
+			code = shown,
+			reward = reward,
+		}
 	end
-	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
-	return {
-		ok = result.ok,
-		message = result.message,
-		kind = result.kind,
-		code = shown,
-		reward = reward,
-	}
 end
 -- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
 remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
@@ -1195,6 +1213,7 @@ do
 			RateLimit = RateLimit,
 			wait = task.wait,
 		})
+		table.insert(remoteLimiters, groupReward.limiter)
 	end
 end
 
@@ -3052,6 +3071,7 @@ remote("Rebirth", {}, function(player, data)
 		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
+		require(script.Funnel).step(analytics, player, data, "FunnelRebirth")
 	end
 end)
 do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
@@ -3366,6 +3386,15 @@ local function onPlayerAdded(player: Player)
 	end
 	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
 	analytics.joined(player)
+	require(script.Funnel).step(analytics, player, data, "FunnelJoined")
+	-- The funnel's first minigame (#1756): the MinigameSession attribute marks a run's start.
+	local minigames = require(ReplicatedStorage.Simulator.MinigameSession)
+	player:GetAttributeChangedSignal(minigames.ATTR):Connect(function()
+		local save = saves.get(player)
+		if save and minigames.active(player) then
+			require(script.Funnel).step(analytics, player, save, "FunnelMinigame")
+		end
+	end)
 	local now = os.time()
 	local returning = data.rebirths > 0
 		or (data.upgrade or 0) > 0
@@ -3485,6 +3514,9 @@ Players.PlayerRemoving:Connect(function(player)
 	combos[player] = nil
 	pulls[player] = nil
 	autoCarry[player] = nil
+	for _, limiter in remoteLimiters do -- each remote()'s UserId bucket (#1756)
+		limiter:forget(player.UserId)
+	end
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil
