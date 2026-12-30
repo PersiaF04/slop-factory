@@ -85,6 +85,19 @@ function Remote.schema(decls: { any }): { Validate.Check }
 	return checks
 end
 
+-- Wires `limiter:forget` to Players.PlayerRemoving so a leaving player's bucket is freed
+-- instead of the table growing for the server's lifetime (#2107 findings). `players` is
+-- injected in specs; nil means the Players service when there is a game (Roblox), else
+-- nothing to connect to (Lune).
+function Remote.forgetOnLeave(limiter: RateLimit.RateLimit, players: any?)
+	local service = players or ((game :: any) and (game :: any):GetService("Players"))
+	if service then
+		service.PlayerRemoving:Connect(function(player: any)
+			limiter:forget(player.UserId)
+		end)
+	end
+end
+
 function Remote.guard(options: Options): (player: any, ...any) -> ()
 	local function reject(player: any, reason: string)
 		if options.onReject then

@@ -28,6 +28,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	RateLimit = require("./RateLimit.spec"),
 	RemoteDecls = require("./RemoteDecls.spec"),
+	RateLimitForget = require("./RateLimitForget.spec"),
 	DefenceSession = require("./DefenceSession.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
