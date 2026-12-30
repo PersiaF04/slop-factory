@@ -62,6 +62,10 @@ unlock.overlay, unlock.group = true, "front"
 -- name over its altitude, in the front group with the unlock pop-up it may pass over.
 local zoneCard = slot(1, 0.24, 0.5, 0.3, 0.5, 0.5, 26) -- "Black Hole Bouncy Castle"
 zoneCard.text[2], zoneCard.overlay, zoneCard.group = 2, true, "front"
+-- First zone arrival (#1756): the big name card mid-screen, over the strip card a band
+-- crossing may also be playing.
+local zoneArrival = slot(0.86, 0.3, 0.5, 0.44, 0.5, 0.5, 26)
+zoneArrival.text[2], zoneArrival.overlay, zoneArrival.group = 2, true, "front"
 -- Breeze Rush (#846, #1756): the crown leaderboard pill — the live top-3 + own rank while a
 -- round runs — hung from the top band's centre like the other event overlays; it draws over
 -- the HUD in the same front group.
@@ -319,6 +323,7 @@ return {
 	sheet = sheet,
 	unlock = unlock,
 	zoneCard = zoneCard,
+	zoneArrival = zoneArrival,
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
