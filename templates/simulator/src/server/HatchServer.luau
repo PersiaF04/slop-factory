@@ -97,7 +97,7 @@ function HatchServer.start(ctx: any)
 				player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 			end
 			-- Social proof: every client's banner hears about a pull rarer than the commonest.
-			require(script.RarePulls).announce({
+			require(script.Parent.RarePulls).announce({
 				remote = ctx.rewardToast,
 				rarities = Config.collection.rarities,
 				analytics = ctx.analytics,

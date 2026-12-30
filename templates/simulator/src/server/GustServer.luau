@@ -15,7 +15,7 @@ function GustServer.start(ctx: any)
 	local Config, remote = ctx.Config, ctx.remote
 	local tapTrain, dropPart = ctx.tapTrain, ctx.dropPart
 
-	local pulls: { [Player]: Gust.State } = {}
+	local pulls: { [Player]: typeof(Gust.new()) } = {}
 	if Config.train.gust then
 		local seed = Random.new():NextInteger(1, 1000000)
 		workspace:SetAttribute("GustSeed", seed)
