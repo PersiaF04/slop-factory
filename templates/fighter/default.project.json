@@ -16,6 +16,11 @@
     "ServerScriptService": {
       "FighterServer": { "$path": "src/server" }
     },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "FighterClient": { "$path": "src/client" }
+      }
+    },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",

@@ -1,4 +1,5 @@
 -- Boot harness (#1756): a template's place with the whole harness installed, and its boots.
+local Client = require("./Client")
 local Instances = require("./Instances")
 local Loader = require("./Loader")
 local Scheduler = require("./Scheduler")
@@ -12,10 +13,13 @@ function Boot.new(project: string): (any, any)
 	for key, value in Instances.globals do
 		scheduler.globals[key] = value
 	end
+	scheduler.globals.UserSettings = Client.UserSettings
 	local loader = Loader.new(project, scheduler.globals)
+	loader.fixes = Client.FIXES
 	Signals.install(scheduler.task.spawn)
 	Instances.install()
 	Services.install()
+	Client.install()
 	return loader, scheduler
 end
 
@@ -28,6 +32,18 @@ function Boot.server(project: string): (any, any, any)
 	local player = Services.join(loader.game)
 	scheduler.flush()
 	return loader, scheduler, player
+end
+
+-- The server boot, then the joined player's client on `device` (a phone by default) against
+-- the remotes and leaderstats that server made.
+function Boot.client(project: string, device: any?): (any, any)
+	local loader, scheduler = Boot.server(project)
+	Client.device(loader.game, device or Client.PHONE)
+	Services.world(loader.game, "client")
+	local client =
+		loader.game:GetService("StarterPlayer"):FindFirstChildWhichIsA("LocalScript", true)
+	scheduler.run(loader.load(client))
+	return loader, scheduler
 end
 
 return Boot

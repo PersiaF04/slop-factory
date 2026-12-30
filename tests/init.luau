@@ -7,6 +7,7 @@ local SPECS = {
 	BootRuntime = require("./BootRuntime.spec"),
 	BootInstances = require("./BootInstances.spec"),
 	BootServer = require("./BootServer.spec"),
+	BootClient = require("./BootClient.spec"),
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Budget = require("./Budget.spec"),
