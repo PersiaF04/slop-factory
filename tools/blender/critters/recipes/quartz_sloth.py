@@ -1,4 +1,4 @@
-# Gummy Sloth (Common, Jelly Canopy): a sleepy, sugar-dusted orange gummy sloth.
+# Gummy Sloth (Common, Crystal Canopy): a sleepy, sugar-dusted orange gummy sloth.
 import math
 from mathutils import Vector
 

@@ -30,7 +30,9 @@ function MinigameResult.mount(env: any, remotes: any)
 		text = Session.RESULT_TEXT,
 		phone = phone,
 		landscape = device.preset ~= "phonePortrait",
+		focus = require(script.Parent.PadFocus), -- a pad lands on Again
 	})
+	env.resultCard = card -- other flows replay the shared card (the duel's own "over" phase)
 	local intent = remotes:WaitForChild("MinigameIntent") :: RemoteEvent
 	local function send(what: string)
 		return function()

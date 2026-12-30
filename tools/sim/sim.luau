@@ -37,8 +37,18 @@ function Sim.zones(report: any): { any }
 	return rows
 end
 
+-- Spec runs are pure: the same text over the same days always gives the same report, and the
+-- scorecard plus the curve and pacing gates each score every golden game a run — memoize so
+-- each (text, days) pays the engine once (#1756).
+local specCache: { [string]: { any } } = {}
+
 -- The report, the curve breaks, and the engagement pacing breaks (tools/sim/pacing.luau).
 function Sim.spec(text: string, days: number): (any, { string }, { string })
+	local key = `{days}\0{text}`
+	local hit = specCache[key]
+	if hit then
+		return hit[1], hit[2], hit[3]
+	end
 	local template = serde.decode("yaml", text).template
 	local model = assert(Sim.MODELS[template], `no economy model for template {template}`)
 	local spec, errors = Spec.parse(text, template)
@@ -59,7 +69,9 @@ function Sim.spec(text: string, days: number): (any, { string }, { string })
 			report.firstHatch = report.firstHatch or unlock.at
 		end
 	end
-	return report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template, spec)
+	local out = { report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template, spec) }
+	specCache[key] = out
+	return out[1], out[2], out[3]
 end
 
 return Sim

@@ -179,7 +179,7 @@ return function(t)
 		t.expect(Rules.indexZones(Config, data) == before, "no new page, no event")
 		data.inventory.u5 = { id = "squall_lynx" } -- the last Windy Cliffs critter
 		t.expect(Rules.indexZones(Config, data) == before + 1, "the page fills")
-		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local server = fs.readFile("templates/simulator/src/server/HatchServer.luau")
 		local function at(s: string, from: number?): number
 			return string.find(server, s, from or 1, true) or math.huge
 		end

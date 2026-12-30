@@ -58,6 +58,7 @@ function StarfallMount.mount(env: any, remotes: any, bowl: Model)
 			workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 		end,
 	})
+	require(script.Parent.StarfallTutor).mount(env, remotes, view)
 	local hudModule = script.Parent.ui:FindFirstChild("CatchHud")
 	local hud = hudModule
 		and (require :: any)(hudModule).mount({
@@ -83,8 +84,12 @@ function StarfallMount.mount(env: any, remotes: any, bowl: Model)
 		end
 	end)
 	RunService.PreSimulation:Connect(function()
+		-- Outside a round the root lookup is the only cost: check the flag first.
+		if not inRound then
+			return
+		end
 		local found = root()
-		if not (inRound and found) then
+		if not found then
 			return
 		end
 		local r: BasePart = found :: BasePart

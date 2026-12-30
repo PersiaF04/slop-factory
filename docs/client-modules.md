@@ -64,14 +64,14 @@ local it mirrors):
 | 2068-2127 | level-up celebration | LevelView |
 | 2128-2204 | `refreshUpgrade` | ShopView |
 | 2205-2293 | zone unlock pop-up, funny fail | ZoneUnlockView |
-| 2294-2510 | Critters panel, trade, inventory tools | PetsView |
+| 2294-2510 | Critters panel, trade, inventory tools | PetsView (ui/CritterEquip exists) |
 | 2511-2567 | toasts (`note`) | NoticeView |
 | 2568-2636 | AFK Cloud banner, friends chip | AfkBannerView |
 | 2637-2754 | hatch reveal | HatchView |
 | 2755-2943 | goal rail | GoalRailView |
 | 2944-3158 | Daily card and spin wheel | SpinView |
 | 3159-3221 | quests and the notice board | QuestView |
-| 3222-3338 | Sky Journey card | JourneyCardView |
+| 3222-3338 | Sky Journey card (its zone-map opener: MapView, moved) | JourneyCardView |
 | 3339-3386 | DEV overlay, trade ask | DevView |
 | 3387-3447 | egg odds cards | OddsView |
 | 3448-3466 | leaderboards | LeaderboardView |

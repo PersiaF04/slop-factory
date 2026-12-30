@@ -11,6 +11,23 @@ local function read(path: string): string
 	return if fs.isFile(path) then fs.readFile(path) else ""
 end
 
+-- Every client file's source: a paid roll's disclosed odds may live in a module (the
+-- simulator's OddsShelf or a place event's DuneStore), not only in init.client.
+local function clientCode(dir: string, out: { string }): { string }
+	if not fs.isDir(dir) then
+		return out
+	end
+	for _, name in fs.readDir(dir) do
+		local path = `{dir}/{name}`
+		if fs.isDir(path) then
+			clientCode(path, out)
+		elseif string.sub(name, -5) == ".luau" then
+			table.insert(out, fs.readFile(path))
+		end
+	end
+	return out
+end
+
 -- The server builds a RandomPolicy gate and asks it whether a player is restricted.
 local function policyChecked(server: string): boolean
 	return string.find(server, "RandomPolicy.new(", 1, true) ~= nil
@@ -34,7 +51,9 @@ return function(t)
 
 	for _, template in fs.readDir("templates") do
 		local root = `templates/{template}/src`
+		-- ProductsServer (#1756): the simulator's RandomPolicy gate moved with the pass block.
 		local server = read(`{root}/server/init.server.luau`)
+			.. read(`{root}/server/ProductsServer.luau`)
 		local rolls = string.find(server, "Collectibles.roll", 1, true)
 			or string.find(server, "Odds.roll", 1, true)
 		local Rules = require(`../{root}/shared/Rules`)
@@ -45,7 +64,7 @@ return function(t)
 			)
 		end)
 		if Rules.rollSources then
-			local client = read(`{root}/client/init.client.luau`)
+			local client = table.concat(clientCode(`{root}/client`, {}), "\n")
 			local configs = { `{root}/shared/Config` }
 			for _, slug in fs.readDir("games") do
 				local spec = `games/{slug}/spec.yaml`
@@ -68,8 +87,18 @@ return function(t)
 							local total = sum(Odds.rows(Odds.weights(source.rarities, luck)))
 							t.expect(total == 10000, `{source.name} at luck {luck}: {total / 100}%`)
 						end
+						-- A source whose table is percentages must itself sum to 100:
+						-- Odds.rows would silently renormalize a table that doesn't.
+						if source.percent then
+							local raw = 0
+							for _, rarity in source.rarities do
+								raw += rarity.weight
+							end
+							t.expect(math.abs(raw - 100) < 1e-6, `{source.name} odds sum {raw}%`)
+						end
 						t.expect(
-							not source.paid or string.find(client, "Odds.rows", 1, true),
+							not source.paid
+								or string.find(client, source.ui or "Odds.rows", 1, true) ~= nil,
 							`{source.name} is a paid roll without an Odds UI`
 						)
 						-- Engagement rules R14/R14b: a paid roll reaches no policy-restricted
