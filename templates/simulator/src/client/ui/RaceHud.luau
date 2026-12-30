@@ -17,7 +17,6 @@ RaceHud.TEXT = table.freeze({
 	returnTo = "Return to course %d",
 	arrow = "▲",
 })
-RaceHud.RACERS = 8
 local SUFFIX = table.freeze({ "st", "nd", "rd" })
 
 local function ordinal(n: number): string
@@ -125,38 +124,15 @@ function RaceHud.new(d: any)
 	end
 	d.fit(go, d.slots.raceCount)
 
-	-- Sky Race overlay on Game (never HUD): minimap strip + off-course alerts.
-	local V2, UDim = rbx.Vector2, rbx.UDim
+	-- Sky Race overlay on Game (never HUD): off-course alerts. The progress strip
+	-- is ui/RaceMinimap's own top-band bar — this HUD draws no second dot row.
+	local UDim = rbx.UDim
 	local overlay = new("Frame", {
 		Name = "RaceOverlay",
 		Visible = false,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 	}, d.layer("Game"))
-	-- The racer strip is a slim bar hung under the strip row — it shares the row's
-	-- scale and show/hide, no second dot row floating mid-screen (#1902 R11).
-	local minimap = new("Frame", {
-		Name = "RaceMinimap",
-		AnchorPoint = V2.new(0, 0),
-		Position = UDim2.fromOffset(0, 36), -- device-check: ignore (px strip art like the row)
-		Size = UDim2.fromOffset(268, 6), -- device-check: ignore (the slim dot bar)
-		BackgroundColor3 = hex("ink"),
-		BackgroundTransparency = 0.35,
-	}, row)
-	plate(minimap, Theme.stroke.hairline)
-	local dots = {}
-	for i = 1, RaceHud.RACERS do
-		local dot = new("Frame", {
-			Name = `RacerDot{i}`,
-			AnchorPoint = V2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.05, 0.5), -- device-check: ignore (a dot on the minimap strip)
-			Size = UDim2.fromScale(0.032, 0.72),
-			BackgroundColor3 = hex("sky"),
-		}, minimap)
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-		new("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
-		dots[i] = dot
-	end
 	-- One small banner at a time in the top band — never the centre of the view
 	-- (#1902 R11: missed + wrong-way stacked mid-screen before).
 	local alerts = new("Frame", {
@@ -197,29 +173,6 @@ function RaceHud.new(d: any)
 		Text = text.arrow,
 	}, "heading")
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, arrow)
-
-	local function updateDots(state: any)
-		local list = state.racers or state.order
-		local n = math.clamp(if list then #list else state.of or RaceHud.RACERS, 1, RaceHud.RACERS)
-		local myU, myP = ((state.next or 1) - 1) / S.CHECKPOINTS, math.clamp(state.place or 1, 1, n)
-		for i = 1, RaceHud.RACERS do
-			local dot = dots[i]
-			dot.Visible = i <= n
-			if i <= n then
-				local u, me = 0, i == myP
-				if list then
-					local e = list[i]
-					u = if type(e) == "table" then ((e.next or 1) - 1) / S.CHECKPOINTS else e % 1
-					me = type(e) == "table" and e.self == true
-				elseif state.phase == "racing" then
-					u = (myU + (myP - i) * 0.06) % 1
-				end
-				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5) -- device-check: ignore (along the strip)
-				dot.BackgroundColor3, dot.ZIndex =
-					hex(if me then "accent" else "sky"), if me then 3 else 2
-			end
-		end
-	end
 
 	local lastPlace, toastGen, goGen, live, nextCp = 0, 0, 0, false, 1
 	local api = {}
@@ -262,9 +215,6 @@ function RaceHud.new(d: any)
 		local racing = state.phase == "racing"
 		local active = state.phase == "count" or racing
 		live, overlay.Visible = racing, active
-		if active then
-			updateDots(state)
-		end
 		row.Visible = racing
 		lobby.Visible, badge.Visible, lap.Visible, pips.row.Visible =
 			state.phase == "lobby", racing, racing, racing

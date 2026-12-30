@@ -27,7 +27,14 @@ local GateWorld = require("../templates/simulator/src/server/GateWorld")
 local Patchwork = require("../templates/simulator/src/server/Patchwork")
 
 -- Node classes that pin a texture or mesh in memory (pixels live behind asset ids, so
--- the node count is the honest proxy lune can measure).
+-- the node count is the honest proxy lune can measure). `texAssets` below is the
+-- closer texture-memory measure: memory scales with UNIQUE uploads, not nodes — the
+-- dune place's 108 Beams and 26 emitters all share one engine texture, so its 134
+-- texture nodes pin a single upload. True bytes stay unmeasurable under lune (asset
+-- ids can't be resolved offline), so the budget is in unique texture references:
+-- map 1, hub 2, AFK 0, dune 1 today — the shipped places all pin the engine's
+-- sparkles_main.dds (the hub adds one dressed texture). Budgets leave 5x-25x
+-- headroom for dressed assets; the AFK place gets a floor of 3 for its first art.
 local TEXTURE_NODES = {
 	Decal = true,
 	Texture = true,
@@ -43,9 +50,26 @@ local TEXTURE_NODES = {
 	Highlight = true,
 }
 
-local BUDGETS: { [string]: { instances: number, parts: number, textures: number } } = {
-	["kite-rush"] = { instances = 40000, parts = 40000, textures = 300 },
+-- Properties that pin a texture upload, by class. Empty Content strings (the map's
+-- Texture nodes are imported UV shells with no image) pin nothing and are skipped.
+local TEXTURE_PROPS: { [string]: { string } } = {
+	Decal = { "Texture" },
+	Texture = { "Texture" },
+	SpecialMesh = { "TextureId" },
+	MeshPart = { "TextureID" },
+	SurfaceAppearance = { "ColorMap", "MetalnessMap", "NormalMap", "RoughnessMap" },
+	ParticleEmitter = { "Texture" },
+	Trail = { "Texture" },
+	Beam = { "Texture" },
+	ImageLabel = { "Image" },
+	ImageButton = { "Image" },
+	Sky = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" },
 }
+
+local BUDGETS: { [string]: { instances: number, parts: number, textures: number, texAssets: number } } =
+	{
+		["kite-rush"] = { instances = 40000, parts = 40000, textures = 300, texAssets = 25 },
+	}
 
 type Count = { instances: number, parts: number, textures: number }
 
@@ -67,12 +91,38 @@ local function count(map: any, into: Count?): Count
 	return c
 end
 
+-- Unique texture references across the given roots: the uploads a device actually
+-- holds. Two nodes sharing one asset id pin it once.
+local function textureAssets(roots: { any }): number
+	local assets = {}
+	local function walk(node: any)
+		for _, prop in TEXTURE_PROPS[node.ClassName] or {} do
+			local value = node[prop]
+			if type(value) == "string" and #value > 0 then
+				assets[value] = true
+			end
+		end
+		for _, child in node:GetChildren() do
+			walk(child)
+		end
+	end
+	for _, root in roots do
+		walk(root)
+	end
+	local n = 0
+	for _ in assets do
+		n += 1
+	end
+	return n
+end
+
 -- Each kite-rush place: whether its server keeps the hub map, the world it builds at
 -- runtime, and its budget (hub: the map's plus room for the runtime plaza and minigames).
+-- `build` returns the counted nodes plus the roots the texture scan walks.
 local PLACES = {
 	hub = {
 		map = true,
-		budget = { instances = 40000, parts = 40000, textures = 300 },
+		budget = { instances = 40000, parts = 40000, textures = 300, texAssets = 25 },
 		build = function(config: any, map: any, t: any)
 			local world = World.build(config, Rules, MapKit, roblox, nil)
 			local games = roblox.Instance.new("Model")
@@ -117,12 +167,12 @@ local PLACES = {
 			local dressed = count(map, count(extras))
 			Patchwork.apply(plan, models, roblox, lighting, extras, aside)
 			t.expect(extras:FindFirstChild("PatchworkSky") ~= nil, "the event's sky is built")
-			return count(extras.PatchworkSky, dressed)
+			return { count = count(extras.PatchworkSky, dressed), roots = { map, extras } }
 		end,
 	},
 	afk = {
 		map = false, -- Afk.start drops the hub map: the island is the whole place
-		budget = { instances = 200, parts = 100, textures = 20 },
+		budget = { instances = 200, parts = 100, textures = 20, texAssets = 3 },
 		build = function(config: any)
 			local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
 			-- Only the island build runs: every other dep is a no-op sink.
@@ -152,16 +202,17 @@ local PLACES = {
 					return sink
 				end,
 			}) :: any)
-			return workspace
+			return { count = count(workspace), roots = { workspace } }
 		end,
 	},
 	dune = {
 		map = false, -- the dune server destroys every *Map model first
-		budget = { instances = 2000, parts = 1500, textures = 200 }, -- 108 Beams + 26 emitters today
+		budget = { instances = 2000, parts = 1500, textures = 200, texAssets = 5 }, -- 108 Beams + 26 emitters on 1 shared texture today
 		build = function()
 			local game = roblox.Instance.new("DataModel")
 			DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"))
-			return game:GetService("Workspace")
+			local workspace = game:GetService("Workspace")
+			return { count = count(workspace), roots = { workspace } }
 		end,
 	},
 }
@@ -186,16 +237,19 @@ return function(t)
 			local model = roblox.deserializeModel(fs.readFile(map.path))[1]
 			t.expect(model ~= nil, `deserialize {map.path}`)
 			local c = count(model)
+			local tex = textureAssets({ model })
 			local budget = BUDGETS[map.slug]
 			t.expect(budget ~= nil, `no budget row for {map.slug}`)
 			local b = budget :: any
 			print(
 				`budget: {map.slug}/{name} instances {c.instances}/{b.instances},`
-					.. ` parts {c.parts}/{b.parts}, textures {c.textures}/{b.textures}`
+					.. ` parts {c.parts}/{b.parts}, textures {c.textures}/{b.textures},`
+					.. ` texAssets {tex}/{b.texAssets}`
 			)
 			t.expect(c.instances <= b.instances, `instances {c.instances} over {b.instances}`)
 			t.expect(c.parts <= b.parts, `parts {c.parts} over {b.parts}`)
 			t.expect(c.textures <= b.textures, `textures {c.textures} over {b.textures}`)
+			t.expect(tex <= b.texAssets, `texture assets {tex} over {b.texAssets}`)
 		end)
 	end
 
@@ -206,11 +260,13 @@ return function(t)
 		for _, name in { "hub", "afk", "dune" } do
 			local place = PLACES[name]
 			local built = place.build(config, map, t)
-			local c = if place.map then built else count(built) -- the hub counts its own peak
+			local c = built.count
+			local tex = textureAssets(built.roots)
 			local b = place.budget
 			print(
 				`budget: kite-rush/{name} place instances {c.instances}/{b.instances},`
-					.. ` parts {c.parts}/{b.parts}, textures {c.textures}/{b.textures}`
+					.. ` parts {c.parts}/{b.parts}, textures {c.textures}/{b.textures},`
+					.. ` texAssets {tex}/{b.texAssets}`
 			)
 			t.expect(
 				c.instances <= b.instances,
@@ -218,6 +274,7 @@ return function(t)
 			)
 			t.expect(c.parts <= b.parts, `{name}: parts {c.parts} over {b.parts}`)
 			t.expect(c.textures <= b.textures, `{name}: textures {c.textures} over {b.textures}`)
+			t.expect(tex <= b.texAssets, `{name}: texture assets {tex} over {b.texAssets}`)
 			t.expect(c.parts > (if place.map then mapCount.parts else 0), `{name} builds a world`)
 		end
 	end)
@@ -226,5 +283,17 @@ return function(t)
 		local c = count(roblox.Instance.new("Part"))
 		t.expect(c.instances == 1 and c.parts == 1 and c.textures == 0)
 		t.expect(TEXTURE_NODES.Texture and not TEXTURE_NODES.Folder, "texture classes")
+		-- Texture memory dedupes: nodes sharing one asset id pin a single upload, and
+		-- empty Content strings pin none.
+		local holder = roblox.Instance.new("Part")
+		local a, b, blank =
+			roblox.Instance.new("Decal"), roblox.Instance.new("Decal"), roblox.Instance.new("Decal")
+		a.Texture, b.Texture, blank.Texture = "rbxassetid://1", "rbxassetid://1", ""
+		a.Parent, b.Parent, blank.Parent = holder, holder, holder
+		t.expect(textureAssets({ holder }) == 1, "shared and empty texture ids count once")
+		local emitter = roblox.Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxassetid://2"
+		emitter.Parent = holder
+		t.expect(textureAssets({ holder }) == 2, "each unique texture id pins an upload")
 	end)
 end

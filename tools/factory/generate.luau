@@ -65,6 +65,12 @@ local function streamingProps(spec: any): string
 	if s.mode then
 		table.insert(props, `"ModelStreamingMode": "{s.mode}"`)
 	end
+	if s.behavior then
+		table.insert(props, `"ModelStreamingBehavior": "{s.behavior}"`)
+	end
+	if s.integrity then
+		table.insert(props, `"StreamingIntegrityMode": "{s.integrity}"`)
+	end
 	return if #props > 0 then `, {table.concat(props, ", ")}` else ""
 end
 

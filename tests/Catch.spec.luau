@@ -3,7 +3,7 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local Catch = require("../templates/simulator/src/server/Catch")
 
 local function make()
-	local opened, swept, paid, finished, sent = {}, 0, {}, {}, {}
+	local opened, swept, paid, finished, sent, results = {}, 0, {}, {}, {}, {}
 	local catch = Catch.new(
 		{ minigames = { gust = { every = 100, window = 30, stars = 4, pay = 15 } } },
 		Rules,
@@ -25,11 +25,17 @@ local function make()
 			publish = function(_, state)
 				sent.last = state
 			end,
+			record = function(_, count)
+				return { id = "gust", score = count }
+			end,
+			send = function(player, result)
+				results[player.Name] = result
+			end,
 		}
 	)
 	return catch, opened, paid, finished, sent, function()
 		return swept
-	end
+	end, results
 end
 
 return function(t)
@@ -61,5 +67,18 @@ return function(t)
 		t.expect(#opened == 2, "the next window rains fresh stars")
 		t.expect(catch.collect(ana, "s1", 110), "the same star id is fair next round")
 		t.expect(catch.state(ana, 110).count == 1, "the count reset with the window")
+	end)
+
+	-- #1756 bug 5: the window's close cards every catcher their own star haul.
+	t.test("the window's close sends each catcher a result card", function()
+		local catch, _, _, _, _, _, results = make()
+		local ana, bob = { Name = "ana" }, { Name = "bob" }
+		catch.tick(5)
+		catch.collect(ana, "s1", 10)
+		catch.collect(ana, "s2", 11)
+		catch.collect(bob, "s3", 12)
+		catch.tick(45) -- the 30 s window shut
+		t.expect(results.ana and results.ana.score == 2, "ana's card scores two stars")
+		t.expect(results.bob and results.bob.score == 1, "bob's card scores one star")
 	end)
 end
