@@ -26,6 +26,7 @@ Starfall.STARS = table.freeze({ 80, 180, 270 }) -- score for 1, 2, 3 stars
 Starfall.POINTS = table.freeze({ star = 1, gold = 5, shard = 0 })
 Starfall.PATTERNS = table.freeze({ "spiral", "line", "ring", "rain" })
 Starfall.GUIDED = table.freeze({ count = 10, every = 1.5, round = 20 }) -- first run: slow stars
+Starfall.ENTRY_Z = -38 * Starfall.SCALE -- the bowl spawn's z, shared by the guided lane
 
 export type Kind = "star" | "gold" | "shard"
 export type Drop = { kind: Kind, x: number, z: number, at: number }
@@ -86,16 +87,17 @@ function Starfall.pattern(name: string, seed: number, t0: number, level: number?
 	return drops
 end
 
--- The guided first run: ordinary stars only, evenly spaced near the bowl's middle.
+-- The guided first run: ordinary stars only, slowly crossing from just ahead of the spawn
+-- lane toward the bowl's middle. A first-time player walking forward reaches each landing;
+-- the old centre-only spiral started 76 studs away and expired before they arrived.
 function Starfall.guided(seed: number): { Drop }
 	local r, drops = rng(seed + 101), {}
-	local spin, kind: Kind = r() * math.pi * 2, "star"
+	local drift, kind: Kind = (r() - 0.5) * 4, "star"
 	for i = 1, Starfall.GUIDED.count do
-		local a, d = spin + i * 2.1, 8 + (i % 3) * 5
 		table.insert(drops, {
 			kind = kind,
-			x = math.cos(a) * d,
-			z = math.sin(a) * d,
+			x = drift + math.sin(i * 1.7) * 7,
+			z = Starfall.ENTRY_Z + 13 + (i - 1) * 7,
 			at = i * Starfall.GUIDED.every,
 		})
 	end
