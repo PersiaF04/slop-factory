@@ -610,6 +610,15 @@ Rules.INDEX_TEXT = {
 	slots = "+%d critter slots",
 }
 
+-- A rung's trigger count: absolute `at`, or `pct` percent of the collectible total
+-- (ceil, so endless content keeps every rung reachable, #888).
+function Rules.milestoneAt(config: any, m: any): number
+	if m.at then
+		return m.at
+	end
+	return math.max(1, math.ceil(#config.collection.collectibles * (m.pct or 0) / 100))
+end
+
 -- One card line for a milestone: progress and what it pays.
 function Rules.indexMilestoneLine(config: any, m: any, count: number): string
 	local parts = {}
@@ -622,10 +631,11 @@ function Rules.indexMilestoneLine(config: any, m: any, count: number): string
 			string.format(m.slots == 1 and Rules.INDEX_TEXT.slot or Rules.INDEX_TEXT.slots, m.slots)
 		)
 	end
+	local at = Rules.milestoneAt(config, m)
 	return string.format(
 		Rules.INDEX_TEXT.milestone,
-		math.min(count, m.at),
-		m.at,
+		math.min(count, at),
+		at,
 		table.concat(parts, " · ")
 	)
 end
@@ -635,9 +645,10 @@ function Rules.indexMilestones(config: any, data: any): { any }
 	local count = data and Rules.indexCount(config, data) or 0
 	local out = {}
 	for _, m in config.collection.milestones or {} do
+		local at = Rules.milestoneAt(config, m)
 		table.insert(
 			out,
-			{ at = m.at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= m.at }
+			{ at = at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= at }
 		)
 	end
 	return out
@@ -648,19 +659,24 @@ function Rules.indexBreeze(config: any, data: any): number
 	-- Sum straight off the spec: indexMilestones' per-row tables are the Index card's job,
 	-- and stack() reads this on every income tick (#1756). Same test as its `hit` flag.
 	for _, m in config.collection.milestones or {} do
-		total += if count >= m.at then m.breeze or 0 else 0
+		total += if count >= Rules.milestoneAt(config, m) then m.breeze or 0 else 0
 	end
 	return total
 end
 
 function Rules.indexSlots(config: any, data: any): number
-	local total = 0
+	local derived = 0
 	for _, m in Rules.indexMilestones(config, data) do
 		if m.hit then
-			total += m.slots
+			derived += m.slots
 		end
 	end
-	return total
+	-- Sticky peak (#888): a save that earned more slots under older rungs keeps them.
+	local peak = math.max(derived, data and data.indexSlotsPeak or 0)
+	if data then
+		data.indexSlotsPeak = peak
+	end
+	return peak
 end
 
 -- Complete zone pages of the Critter Index (#1177): the server logs a hatch that completes one.

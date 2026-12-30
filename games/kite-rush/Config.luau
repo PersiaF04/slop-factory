@@ -733,9 +733,9 @@ return {
 			},
 		},
 		milestones = {
-			{ at = 25, breeze = 0.1 },
-			{ at = 50, breeze = 0.1 },
-			{ at = 100, slots = 1 },
+			{ breeze = 0.1, pct = 25 },
+			{ breeze = 0.1, pct = 50, slots = 1 },
+			{ breeze = 0.1, pct = 100, slots = 1 },
 		},
 		rarities = {
 			{ name = "Common", weight = 75 },
