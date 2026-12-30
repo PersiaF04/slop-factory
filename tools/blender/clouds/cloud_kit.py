@@ -35,6 +35,7 @@ class Cloud:
         self.scene.collection.children.link(self.lumps)
         self.floor, self.pivot_base = None, False
         self.facets, self.smooth = 0.9, True  # share of the budget kept; smooth weighted shading
+        self.belly = -0.7  # a face takes the shade tone below this normal Z: the belly, not its rim
 
     def lump(self, x, y, z, r, squash=(1.0, 1.0, 0.75)):
         me = bpy.data.meshes.new("Lump")
@@ -98,7 +99,7 @@ class Cloud:
         uv = bm.loops.layers.uv.new("UVMap")
         cut = zs[0] - base + self.band * (zs[-1] - zs[0])
         for f in bm.faces:
-            under = f.normal.z < -0.7 and f.calc_center_median().z < cut  # the belly, not its rim
+            under = f.normal.z < self.belly and f.calc_center_median().z < cut
             u = cell_uv(self.shade if under else self.tone)
             f.smooth = self.smooth
             for loop in f.loops:
