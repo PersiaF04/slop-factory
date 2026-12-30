@@ -650,6 +650,7 @@ local SPECS = {
 	DataStoreBudget = require("./DataStoreBudget.spec"),
 	ConnLeaks = require("./ConnLeaks.spec"),
 	Teleport = require("./Teleport.spec"),
+	SpecRegistry = require("./SpecRegistry.spec"),
 }
 
 local passed, failed = 0, 0
