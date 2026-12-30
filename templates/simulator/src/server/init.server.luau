@@ -906,21 +906,6 @@ require(script.CritterTools).mount({
 	analytics = analytics,
 })
 
-local zoneIds = {}
-for _, zone in Config.zones do
-	table.insert(zoneIds, zone.id)
-end
-
-remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	if Rules.unlockZone(Config, economy, player, data, zoneId) then
-		questProgress(player, data, "unlockZone", 1)
-		local first = Tour.firstZone(Config)
-		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
-			onboarding.did(player, "Zone")
-		end
-	end
-end)
-
 -- Fuse machine and enchant altar (#888): the sync remotes and both guarded intents live
 -- in MachineServer (#1756 — the register ceiling).
 require(script.MachineServer).start({
@@ -1053,100 +1038,23 @@ if spec.event then
 	end)
 end
 
-local function enterZone(player: Player, data: any, zoneId: string): boolean
-	local index = table.find(zoneIds, zoneId)
-	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
-	local character = player.Character
-	local landing = if own
-		then own.CFrame
-		else ArtWorld.landing(dress.markers(), Config.zones, zoneId)
-	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
-		zoneOf[player] = zoneId
-		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
-		character:PivotTo(landing + Vector3.new(0, 5, 0))
-		return true
-	end
-	return false
-end
--- Camera cutscenes (#1215): played once per save; their islands sit where enterZone lands.
-require(script.Cutscenes).start({
-	ids = require(ReplicatedStorage.Simulator.CutscenePath).ids(Config),
-	zones = Config.zones,
+-- Zone travel (#1181, #1193, #1212): the id list, UnlockZone, the landing teleport and the
+-- map/gate/invite/warp intents live in ZonesServer (#1756 — the register ceiling); the id
+-- list comes back for the cutscene landings and the dive/obby zone picks below.
+local zones = require(script.ZonesServer).start({
+	Config = Config,
+	rules = Rules,
 	remote = remote,
+	economy = economy,
 	analytics = analytics,
-	at = function(index: number): CFrame?
-		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
-		return if own
-			then own.CFrame
-			else ArtWorld.landing(dress.markers(), Config.zones, zoneIds[index])
-	end,
-	-- the zone model's bounding box (#1569): a cutscene's parked eyes frame it from
-	-- outside, never from inside. Server-side because the client can't box an Atomic
-	-- model it has not streamed yet.
-	box = function(index: number): { centre: Vector3, size: Vector3, top: number }?
-		for _, map in workspace:GetChildren() do
-			local zones = map:IsA("Model") and map ~= world.root and map:FindFirstChild("Zones")
-			if zones then
-				for _, model in zones:GetChildren() do
-					if tonumber((model.Name:match("^(%d+)_"))) == index and model:IsA("Model") then
-						local cf, size = model:GetBoundingBox()
-						return {
-							centre = cf.Position,
-							size = size,
-							top = cf.Position.Y + size.Y / 2,
-						}
-					end
-				end
-			end
-		end
-		return nil
-	end,
-	world = workspace,
-	spawn = task.spawn,
-	wait = task.wait,
+	mapped = mapped,
+	artWorld = ArtWorld,
+	markers = dress.markers,
+	progress = questProgress,
+	onboarding = onboarding,
+	perkOf = products.perkOf,
+	zoneOf = zoneOf,
 })
-remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	enterZone(player, data, zoneId)
-end)
--- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is only
--- an intent; enterZone checks the zone is unlocked, as for EnterZone.
-remote("MapOpen", {}, function(player)
-	analytics.custom(player, "ZoneMapOpened", 1)
-end)
--- The hub's zone gates (#1193): a gate's prompt or veil is a funnel step only; the UnlockZone
--- and EnterZone it fires beside this check the save.
-remote(
-	"GateUsed",
-	{ "enum(unlock|travel)", `enum({table.concat(zoneIds, "|")})` },
-	function(player, _, how, zoneId)
-		local index = table.find(zoneIds, zoneId)
-		if how == "unlock" then
-			analytics.custom(player, "ZoneGateUnlock", index)
-		else
-			analytics.custom(player, "ZoneGateTravel", index)
-		end
-	end
-)
--- The friends chip's invite (#1212): opening the Roblox prompt and sending from it are funnel
--- steps only; the server pays invites from join data (Invites), never from this.
-remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
-	if step == "sent" then
-		analytics.custom(player, "InviteSent", 1)
-	else
-		analytics.custom(player, "InvitePrompted", 1)
-	end
-end)
-remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	if enterZone(player, data, zoneId) then
-		analytics.custom(player, "ZoneMapFlew", table.find(zoneIds, zoneId) :: number)
-	end
-end)
--- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
-remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	if products.perkOf(player, "warp") > 0 then
-		enterZone(player, data, zoneId)
-	end
-end)
 
 -- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
 local dive: any -- built before the tutorial runner and hub; wired once they exist
@@ -1326,7 +1234,7 @@ if (Config :: any).dive then
 		return cf and cf.Position
 	end
 	task.spawn(function()
-		local index = table.find(zoneIds, diveSpec.from)
+		local index = table.find(zones.ids, diveSpec.from)
 		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
 			task.wait(1)
 		end
@@ -1350,11 +1258,11 @@ if (Config :: any).dive then
 		-- A jump pad per drop site (#1756): the islands after the hub, each higher further out;
 		-- `from`'s pad keeps the tutorial's DiveJumpPad name, the rest are DiveJumpPad<n>.
 		local sites = require(ReplicatedStorage.Simulator.DiveCourse).sites(
-			{ table.unpack(zoneIds, 2) },
+			{ table.unpack(zones.ids, 2) },
 			diveSpec.height
 		)
 		for i, site in sites do
-			local at = marker("ZoneSpawn", table.find(zoneIds, site.zone))
+			local at = marker("ZoneSpawn", table.find(zones.ids, site.zone))
 			if at then
 				local prompt = Instance.new("ProximityPrompt")
 				prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
@@ -1671,19 +1579,19 @@ end
 -- tick marks who's standing on a course — the climb is the obby's session (#1800), so the
 -- plaza HUD hides for it the way it hides for Defence's island.
 task.spawn(function()
-	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	local Glow, chestZones = require(ReplicatedStorage.Simulator.Glow), {}
 	local session = require(ReplicatedStorage.Simulator.MinigameSession)
 	local courses = {}
 	for zone, chest in world.chests do
 		local cf, size = chest.Parent:GetBoundingBox()
-		table.insert(zones, zone)
+		table.insert(chestZones, zone)
 		table.insert(courses, { centre = cf.Position, size = size })
 	end
-	while #zones > 0 do
+	while #chestZones > 0 do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
-			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+			player:SetAttribute("ObbyReady", data and Glow.ready(chestZones, function(zone)
 				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -1715,7 +1623,7 @@ if Rules.minigames(Config).obby then
 		end,
 		course = courseOf,
 		stage = function(zone)
-			return table.find(zoneIds, zone) or 1
+			return table.find(zones.ids, zone) or 1
 		end,
 		steps = function(zone)
 			local n, course = 0, courseOf(zone)
