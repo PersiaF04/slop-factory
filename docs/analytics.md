@@ -97,13 +97,13 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 
 ## Errors
 
-`Errors` (in `packages/framework`) reports live-server script errors. Each distinct error is sent once per 60-second window, and at most 10 distinct errors are sent per window. Repeats and rate-limited errors are counted into one summary at the end of the window. Every event carries `version` (the game version) and `place` (the place id).
+`Errors` (in `packages/framework`) reports live script errors, on the server and on each client. Each distinct error is sent once per 60-second window, at most 10 distinct errors are sent per window, and at most 50 are sent over a session. Repeats and rate-limited errors are counted into one summary at the end of the window. Every event carries `version` (the game version) and `place` (the place id).
 
 | Name | Value | Fields |
 | --- | --- | --- |
 | `ScriptError` | 1 | `signature` (script and line kept, other numbers as `#`, plus the top trace line), `message` (first 200 characters), `version`, `place` |
 | `ErrorsSuppressed` | Reports held back in the window that ended | `version`, `place` |
 
-Every template server calls `Errors.startLive()`. It reports `ScriptContext.Error` and errors raised in any `Remote.guard` handler, which are caught with a traceback. AnalyticsService custom events need a player, so each report is logged against one player on the server and dropped when the server is empty. The fields go in `CustomField01` (signature), `CustomField02` (version, the place's `PlaceVersion`) and `CustomField03` (place id).
+Every template's server and client calls `Errors.startLive()`. It reports `ScriptContext.Error` and errors raised in any `Remote.guard` handler, which are caught with a traceback. AnalyticsService custom events need a player: a client reports against its `LocalPlayer`, a server against one player, dropping reports while the server is empty. The fields go in `CustomField01` (signature), `CustomField02` (version, the place's `PlaceVersion`) and `CustomField03` (place id).
 
 The winners dashboard (`tools/dashboard`) reads `errors` per day and `releases` (`{ date, version }`) per game from the export. It shows errors per 1000 DAU and flags `spike after <version>` when the latest release's rate is over twice the rate before it.
