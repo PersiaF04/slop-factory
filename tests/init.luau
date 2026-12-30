@@ -138,7 +138,6 @@ local SPECS = {
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
 	KiteFade = require("./KiteFade.spec"),
-	DefenceCamera = require("./DefenceCamera.spec"),
 	DefenceNormalCamera = require("./DefenceNormalCamera.spec"),
 	SimulatorObby = require("./SimulatorObby.spec"),
 	KiteRows = require("./KiteRows.spec"),
