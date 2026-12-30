@@ -3591,54 +3591,15 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			end)
 		end
-
-		-- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
-		-- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
-		-- winner). The countdown runs on the notice line below.
 	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local rushWon = make("TextLabel", {
-			TextScaled = true,
-			TextWrapped = true,
-			Visible = false,
-		}, gui, Slots.toast)
-		rushWon.BackgroundTransparency = 0
-		rushWon.TextColor3 = Color3.new(1, 1, 1)
-		make("UITextSizeConstraint", { MinTextSize = 14 }, rushWon)
-		make("UICorner", { CornerRadius = UDim.new(0, 20) }, rushWon)
-		make("UIStroke", { Thickness = 4 }, rushWon)
-
-		local function refreshRush(payload: any)
-			local won = payload.won
-			if won then
-				local event = Rules.rushEvent(Config)
-				rushWon.Text = if won.name == player.Name
-					then string.format(
-						Rules.RUSH_TEXT.you,
-						event.perk.name,
-						math.ceil(event.perk.lasts / 60)
-					)
-					else string.format(
-						Rules.RUSH_TEXT.won,
-						won.name,
-						Rules.abbreviate(won.total),
-						Config.train.currency
-					)
-				rushWon.BackgroundColor3 = if won.name == player.Name
-					then Color3.fromHex(env.theme.accent)
-					else shade
-				rushWon.Visible = true
-				task.delay(4, function()
-					rushWon.Visible = false
-				end)
-			end
-		end
-		remotes:WaitForChild("RushSync").OnClientEvent:Connect(refreshRush)
-
-		-- The winner's aura (#846): while a player's RushAura attribute holds, a goofy gold crown
-		-- floats over their head and it wobbles oversized. Every client sees the attribute, so the
-		-- look follows rejoins and respawns; the x2 Breeze itself runs server-side on the save.
-	end
+	-- Breeze Rush (#846, #1756): client/ui/RushBoard draws the crown pill on RushSync and
+	-- plays the shared ResultCard when a `won` payload lands; the round's scores also show
+	-- in Roblox's player list (the Rush column the server adds). The countdown runs on the
+	-- notice line below.
+	require(script.ui.RushBoard).mount(env, remotes)
+	-- The winner's aura (#846): while a player's RushAura attribute holds, a goofy gold crown
+	-- floats over their head and it wobbles oversized. Every client sees the attribute, so the
+	-- look follows rejoins and respawns; the x2 Breeze itself runs server-side on the save.
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local auraWear = {}
 		local function wearAura(target: Player)
