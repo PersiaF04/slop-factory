@@ -93,6 +93,6 @@ return function(t)
 			t.expect(frame[name].TextSize >= 14 and not frame[name].TextScaled, name)
 		end
 		s.ticket.destroy()
-		t.expect(s.drops == 4, "press plus three binds") -- and the frame is gone
+		t.expect(s.drops == 5, "press, three binds and the shake") -- and the frame is gone
 	end)
 end
