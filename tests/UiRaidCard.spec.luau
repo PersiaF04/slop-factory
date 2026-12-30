@@ -4,7 +4,7 @@ local Hud = require("../templates/simulator/src/shared/RaidHud")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local hex = roblox.Color3.fromHex
 
-local function mount()
+local function mount(stacked: boolean?)
 	local motion = require("../templates/simulator/src/client/ui/Motion").new({
 		TweenInfo = { new = function() end },
 		Enum = roblox.Enum,
@@ -21,6 +21,7 @@ local function mount()
 		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
 	d.fx, d.win, d.fmt = {}, 2500, tostring -- gated: no confetti, so no FxPool lease
 	d.phases = require("../templates/simulator/src/shared/RaidPhases")
+	d.hp, d.stacked = 40, stacked -- taps per shield
 	d.icon = function(parent: any, phase: string) -- a named stub for the phase medallion
 		local icon = roblox.Instance.new("Frame")
 		icon.Name = `Icon{phase}`
@@ -122,5 +123,50 @@ return function(t)
 		text = texts(root, t)
 		t.expect(text.Practice.Parent.Visible, "a practice raid says Practice")
 		t.expect(text["+625 Static"], "the practice payout at PRACTICE.reward of the win")
+	end)
+
+	t.test("party bars: each raider's share of the raid, yours premium (#2030)", function()
+		local card, root = mount()
+		local raid = {
+			result = "won",
+			total = 3,
+			party = { { name = "Ann", taps = 90 }, { name = "Bo", taps = 30 } },
+			me = { rank = 2, taps = 30 },
+		}
+		t.expect(card.show(raid))
+		local bars = root:FindFirstChild("Bars", true) :: any
+		local function bar(i: number): any
+			return bars:FindFirstChild(`Bar{i}`)
+		end
+		texts(root, t) -- text at least 14 at the phone size (800x360)
+		t.expect(bars.Visible and bar(1).Visible and bar(2).Visible and not bar(3).Visible)
+		t.expect(bar(1).Raider.Text == "Ann" and bar(2).Raider.Text == Hud.TEXT.you, "you, by name")
+		t.expect(bar(1).Share.Text == "75%" and bar(2).Share.Text == "25%", bar(1).Share.Text)
+		local ann, mine = bar(1).Track.Fill, bar(2).Track.Fill
+		t.expect(ann.Size.X.Scale == 0.75 and mine.Size.X.Scale == 0.25, "widths are the shares")
+		t.expect(
+			mine.BackgroundColor3 == hex(Theme.base.premium)
+				and ann.BackgroundColor3 == hex(Theme.base.sky),
+			"your bar is premium, the others sky"
+		)
+		t.expect(math.abs(bars.Size.X.Scale - 0.92) < 1e-3, "no MVPs: the bars take the whole band")
+		raid.mvps = { shields = { name = "Ann", stat = 90 } }
+		card.show(raid)
+		local mvp = texts(root, t)["90 taps"].Parent
+		t.expect(
+			bars.Position.X.Scale < 0.5 and mvp.Position.X.Scale > 0.5,
+			"landscape: side by side"
+		)
+		card, root = mount(true)
+		card.show(raid)
+		bars, mvp = root:FindFirstChild("Bars", true), texts(root, t)["90 taps"].Parent
+		t.expect(
+			math.abs(bars.Size.X.Scale - 0.92) < 1e-3
+				and mvp.Position.Y.Scale > bars.Position.Y.Scale,
+			"portrait: stacked, bars over the MVPs"
+		)
+		raid.party, raid.me = nil, nil
+		card.show(raid)
+		t.expect(not bars.Visible, "no party, no bars")
 	end)
 end
