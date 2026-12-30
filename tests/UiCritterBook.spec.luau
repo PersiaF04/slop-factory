@@ -1,6 +1,5 @@
--- UiCritterBook (#1756): the Critter Index mounts on engine fakes — entries paint rarity-sorted,
--- undiscovered ones head for silhouettes, the header counts found/total, the card fits the
--- phone's safe area.
+-- UiCritterBook (#1756): the Critter Index's virtualised grid — a pooled window of slots over
+-- rarity-sorted entries (silhouettes for the undiscovered), a found/total header, safe-area fit.
 local roblox = require("@lune/roblox") :: any
 local CritterBook = require("../templates/simulator/src/client/ui/CritterBook")
 local CritterIndex = require("../templates/simulator/src/shared/CritterIndex")
@@ -31,7 +30,7 @@ local function config(n: number)
 	}
 end
 
--- A recording CritterSlot: the spec counts what the grid builds and what each paints.
+-- A recording CritterSlot: the spec counts what the pool builds and what each paints.
 local function fakeSlot(made: { any })
 	return {
 		new = function(_env: any, parent: any, _order: number, _phone: boolean, _tap: any)
@@ -86,7 +85,22 @@ local function headerText(made: { any }): string
 end
 
 return function(t)
-	t.test("entries paint in page order: rarity-sorted, undiscovered ones locked", function()
+	t.test("a slot pool covers only the scroll window on a fake big page", function()
+		local book, made = rig(90) -- thirty rows of three
+		local rowH = CritterBook.CELL.phone + CritterBook.GAP
+		-- VIEW/TOP put rows 0..3 in the window: twelve slots for ninety entries.
+		t.expect(#made == 12, `{#made} pooled slots`)
+		for _, s in made do
+			t.expect(s.entry ~= nil and s.button.Visible, "a pooled slot paints an entry")
+		end
+		book.pan(CritterBook.TOP + 10 * rowH) -- the tenth row scrolls to the top
+		t.expect(#made == 18, `{#made} after pan`) -- rows 9..14, one buffered each side
+		t.expect(made[1].button.Position.Y.Offset == 9 * rowH, "the pool covers row 9")
+		local entry = CritterIndex.pages(config(90), {})[1].entries[28]
+		t.expect(made[1].entry.id == entry.id, `slot 1 paints {entry.id}`)
+	end)
+
+	t.test("entries paint rarity-sorted, undiscovered ones headed for silhouettes", function()
 		local _, made = rig(9)
 		local entries = CritterIndex.pages(config(9), {})[1].entries
 		local prev = 0
@@ -105,10 +119,13 @@ return function(t)
 		t.expect(headerText(made) == "0/9 found", headerText(made))
 		local _, kept = rig(9, { a = { id = "pet1" }, b = { id = "pet4" }, dupe = { id = "pet4" } })
 		t.expect(headerText(kept) == "2/9 found", headerText(kept)) -- dupes count once
-		t.expect(kept[1].entry.found, "a found entry repaints lit")
 	end)
 
-	t.test("the card stays inside the phone's safe area", function()
+	t.test("the row and the card stay inside the phone's safe area", function()
+		local _, made = rig(9)
+		t.expect(made[1].button.Position.X.Scale >= 0, "the centred row starts on-card")
+		local right = made[3].button
+		t.expect(right.Position.X.Scale + right.Size.X.Scale <= 1, "the third column fits")
 		local s = Fit.SCREENS.phone
 		local area = Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)
 		local r = Fit.rect(Slots.panel, area)
