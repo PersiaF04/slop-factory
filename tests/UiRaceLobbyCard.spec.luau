@@ -12,6 +12,9 @@ local function rig()
 	d.fit, d.trackName = function() end, function()
 		return "Meadow Loop"
 	end
+	d.tod = function()
+		return "Toaster Orbit"
+	end
 	return Card.new(d)
 end
 local function seat(root, i)
@@ -27,11 +30,20 @@ return function(t)
 		t.expect(root.Countdown.Text.Text == "0:20", "the fill countdown")
 		t.expect(seat(root, 2) == "Racer 2", "real racers before bots")
 		t.expect(seat(root, 3) == "Patchwork Pilot · BOT", "bot seats marked")
+		t.expect(
+			root.TrackOfDay.Text == "Track of the Day · Toaster Orbit",
+			"the track-of-the-day banner"
+		)
+		t.expect(
+			root.TrackOfDay.Position.Y.Scale < root.Seats.Position.Y.Scale,
+			"the banner sits over the seats"
+		)
 		card.render({ phase = "count", left = 2.1, ready = 2, of = 8, track = "meadow" })
 		t.expect(root.Countdown.Text.Text == "3", "the 3-2-1")
 		card.render({ phase = "racing", left = 0.4, of = 8, track = "meadow" })
 		t.expect(root.Countdown.Text.Text == "GO!", "GO as racing starts")
 		t.expect(not root.Seats.Visible, "seats hidden on GO")
+		t.expect(not root.TrackOfDay.Visible, "the banner hides with the seats on GO")
 		card.render({ phase = "racing", left = -1, of = 8, track = "meadow" })
 		t.expect(not root.Visible, "GO pops into the race")
 		local seats = Card.seats(0, 8)

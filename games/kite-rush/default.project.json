@@ -79,6 +79,7 @@
         "RaceSync": { "$path": "../../templates/simulator/src/shared/RaceSync.luau" },
         "RaceTrack": { "$path": "../../templates/simulator/src/shared/RaceTrack.luau" },
         "RaceTrackGen": { "$path": "../../templates/simulator/src/shared/RaceTrackGen.luau" },
+        "RaceTrackOfDay": { "$path": "../../templates/simulator/src/shared/RaceTrackOfDay.luau" },
         "RaceTracks": { "$path": "../../templates/simulator/src/shared/RaceTracks.luau" },
         "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
         "RaidPhases": { "$path": "../../templates/simulator/src/shared/RaidPhases.luau" },
