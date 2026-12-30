@@ -106,6 +106,8 @@ return function(t)
 		"the simulator server earns journey points where quests progress and serves claims",
 		function()
 			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+				-- ClaimsServer (#1756): the claim remote and its pay moved with the block.
+				.. fs.readFile("templates/simulator/src/server/ClaimsServer.luau")
 			for _, needle in
 				{
 					'SkyJourney.earn(Config.journey, saved, "playMinutes"',

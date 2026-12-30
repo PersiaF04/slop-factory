@@ -2744,85 +2744,18 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 	Players.PlayerRemoving:Connect(go.leave)
 end
 
--- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
-local function payReward(player: Player, data: any, reward: any, reason: string)
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = reason }
-		)
-	elseif reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
-	end
-end
-
--- A finished pick pays its reward exactly once; unfinished or unknown ids pay nothing.
-remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
-	local reward = data.quests and Quests.claim(data, id)
-	if not reward then
-		return
-	end
-	payReward(player, data, reward, "Quest")
-	quests.flag(player, "quests")
-	-- The quest board's funnel (#1180): how deep into each period's quests players claim.
-	local span, count = require(ReplicatedStorage.Simulator.QuestBoard).claimedIn(data.quests, id)
-	if span == "daily" then
-		analytics.custom(player, "DailyQuestClaimed", count)
-	elseif span == "weekly" then
-		analytics.custom(player, "WeeklyQuestClaimed", count)
-	end
-end)
-
--- The next Sky Journey node pays once it is reached; nodes are claimed in order.
-if Config.journey then
-	remote("ClaimJourney", {}, function(player, data)
-		local node, reward = SkyJourney.claim(Config.journey, data)
-		if node then
-			payReward(player, data, reward, "Journey")
-			quests.push(player, data, "journey")
-		end
-	end)
-end
-
--- A Tempest step's spec reward lands once: currency, a banked Heroic hatch (data.eventHatches,
--- spent by the event egg's hatch remote), a saved title/hat mirrored to attributes, or a
--- {mult, minutes} boost on the claimed-boost breeze stack (+mult-1 while it lasts).
-local function payEventReward(player: Player, data: any, reward: any)
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = "Event" }
-		)
-	end
-	if reward.hatch then
-		data.eventHatches = (data.eventHatches or 0) + reward.hatch
-	end
-	if reward.title then
-		data.eventTitle = reward.title
-		player:SetAttribute("EventTitle", reward.title)
-	end
-	if reward.hat then
-		data.eventHat = reward.hat
-		player:SetAttribute("EventHat", reward.hat)
-	end
-	if reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts.breeze = os.time() + (reward.boost.minutes or 0) * 60
-	end
-end
-
-if Config.event then
-	remote("ClaimEventQuest", { "string(1,40)" }, function(player, data, id)
-		local reward = EventQuests.claim(Config, data, id)
-		if reward then
-			payEventReward(player, data, reward)
-			quests.push(player, data, "event")
-		end
-	end)
-end
+-- ClaimQuest/ClaimJourney/ClaimEventQuest (#849, #852, #981): the pay helpers and the
+-- claim remotes live in ClaimsServer (#1756 — the register ceiling).
+require(script.ClaimsServer).start({
+	Config = Config,
+	remote = remote,
+	economy = economy,
+	analytics = analytics,
+	slates = quests,
+	quests = Quests,
+	journey = SkyJourney,
+	eventQuests = EventQuests,
+})
 
 -- Event kites (#981): BuyEventKite(id) spends earned event currency only while the event runs;
 -- EquipEventKite(id or nil) flies an owned one, kept after the event, mirrored to EventKite.
