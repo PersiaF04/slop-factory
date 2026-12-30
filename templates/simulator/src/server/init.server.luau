@@ -1814,6 +1814,23 @@ if Rules.minigames(Config).obby then
 		end)
 	end
 	Players.PlayerRemoving:Connect(obby.leave)
+	task.spawn(function() -- timed pads (#1756 playtest): a pad is written only on a change
+		local ObbyBlink, was = require(script.ObbyBlink), {}
+		while true do
+			local now = workspace:GetServerTimeNow()
+			for _, chest in world.chests do
+				for _, k in ObbyBlink.STEPS do
+					local part = chest.Parent:FindFirstChild(`Step{k}`)
+					local state = ObbyBlink.state(k, now)
+					if part and was[part] ~= state then
+						was[part] = state
+						ObbyBlink.apply(part, state)
+					end
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
 	task.spawn(function() -- the run clock and the bounds check, once a second
 		while true do
 			obby.tick()
