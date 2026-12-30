@@ -2,7 +2,9 @@
 -- RaceRound (#1756 R2, #1862): the Kite Race on the tube. A pad touch is Ready — the
 -- first one opens a FILL-second lobby, "Patchwork Pilots" bots fill it to RACERS, and
 -- 3-2-1 starts the run. RaceLoop owns progress; deps carry the effects (positions,
--- speed, sync, the finish card). Pure state machine for Lune.
+-- speed, sync, the finish card). The first ready also picks the round's track through
+-- deps.choose (RaceTrackGen.pick, #1756); without it the round races deps.track.
+-- Pure state machine for Lune.
 local RaceRound = {}
 
 RaceRound.ID = "race"
@@ -29,6 +31,7 @@ function RaceRound.new(deps: any)
 	local from: { [any]: any } = {} -- first sampled pos per player (the "steer" step)
 	local drafted: { [any]: boolean } = {} -- the "draft" event reports once a run
 	local resultAt: { [any]: number } = {} -- when each racer carded; the card's hold
+	local track = deps.track -- the round's track: deps.choose re-picks it at each first ready
 	local api = {}
 
 	-- A pad touch joins the lobby; the first ready opens the fill. During the result
@@ -48,6 +51,7 @@ function RaceRound.new(deps: any)
 		seats += 1
 		phase = "lobby"
 		if seats == 1 then
+			track = if deps.choose then deps.choose(player) else track
 			fillAt = now + RaceRound.FILL
 			if solo(player) then
 				fillAt = now -- a guided first run skips the fill
@@ -130,7 +134,7 @@ function RaceRound.new(deps: any)
 		local loop = field.loop
 		-- The cap is the track's own fair-run bound, not a fixed wall-clock: an
 		-- unfinished racer past it DNFs (#1902 round 5 — racing ran for minutes).
-		local cap = if deps.track then deps.S.cap(deps.track) else RaceRound.TIMEOUT
+		local cap = if track then deps.S.cap(track) else RaceRound.TIMEOUT
 		for _, id in field.racers do
 			local r = loop.racer(id)
 			if r and not r.place then

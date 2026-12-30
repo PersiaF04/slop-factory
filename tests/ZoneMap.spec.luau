@@ -1,6 +1,7 @@
 -- ZoneMap (#1181): node spots, the curved dotted route, states, tags, zoom and centring.
 local ZoneMap = require("../templates/simulator/src/shared/ZoneMap")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local KiteRush = require("../games/kite-rush/Config")
 
 local ZONES = {
 	{ id = "meadow", cost = 0 },
@@ -75,5 +76,18 @@ return function(t)
 		t.expect(ZoneMap.centre(0.5, 1000, 200) == 400)
 		t.expect(ZoneMap.centre(0.01, 1000, 200) == 0 and ZoneMap.centre(1, 1000, 200) == 800)
 		t.expect(ZoneMap.centre(0.5, 100, 200) == 0, "a canvas smaller than the window")
+	end)
+	t.test("n zones (#1756): the spec's, then two past the farthest, the last WINDOW", function()
+		local spec = #KiteRush.zones
+		local early, from = ZoneMap.zones(KiteRush, 5)
+		t.expect(#early == spec and from == 1 and early[spec].id == "final", "zone 5: the spec")
+		local next2 = ZoneMap.zones(KiteRush, spec)
+		t.expect(#next2 == spec + 2 and next2[spec + 2].id == `z{spec + 2}`, "two ahead")
+		local deep, at = ZoneMap.zones(KiteRush, 5000)
+		t.expect(#deep == ZoneMap.WINDOW and at == 5002 - ZoneMap.WINDOW + 1, "windowed")
+		t.expect(deep[#deep].id == "z5002" and deep[1].n == at, "ends two past 5000")
+		t.expect(ZoneMap.zones(KiteRush, 5000) == deep, "built once per reach")
+		local route = ZoneMap.layout(deep)
+		t.expect(#route == ZoneMap.WINDOW and ZoneMap.aspect(#deep) < 15, "the map stays small")
 	end)
 end
