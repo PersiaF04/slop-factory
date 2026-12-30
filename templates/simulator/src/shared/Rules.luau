@@ -19,13 +19,12 @@ function Rules.trainGain(config: any, zoneId: string, multiplier: number): numbe
 end
 
 -- A spec zone, or a generated one past the spec (shared/ZoneGen: id `z<n>`, up to its MAX).
+-- ZoneGen.number memoizes the id->index map per zones table, so this is O(1), not a scan.
 function Rules.zone(config: any, zoneId: string): any
-	for _, zone in config.zones do
-		if zone.id == zoneId then
-			return zone
-		end
-	end
 	local n = ZoneGen.number(config, zoneId)
+	if n ~= nil and n <= #config.zones then
+		return config.zones[n]
+	end
 	return n and ZoneGen.zone(config, n)
 end
 
