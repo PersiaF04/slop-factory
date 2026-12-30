@@ -82,6 +82,8 @@ return function(t)
 			SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius + 0.5), anchor, 42) == nil,
 			"too far"
 		)
+		local guided = { trail = -1, next = 1 }
+		t.expect(SkyRings.flyBy(SPEC, guided, 1, at(1, SPEC.radius * 1.2), anchor, 42, true) == 1)
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius), anchor, 42) == 1, "on the edge")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, 0), anchor, 42) == nil, "sent once")
 		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == 2)
@@ -95,7 +97,10 @@ return function(t)
 	end)
 
 	t.test("the client draws rings where the server judges them and sends PassRing", function()
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		-- The ring trail moved to client/RingsView (#1756 split); init only mounts it.
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(init:find("require(script.RingsView).mount(env)", 1, true) ~= nil, "mounted")
+		local client = fs.readFile("templates/simulator/src/client/RingsView.luau")
 		local server = fs.readFile("templates/simulator/src/server/Rings.luau")
 		for _, needle in
 			{ "SkyRings.spot(spec, anchor, n, i, seed)", "passRing:FireServer(through)" }
@@ -108,5 +113,33 @@ return function(t)
 		t.expect(sky.lift + sky.span.y <= 12 and sky.lift - sky.span.y >= 4, "rings at kite height")
 		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
 		t.expect(kites:find('me:SetAttribute("KiteAt", kite.pos)', 1, true) ~= nil, "Kite Rush")
+	end)
+
+	-- #1756 upscale: Kite Rush's trail covers 3x+ the old 120 x 60 sky with 15+ rings, a
+	-- snaking path a 16-stud walk flies inside `open`, and pays for its time, not its size.
+	t.test("Kite Rush's trail is vast, flyable in its window and paid by the second", function()
+		local spec, s = require("../games/kite-rush/Config").rings, SkyRings.SKY.span
+		t.expect(spec.count >= 15 and (2 * s.x) * (2 * s.z) >= 3 * 120 * 60, "3x the footprint")
+		t.expect(SkyRings.SKY.ahead - s.x >= -60, "the west end stays where it was, off the hub")
+		local anchor, longest = { x = 0, y = 0, z = 0 }, 0
+		for n = 0, 200 do
+			local path, last = 0, nil
+			for i = 1, spec.count do
+				local at = SkyRings.spot(spec, anchor, n, i, 4242)
+				if last then
+					path += math.sqrt(
+						(at.x - last.x) ^ 2 + (at.y - last.y) ^ 2 + (at.z - last.z) ^ 2
+					)
+				end
+				last = at
+			end
+			longest = math.max(longest, path)
+		end
+		t.expect(longest / 16 <= spec.open * 0.7, `a {longest} stud trail walks inside the window`)
+		local perSecond = spec.count * spec.pay * spec.full / spec.open
+		t.expect(
+			perSecond <= 5 * 20 * 2 / 20,
+			"a full trail pays no more a second than 5 x 20 in 20 s"
+		)
 	end)
 end

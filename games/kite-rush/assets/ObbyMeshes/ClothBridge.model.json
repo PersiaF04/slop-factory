@@ -1,0 +1,89 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "Deck",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     5.6,
+     0.972,
+     20.022
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       -0.46,
+       -0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": true,
+    "CollisionFidelity": "Hull"
+   }
+  },
+  {
+   "name": "Rails",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     6.377,
+     3.872,
+     19.71
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       1.286,
+       -0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CollisionFidelity": "Box"
+   }
+  }
+ ]
+}

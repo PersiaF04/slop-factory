@@ -31,6 +31,7 @@ RaidHud.TEXT = table.freeze({
 	stat = "%d %s", -- a phase MVP's count worded by its measure: "212 taps"
 	measure = table.freeze({ taps = "taps", cores = "cores", damage = "damage" }),
 	practice = "Practice",
+	hit = "Hit",
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam

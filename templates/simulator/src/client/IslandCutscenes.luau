@@ -18,10 +18,28 @@ local Mount = {}
 Mount.SETTLE = 5 -- seconds after join before a Zone_ change counts as a new unlock
 Mount.LOADING = 20 -- seconds at most to wait for the loading screen (its cap is 12)
 Mount.RETRY = table.freeze({ wait = 3, tries = 10 }) -- while another scene has the camera
+Mount.STREAM = 1 -- seconds a leg's stream request may wait; the scene never blocks on it
+Mount.SWEEP = 6 -- studs: the eye's clearance sphere on its look-to-eye cast
 
 local function point(id: string): CutscenePath.V3?
 	local at = workspace:GetAttribute(`CutsceneAt_{id}`)
-	return if typeof(at) == "Vector3" then { x = at.X, y = at.Y, z = at.Z } else nil
+	if typeof(at) ~= "Vector3" then
+		return nil
+	end
+	-- the island's bounding box, stamped beside CutsceneAt_: parked eyes frame it from
+	-- outside, never from inside (#1569)
+	local c, s =
+		workspace:GetAttribute(`CutsceneCentre_{id}`), workspace:GetAttribute(`CutsceneSize_{id}`)
+	local top = workspace:GetAttribute(`CutsceneTop_{id}`)
+	local out: CutscenePath.V3 = { x = at.X, y = at.Y, z = at.Z }
+	if typeof(c) == "Vector3" and typeof(s) == "Vector3" then
+		out.box = {
+			centre = { x = c.X, y = c.Y, z = c.Z },
+			size = { x = s.X, y = s.Y, z = s.Z },
+			top = if typeof(top) == "number" then top else c.Y + s.Y / 2,
+		}
+	end
+	return out
 end
 
 function Mount.mount(env: any)
@@ -29,6 +47,81 @@ function Mount.mount(env: any)
 	local player = require(script.Parent.ui.CutscenePlayer).new(env)
 	local queue: { () -> CutscenePath.Path? } = {}
 	local asked: { [string]: boolean } = {} -- reported this session, before the stamp comes back
+
+	-- Streaming (#1569): the islands sit outside the 512-stud target radius, so each leg's
+	-- look point is requested while the legs before it play; a late request never holds
+	-- the scene (each wait is capped and the pass runs off the scene's thread). After a
+	-- point's request the leg's eye line is spherecast — a parked eye can sit inside a
+	-- tree crown or a thin slab a zero-width ray slips past, so it pulls short of
+	-- whatever the sweep hits.
+	local stream = env.stream
+		or function(at: CutscenePath.V3)
+			pcall(function()
+				me:RequestStreamAroundAsync(Vector3.new(at.x, at.y, at.z), Mount.STREAM)
+			end)
+		end
+	local cast = env.cast
+		or function(look: CutscenePath.V3, eye: CutscenePath.V3): number?
+			local a, b = Vector3.new(look.x, look.y, look.z), Vector3.new(eye.x, eye.y, eye.z)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { me.Character }
+			local hit = workspace:Spherecast(a, Mount.SWEEP, b - a, params)
+			return hit and hit.Distance
+		end
+	-- Every stamped zone box, for the outside() guard: a parked eye that still lands in
+	-- one (a re-park can pull it back in) gets pushed out along its approach line.
+	local function boxes(): { CutscenePath.Box }
+		local out = {}
+		for _, zone in Config.zones do
+			local c, s =
+				workspace:GetAttribute(`CutsceneCentre_{zone.id}`),
+				workspace:GetAttribute(`CutsceneSize_{zone.id}`)
+			if typeof(c) == "Vector3" and typeof(s) == "Vector3" then
+				table.insert(out, {
+					centre = { x = c.X, y = c.Y, z = c.Z },
+					size = { x = s.X, y = s.Y, z = s.Z },
+					top = c.Y + s.Y / 2,
+				})
+			end
+		end
+		return out
+	end
+	local function prefetch(path: CutscenePath.Path)
+		task.spawn(function()
+			local keys, bounds = path.keys, boxes()
+			for _, at in CutscenePath.lookPoints(path) do
+				stream(at)
+				for i, key in keys do
+					if key.look == at then
+						key.eye = CutscenePath.park(key.look, key.eye, cast(key.look, key.eye))
+						if i > 1 then -- key 1 is the live camera: it keeps its real view
+							key.eye = CutscenePath.outside(key.eye, key.look, bounds)
+						end
+					end
+				end
+			end
+			-- the flight spline passes through the keys: refit it to the parked eyes.
+			-- Off the render thread -- a late stream request never stalls a frame.
+			CutscenePath.refly(path)
+		end)
+	end
+
+	-- The plaza HUD flashes between the loading screen closing and the intro's first
+	-- frame: hide it until the play() below takes the layers over itself.
+	local hud = env.layers and env.layers.get("HUD")
+	local hudOff = false
+	local function setHud(on: boolean)
+		if not hud then
+			return
+		end
+		if hud:IsA("LayerCollector") then
+			hud.Enabled = on
+		else
+			hud.Visible = on
+		end
+		hudOff = not on
+	end
 
 	-- Where the camera already is: its eye, looking at your character (your kite flies above it).
 	local function home(): CutscenePath.Shot?
@@ -61,19 +154,31 @@ function Mount.mount(env: any)
 			local path = queue[1]()
 			if not path or not pending(path.id) then
 				table.remove(queue, 1) -- no island yet, or already seen: drop it
-			elseif player.play(path, function(skipped)
-				report(path.id, skipped)
-			end) then
-				table.remove(queue, 1)
-				tries = 0
-				return
-			elseif tries < Mount.RETRY.tries then -- another scene has the camera
-				tries += 1
-				task.delay(Mount.RETRY.wait, pump)
-				return
+				if hudOff then
+					setHud(true) -- no cutscene after all: the HUD comes back
+				end
 			else
-				table.remove(queue, 1)
-				tries = 0
+				if hudOff then
+					setHud(true) -- play() snapshots the layers as on, then re-hides them
+				end
+				prefetch(path)
+				if player.play(path, function(skipped)
+					report(path.id, skipped)
+				end) then
+					table.remove(queue, 1)
+					tries = 0
+					return
+				elseif tries < Mount.RETRY.tries then -- another scene has the camera
+					tries += 1
+					task.delay(Mount.RETRY.wait, pump)
+					return
+				else
+					table.remove(queue, 1)
+					tries = 0
+					if hudOff then
+						setHud(true) -- the scene never took over: the HUD comes back
+					end
+				end
 			end
 		end
 	end
@@ -83,11 +188,23 @@ function Mount.mount(env: any)
 		if not shot or not hub then
 			return nil
 		end
+		-- the next island's caption carries its Breeze goal ("reach 37% to 100%"), the
+		-- same progress the journey bar shows
+		local stats = me:FindFirstChild("leaderstats")
+		local stat = stats and (stats:FindFirstChild(Config.train.currency) :: any)
+		local balance = if stat then stat.Value else 0
 		local islands = {}
 		for _, zone in Config.zones do
 			local at = point(zone.id)
 			if at and me:GetAttribute(`Zone_{zone.id}`) ~= true then -- still to unlock
-				table.insert(islands, { at = at, name = zone.name })
+				table.insert(islands, {
+					at = at,
+					name = zone.name,
+					pct = if zone.cost > 0
+						then math.floor(math.clamp(balance / zone.cost, 0, 1) * 100)
+						else nil,
+					currency = Config.train.currency,
+				})
 			end
 		end
 		return CutscenePath.intro(hub :: CutscenePath.V3, islands, shot :: CutscenePath.Shot)
@@ -139,6 +256,7 @@ function Mount.mount(env: any)
 			waited += task.wait(0.5)
 		end
 		if pending("intro") and me:GetAttribute("CutscenesReady") == true then
+			setHud(false)
 			local character = me.Character or me.CharacterAdded:Wait()
 			character:WaitForChild("HumanoidRootPart", 10)
 			table.insert(queue, 1, intro)
