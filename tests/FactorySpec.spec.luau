@@ -113,18 +113,24 @@ return function(t)
 	t.test("streaming rides the spec into the place's Workspace (#1569)", function()
 		local kite = serde.decode("yaml", SAMPLE)
 		t.expect(
-			kite.streaming.targetRadius == 512 and kite.streaming.mode == nil,
-			"the shipped spec sets a per-game window, with no Workspace-wide model mode"
+			kite.streaming.targetRadius == 1024
+				and kite.streaming.minRadius == 256
+				and kite.streaming.behavior == "Improved"
+				and kite.streaming.integrity == "MinimumRadiusPause"
+				and kite.streaming.mode == nil,
+			"the shipped spec pins the #1569 window, behavior and integrity, no Workspace-wide mode"
 		)
 		local function projectOf(s: any): string
 			return Generate.files("simulator", s, "games/kite-rush/spec.yaml")["default.project.json"]
 		end
 		local project = projectOf(kite)
 		t.expect(
-			string.find(project, '"StreamingTargetRadius": 512', 1, true) ~= nil
-				and string.find(project, '"StreamingMinRadius": 128', 1, true) ~= nil
+			string.find(project, '"StreamingTargetRadius": 1024', 1, true) ~= nil
+				and string.find(project, '"StreamingMinRadius": 256', 1, true) ~= nil
+				and string.find(project, '"ModelStreamingBehavior": "Improved"', 1, true) ~= nil
+				and string.find(project, '"StreamingIntegrityMode": "MinimumRadiusPause"', 1, true) ~= nil
 				and not string.find(project, "ModelStreamingMode", 1, true),
-			"the window is written to Workspace"
+			"the window, behavior and integrity are written to Workspace"
 		)
 		-- KiteRushMap is one Model holding the whole quilt: Workspace-wide Atomic would at
 		-- best do nothing and at worst stream the entire map as one unit.
@@ -148,6 +154,12 @@ return function(t)
 		kite.streaming = { mode = "Blob" }
 		errors = table.concat(select(2, Spec.parse(serde.encode("yaml", kite), "simulator")), "; ")
 		t.expect(string.find(errors, "streaming.mode", 1, true) ~= nil, errors)
+		kite.streaming = { behavior = "Blob" }
+		errors = table.concat(select(2, Spec.parse(serde.encode("yaml", kite), "simulator")), "; ")
+		t.expect(string.find(errors, "streaming.behavior", 1, true) ~= nil, errors)
+		kite.streaming = { integrity = "Blob" }
+		errors = table.concat(select(2, Spec.parse(serde.encode("yaml", kite), "simulator")), "; ")
+		t.expect(string.find(errors, "streaming.integrity", 1, true) ~= nil, errors)
 	end)
 
 	t.test("a workshop: block parses, and its schema slots are Workshop.SLOTS (#852)", function()
@@ -205,6 +217,25 @@ return function(t)
 		local errors =
 			table.concat(select(2, Spec.parse(serde.encode("yaml", spec), "simulator")), "; ")
 		t.expect(string.find(errors, "rings.open: must be under every", 1, true) ~= nil, errors)
+	end)
+
+	t.test("rebirth title rungs need a name and live under 100 (#888)", function()
+		local function errorsWith(change: (any) -> ()): string
+			local spec = serde.decode("yaml", SAMPLE)
+			change(spec.rebirth.perks[13]) -- the Sky God rung
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+				"; "
+			)
+		end
+		local unnamed = errorsWith(function(rung)
+			rung.name = nil
+		end)
+		t.expect(string.find(unnamed, "rebirth.perks[13].name", 1, true) ~= nil, unnamed)
+		local past100 = errorsWith(function(rung)
+			rung.at = 120
+		end)
+		t.expect(string.find(past100, "rebirth.perks[13].at", 1, true) ~= nil, past100)
 	end)
 
 	t.test("a tangle: block whose window is under one swing fails with the field (#852)", function()

@@ -16,7 +16,7 @@ Tagline: ¡Toca el viento! Vuela por los cielos más locos.
 ```text
 ¡Toca para atrapar el viento, haz volar tu cometa de papel cada vez más alto y abre huevos de criaturas del cielo que la ayudan a planear!
 
-Entrena para ganar Breeze y sube por una escalera de cielos ridículos: Windy Cliffs, Storm Peak, the Jelly Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension y, pasada la Moon Bounce House, hasta The Final Kite.
+Entrena para ganar Breeze y sube por una escalera de cielos ridículos: Windy Cliffs, Storm Peak, the Crystal Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension y, pasada la Moon Bounce House, hasta The Final Kite.
 
 - Abre huevos nuevos en cada zona, luego fusiona y encanta tus criaturas
 - Renace para multiplicar cada ráfaga
@@ -37,7 +37,7 @@ Tagline: Toque o vento. Voe pelos céus mais doidos.
 ```text
 Toque para pegar o vento, faça sua pipa de papel subir cada vez mais e choque bichinhos do céu que ajudam ela a voar!
 
-Treine para ganhar Breeze e suba uma escada de céus ridículos: Windy Cliffs, Storm Peak, the Jelly Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension e, depois da Moon Bounce House, até The Final Kite.
+Treine para ganhar Breeze e suba uma escada de céus ridículos: Windy Cliffs, Storm Peak, the Crystal Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension e, depois da Moon Bounce House, até The Final Kite.
 
 - Choque bichinhos de um ovo novo em cada zona, depois funda e encante eles
 - Renasça para multiplicar cada rajada
@@ -58,7 +58,7 @@ Tagline: Touche le vent. Vole dans les cieux les plus fous.
 ```text
 Touche pour attraper le vent, fais grimper ton cerf-volant en papier toujours plus haut et fais éclore des créatures du ciel qui l'aident à planer !
 
-Entraîne-toi pour gagner des Breeze et grimpe une échelle de cieux absurdes : Windy Cliffs, Storm Peak, the Jelly Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension puis, après la Moon Bounce House, jusqu'à The Final Kite.
+Entraîne-toi pour gagner des Breeze et grimpe une échelle de cieux absurdes : Windy Cliffs, Storm Peak, the Crystal Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension puis, après la Moon Bounce House, jusqu'à The Final Kite.
 
 - Fais éclore des créatures d'un nouvel œuf dans chaque zone, puis fusionne-les et enchante-les
 - Renais pour multiplier chaque rafale
@@ -79,7 +79,7 @@ Tagline: Tipp den Wind an. Flieg durch die verrücktesten Himmel.
 ```text
 Tippe, um den Wind zu fangen, lass deinen Papierdrachen immer höher steigen und brüte Himmelswesen aus, die ihm beim Gleiten helfen!
 
-Trainiere für Breeze und klettere eine Leiter aus absurden Himmeln hinauf: Windy Cliffs, Storm Peak, the Jelly Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension und, hinter dem Moon Bounce House, bis zu The Final Kite.
+Trainiere für Breeze und klettere eine Leiter aus absurden Himmeln hinauf: Windy Cliffs, Storm Peak, the Crystal Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension und, hinter dem Moon Bounce House, bis zu The Final Kite.
 
 - Brüte in jeder Zone Wesen aus einem neuen Ei aus, dann verschmilz und verzaubere sie
 - Wiedergeburt vervielfacht jede Böe

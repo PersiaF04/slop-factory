@@ -1,0 +1,19 @@
+{
+  "KiteRushMap.rbxm": {
+    "measured": "2026-12-29: instances 33281, parts 31818, meshParts 164, assetIds 53; ceilings are +10% rounded up to 10",
+    "instances": 36610,
+    "parts": 35000,
+    "meshParts": 190,
+    "assetIds": 60,
+    "zones": {
+      "1_Meadow_Hub": 2160,
+      "2_WindyCliffs": 3150,
+      "3_StormPeak": 4930,
+      "4_CrystalCanopy": 3560,
+      "5_SunsetReef": 3230,
+      "6_AuroraDrift": 550,
+      "7_ThunderForge": 4360,
+      "8_StarfallSummit": 4780
+    }
+  }
+}

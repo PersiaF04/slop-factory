@@ -10,6 +10,8 @@ export type Deps = {
 	pay: (player: Player) -> (), -- pays one caught star through gainOf
 	finish: (caught: { [Player]: number }) -> (), -- window totals for the leaderboard
 	publish: ((player: Player, state: any) -> ())?, -- CatchSync push for the HUD
+	record: ((player: Player, count: number) -> any?)?, -- MinigameStats.record for the card
+	send: ((player: Player, result: any) -> ())?, -- MinigameResult to that catcher
 }
 
 function Catch.new(config: any, Rules: any, deps: Deps)
@@ -56,7 +58,8 @@ function Catch.new(config: any, Rules: any, deps: Deps)
 	end
 
 	-- A 1-second server tick: opens the window when the clock flips in and hands the per-player
-	-- totals to the leaderboard when it flips out.
+	-- totals to the leaderboard when it flips out. Every catcher's haul ends on the shared
+	-- result card (#1756 bug 5).
 	function self.tick(at: number)
 		local was = window
 		if not round(at) and was ~= -1 then
@@ -64,6 +67,14 @@ function Catch.new(config: any, Rules: any, deps: Deps)
 			caught, taken, window = {}, {}, -1
 			deps.sweep()
 			deps.finish(totals)
+			if deps.record and deps.send then
+				for player, count in totals do
+					local result = count > 0 and deps.record(player, count)
+					if result then
+						deps.send(player, result)
+					end
+				end
+			end
 		end
 	end
 	-- A player leaving mid-window still banks their count on the leaderboard.

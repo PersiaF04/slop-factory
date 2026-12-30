@@ -14,6 +14,7 @@ Store.TEXT = {
 	featured = "Featured",
 	shelves = { passes = "Forever Perks", boosts = "Boosts", packs = "Packs" },
 	owned = "Owned",
+	bestValue = "Best Value",
 	soon = "Soon",
 	price = "R$ %d",
 	buy = "Buy",
@@ -120,6 +121,26 @@ function Store.hero(config: any, owned: { [number]: boolean }): Entry?
 	for _, e in Store.entries(config) do
 		if e.kind == "pass" and e.live and not owned[e.id] and (e.price or 0) > bestPrice then
 			best, bestPrice = e, e.price or 0
+		end
+	end
+	return best
+end
+
+-- The pack the Best Value ribbon marks (#1756): a config-flagged pack (`bestValue = true`)
+-- first, else the live currency pack paying most per Robux. `nil` when none qualifies.
+function Store.bestValue(config: any): Entry?
+	local best: Entry?, bestRate = nil, 0
+	for _, e in Store.entries(config) do
+		if e.shelf ~= "packs" then
+			continue
+		elseif (e.item or {}).bestValue then
+			return e
+		end
+		local rate = if e.live and (e.price or 0) > 0
+			then ((e.item.grant or {}).amount or 0) / (e.price or 1)
+			else 0
+		if rate > bestRate then
+			best, bestRate = e, rate
 		end
 	end
 	return best

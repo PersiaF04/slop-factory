@@ -203,7 +203,7 @@ return {
 	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
 	minigames = {
 		obby = { cooldown = 600, reward = 120 },
-		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		pinata = { every = 600, hits = 150, orbs = 10, players = 10, pot = 60, window = 60 },
 		race = {
 			course = 1500,
 			currency = "Gems",

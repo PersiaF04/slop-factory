@@ -117,7 +117,7 @@ return function(t)
 		t.expect(
 			string.find(
 				server,
-				'player:SetAttribute("ObbyReady", data and Glow.ready(zones',
+				'player:SetAttribute("ObbyReady", data and Glow.ready(chestZones',
 				1,
 				true
 			)
