@@ -6,6 +6,9 @@
 local Catch = require("./Catch")
 local World = require("./World")
 local HubLeaderboards = require("./HubLeaderboards")
+local MinigameStats = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameStats)
+	else require("../shared/MinigameStats")
 
 local BoardsServer = {}
 
@@ -79,6 +82,24 @@ function BoardsServer.start(ctx: any)
 			end,
 			publish = function(player, state)
 				catchSync:FireClient(player, state)
+			end,
+			-- The window's end card (#1756 bug 5): stars caught is the score.
+			record = function(player, score)
+				local data = ctx.saves.get(player)
+				return data
+					and MinigameStats.record(data, {
+						id = "gust",
+						score = score,
+						outcome = "done",
+						spec = { stars = { 15, 30, 60 } },
+					}, os.time())
+			end,
+			send = function(player, result)
+				result.go = "gust"; -- the card's Again travels to the catch pad (GoMinigame)
+				(ctx.remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(
+					player,
+					result
+				)
 			end,
 		})
 		Players.PlayerRemoving:Connect(function(player)

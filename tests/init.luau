@@ -671,6 +671,7 @@ local SPECS = {
 	ZoneKit = require("./ZoneKit.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
+	EventResultCards = require("./EventResultCards.spec"),
 	ZoneIndex = require("./ZoneIndex.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
 	ZoneWorld = require("./ZoneWorld.spec"),

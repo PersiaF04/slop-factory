@@ -1397,6 +1397,21 @@ if Rules.minigames(Config).pinata then
 		end,
 		-- the plaza HUD hides for the round's hitters
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
+		-- The burst's card (#1756 bug 5): a hitter's own clicks are the score.
+		record = function(player, score)
+			local data = saves.get(player)
+			return data
+				and require(ReplicatedStorage.Simulator.MinigameStats).record(data, {
+					id = "pinata",
+					score = score,
+					outcome = "win",
+					spec = { stars = { 10, 30, 60 } },
+				}, os.time())
+		end,
+		send = function(player, result)
+			result.go = "pinata"; -- the card's Again travels to the cloud (GoMinigame)
+			(remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(player, result)
+		end,
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)

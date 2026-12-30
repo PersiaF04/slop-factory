@@ -3,7 +3,8 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local Pinata = require("../templates/simulator/src/server/Pinata")
 
 local function make(hits: number?, baseline: number?, online: { any }?)
-	local bursts, sent, attr, left, clock = {}, {}, {}, {}, { n = 0 }
+	local bursts, sent, attr, left, clock, results = {}, {}, {}, {}, { n = 0 }, {}
+	-- results: player -> { score, won } from the record/send card deps (#1756 bug 5)
 	local pinata = Pinata.new(
 		{
 			minigames = {
@@ -41,9 +42,15 @@ local function make(hits: number?, baseline: number?, online: { any }?)
 					left[player] = id -- the guarded leave takes the game's id (#1939)
 				end,
 			},
+			record = function(_, score)
+				return { id = "pinata", score = score }
+			end,
+			send = function(player, result)
+				results[player] = result
+			end,
 		}
 	)
-	return pinata, bursts, sent, attr, left, clock
+	return pinata, bursts, sent, attr, left, results, clock
 end
 
 return function(t)
@@ -123,6 +130,17 @@ return function(t)
 		t.expect(not attr[ana] and #pinata.hitters() == 0, "the first off-tick unmarks and forgets")
 	end)
 
+	-- #1756 bug 5: the burst cards every hitter with their own click count, once.
+	t.test("the burst cards every hitter with their own clicks", function()
+		local pinata, _, _, _, _, results = make(3)
+		local ana, bo = { Name = "ana" }, { Name = "bo" }
+		pinata.click(ana, 10)
+		pinata.click(ana, 11)
+		pinata.click(bo, 12) -- the third hit bursts it
+		t.expect(results[ana] and results[ana].score == 2, "ana's card scores her two clicks")
+		t.expect(results[bo] and results[bo].score == 1, "bo's card scores his one click")
+	end)
+
 	-- The round's HP fixes at spawn, scaled to the players online then (Rules.pinataHits):
 	-- `hits` is tuned for a `players`-strong server and never drops below one share.
 	t.test("the round's HP scales with who's online when the window opens", function()
@@ -147,7 +165,7 @@ return function(t)
 	-- The model's countdown reads PinataAt/PinataEndsAt (init.server sets them from the
 	-- clock dep, like HurricaneAt): the next open while idle, this round's close while on.
 	t.test("the clock attributes follow the window's flips", function()
-		local pinata, _, _, _, _, clock = make()
+		local pinata, _, _, _, _, _, clock = make()
 		pinata.tick(60) -- mid-idle: the first tick announces the next round
 		t.expect(clock.n == 1 and clock.at == 100 and clock.ends == 150, "idle: opens at 100")
 		pinata.tick(110) -- the window opened
