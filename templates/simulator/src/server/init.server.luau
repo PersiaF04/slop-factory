@@ -74,7 +74,6 @@ local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
-local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local WelcomeHold = require(script.WelcomeHold)
@@ -1172,139 +1171,23 @@ if spec.event and EventEgg.spec(spec) then
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
 	critterEgg.run(Players, saves.get, besideHatch)
 end
-local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
-if mapped("Spawn") and plazaSpawn then
-	plazaSpawn.Enabled = false
-end
--- Spawn perks (#888): the 2x Breeze orb and the 2x Luck potion stand at the live spawn pad.
--- A map may tag many Spawn pads (Kite Rush's hub has 16): the perks stand at their centre,
--- facing like the first. On a map they join the pad's island model, so the Patchwork Sky's
--- tilt (which moves every part of an island and restores it) carries them along.
-local spawnPad: any = mapped("Spawn") or plazaSpawn
-local spawnAt: CFrame? = spawnPad and spawnPad.CFrame
-if mapped("Spawn") then
-	local sum, count = Vector3.zero, 0
-	for _, item in CollectionService:GetTagged("Spawn") do
-		if
-			item:IsA("BasePart")
-			and item:IsDescendantOf(workspace)
-			and not item:IsDescendantOf(world.root)
-		then
-			sum, count = sum + item.Position, count + 1
-		end
-	end
-	spawnAt = spawnPad.CFrame.Rotation + sum / count
-end
-local spawnHome: any = if mapped("Spawn") and spawnPad.Parent:IsA("Model")
-	then spawnPad.Parent
-	else world.root
-if Rules.spawnPerks(Config) and spawnAt then
-	local perks = SpawnPerks.build(Config, Rules, rbx, spawnHome, spawnAt)
-	SpawnPerks.wire(Config, Rules, perks, {
-		rbx = rbx,
-		data = saves.get,
-		economy = economy,
-		player = function(hit)
-			return hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		end,
-		now = os.time,
-		taken = function(player) -- the HUD sees the new cooldown and price at once
-			local data = saves.get(player)
-			player:SetAttribute("SpawnOrb", Rules.orbLeft(Config, data, os.time()))
-			player:SetAttribute("PotionPrice", Rules.potionPrice(Config, data))
-		end,
-	})
-end
--- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
--- first walkable ground the map has under that line (level with the plaza, not a lower rim),
--- so it meets the hub whatever the map's shape.
-local bridgeFoot: CFrame? = nil -- the bridge's plaza end, facing the hub (the Sand-Portal's spot)
-if hasArcade and mapped("Spawn") then
-	local sum, count = Vector3.zero, 0
-	for _, item in CollectionService:GetTagged("Spawn") do
-		if item:IsA("BasePart") and not item:IsDescendantOf(world.root) then
-			sum, count = sum + item.Position, count + 1
-		end
-	end
-	local plaza = world.root.Plaza.Floor
-	local from = plaza.Position + Vector3.new(0, plaza.Size.Y / 2, 0)
-	local toward = Vector3.new(sum.X / count - from.X, 0, sum.Z / count - from.Z).Unit
-	local look = RaycastParams.new()
-	look.FilterType, look.FilterDescendantsInstances =
-		Enum.RaycastFilterType.Exclude, { world.root }
-	for step = World.PLAZA / 2, 800, 4 do
-		local hit = workspace:Raycast(
-			from + toward * step + Vector3.new(0, 60, 0),
-			Vector3.new(0, -120, 0),
-			look
-		)
-		if hit and hit.Position.Y > from.Y - 3 then
-			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
-			bridgeFoot = CFrame.lookAt(start, start + toward)
-			local bridge = Instance.new("Part")
-			bridge.Name, bridge.Anchored, bridge.Material =
-				"ArcadeBridge", true, Enum.Material.WoodPlanks
-			bridge.Size = Vector3.new(12, 1, (finish - start).Magnitude)
-			bridge.CFrame = CFrame.lookAt((start + finish) / 2, finish) * CFrame.new(0, -0.5, 0)
-			bridge.Color = Color3.fromRGB(196, 150, 96)
-			bridge.Parent = world.root
-			-- (#974) rope rails and wooden posts along both edges, like the map's walkways.
-			local right, len = bridge.CFrame.RightVector, bridge.Size.Z
-			for side = -1, 1, 2 do
-				local rail = Instance.new("Part")
-				rail.Name, rail.Anchored = "RopeRail", true
-				rail.Size = Vector3.new(0.35, 0.35, len)
-				rail.CFrame = bridge.CFrame * CFrame.new(side * 5.4, 3.6, 0)
-				rail.Color, rail.Material = Color3.fromRGB(180, 150, 110), Enum.Material.Fabric
-				rail.Parent = world.root
-			end
-			for d = 4, len - 2, 12 do
-				for side = -1, 1, 2 do
-					local post = Instance.new("Part")
-					post.Name, post.Anchored, post.Material = "RailPost", true, Enum.Material.Wood
-					post.Size = Vector3.new(0.8, 4, 0.8)
-					post.CFrame =
-						CFrame.new(start + toward * d + right * (side * 5.4) + Vector3.new(0, 2, 0))
-					post.Color = Color3.fromRGB(122, 84, 50)
-					post.Parent = world.root
-				end
-			end
-			break
-		end
-	end
-end
-
--- The Swirling Sand-Portal (#1017): beside the bridge foot while the dune event runs; it hops to
--- the event place once publish.eventPlaceIds.dune is set (read untyped: the CI stub lacks it).
-local duneView = Rules.eventView(Config, "dune")
-local portalFloor = hasArcade and world.root.Plaza.Floor
-if duneView and portalFloor then
-	local SandPortal = require(script.SandPortal)
-	-- On the plaza beside the bridge's foot, facing the hub. The floor disc stands on its side,
-	-- so its thickness is Size.X and its walkable top is Size.X / 2 above its centre.
-	local heading = if bridgeFoot then bridgeFoot.LookVector else -Vector3.zAxis
-	local spot = SandPortal.spot(portalFloor.Position, heading, World.PLAZA / 2)
-	local top = portalFloor.Position.Y + portalFloor.Size.X / 2
-	local ground = Vector3.new(spot.X, top, spot.Z)
-	local portalAt = CFrame.lookAt(ground, ground + Vector3.new(heading.X, 0, heading.Z))
-	local portal = SandPortal.start({
-		rbx = rbx,
-		on = function()
-			return (Rules.event(duneView, os.time(), game.PlaceId))
-		end,
-		placeId = Rules.eventPlaceId(Config :: any, "dune"),
-		teleport = teleport,
-		playerOf = function(hit)
-			return hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		end,
-	}, portalAt, world.root, Rules.DUNE_TEXT, os.clock)
-	task.spawn(function()
-		while true do
-			task.wait(5)
-			portal.refresh()
-		end
-	end)
-end
+-- Spawn pads, perks, the arcade bridge and the Sand-Portal (#888, #974, #1017) live in
+-- SpawnServer (#1756 — the register ceiling); the pad's CFrame and home model come back
+-- for the spawn boards and the hurricane's lift spot below.
+local spawn = require(script.SpawnServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	mapped = mapped,
+	collection = CollectionService,
+	worldKit = World,
+	players = Players,
+	saves = saves,
+	economy = economy,
+	hasArcade = hasArcade,
+	teleport = teleport,
+})
 
 -- Island dressing (#1168): a hand-built map's islands get layered cliffs and waterfalls, inside
 -- each island's model so the Patchwork Sky below tilts them with it; then the zone gates.
@@ -2371,7 +2254,7 @@ storm = require(script.HurricaneServer).start({
 	rules = Rules,
 	rbx = rbx,
 	root = world.root,
-	over = spawnAt or CFrame.new(),
+	over = spawn.spawnAt or CFrame.new(),
 	players = Players,
 	workspace = workspace,
 	saves = saves,
@@ -2386,11 +2269,11 @@ storm = require(script.HurricaneServer).start({
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
-if spawnAt then
-	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+if spawn.spawnAt then
+	local boards = SpawnBoards.build(Config, Rules, rbx, spawn.spawnHome, spawn.spawnAt)
 	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
 	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
-	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawn.spawnHome, spawn.spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
