@@ -104,12 +104,15 @@ return function(t)
 
 	t.test("the simulator server refreshes, counts every kind and serves ClaimQuest", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			-- HatchServer/ClaimsServer (#1756): the buy roll and the claim remote moved.
+			.. fs.readFile("templates/simulator/src/server/HatchServer.luau")
+			.. fs.readFile("templates/simulator/src/server/ClaimsServer.luau")
 		for _, needle in
 			{
 				'remote("ClaimQuest"',
 				'questProgress(player, data, "train"',
 				'questProgress(player, data, "earn"',
-				'questProgress(player, data, "hatch"',
+				'progress(player, data, "hatch"',
 				'questProgress(player, data, "unlockZone"',
 				'questProgress(player, data, "rebirth"',
 				'Quests.progress(saved, "playMinutes"',
