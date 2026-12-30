@@ -361,11 +361,23 @@ return function(t)
 			end
 		end
 		t.expect(parts.Head.Anchored == false and parts.Head.CanCollide, "the source is unchanged")
-		t.expect(
-			eyes:HasTag("Pulse") and eyes:GetAttribute("speed") == 1.3,
-			"the eyes wear the slow client pulse"
-		)
-		t.expect(parts.Eyes:HasTag("Pulse") == false, "the source wears no tag")
+		t.expect(eyes.Transparency == 1 and not eyes:HasTag("Pulse"), "the Blender eyes hide")
+		local glows = {}
+		for _, piece in rig:GetDescendants() do
+			if piece.Name == "EyeGlow" then
+				table.insert(glows, piece)
+			end
+		end
+		t.expect(#glows == 2, "two code-built eyes")
+		for _, glow in glows do
+			local offset = head.CFrame:ToObjectSpace(glow.CFrame).Position
+			t.expect(
+				glow.Parent == rig and glow.Material == roblox.Enum.Material.Neon,
+				"neon in the rig"
+			)
+			t.expect(glow:HasTag("Pulse") and glow:GetAttribute("speed") == 1.3, "the slow pulse")
+			t.expect(offset.Z < -1.1 and math.abs(offset.X) > 0.2, "proud of the head's face")
+		end
 		local foot = rig:FindFirstChild("RightFoot")
 		local sole = foot.CFrame.Position.Y - foot.Size.Y / 2
 		t.expect(math.abs(sole) < 0.01, "the bounding-box bottom stands on the ground")
