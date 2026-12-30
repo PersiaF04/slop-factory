@@ -216,7 +216,8 @@ obbyStage.text[2] = 2
 local obbyTimer = slot(0.3, 0.115, 0.98, 0.107, 1, 0, 12) -- "1:23.4" + "par 1:30"
 obbyTimer.text[2] = 2
 local obbyPips = slot(0.5, 0.06, 0.5, 0.025, 0.5, 0, 10) -- the 10 checkpoint pips
-for _, s in { obbyStage, obbyTimer, obbyPips } do
+local obbyToast = slot(0.3, 0.06, 0.5, 0.1, 0.5, 0, 12) -- "Stage 21/21" under the pips
+for _, s in { obbyStage, obbyTimer, obbyPips, obbyToast } do
 	s.overlay, s.group, s.obby = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -351,6 +352,7 @@ return {
 	obbyStage = obbyStage,
 	obbyTimer = obbyTimer,
 	obbyPips = obbyPips,
+	obbyToast = obbyToast,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

@@ -237,6 +237,7 @@ local SPECS = {
 	UiTutorOverlay = require("./UiTutorOverlay.spec"),
 	UiDefenceTray = require("./UiDefenceTray.spec"),
 	UiObbyHud = require("./UiObbyHud.spec"),
+	UiObbyToast = require("./UiObbyToast.spec"),
 	DefencePlacement = require("./DefencePlacement.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),
