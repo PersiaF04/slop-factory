@@ -1,7 +1,7 @@
 --!strict
 -- Patchwork Climb's run (#1756 O2): the session bounds and the hud feed for a climb of one
 -- zone's SkyObby course — Step{k} checkpoints in order, the ObbyChest the finish. The run
--- starts on the first step or chest touch and ends on finish, fall-out, walking off the
+-- starts on a Step1 or chest touch and ends on finish, fall-out, walking off the
 -- course's island, or the player dropping. The ObbySync push carries `ObbyStage.Hud` —
 -- every number is the server's; a spec drives it under Lune with fakes.
 local ObbyStage = if game
@@ -80,7 +80,7 @@ function Obby.new(deps: Deps)
 		deps.send(player, { hud = nil, ended = why, result = result, card = card })
 	end
 
-	-- A step or chest touch starts the run if none is live (the first step or the chest).
+	-- A Step1 or chest touch starts the run if none is live.
 	local function begin(player: Player, zone: string): Run
 		local run = runs[player]
 		if run then
@@ -109,8 +109,13 @@ function Obby.new(deps: Deps)
 		return run
 	end
 
-	-- A Step{k} touch: checkpoints count in order only (ObbyStage.reach).
+	-- A Step{k} touch: checkpoints count in order only (ObbyStage.reach). Only Step1 starts
+	-- a run: the top step sits under the chest, so standing on it after the finish (or any
+	-- later step once a run ended) must not restart the clock at Stage 1, 0:01.
 	function self.step(player: Player, zone: string, k: number)
+		if not runs[player] and k ~= 1 then
+			return
+		end
 		local run = begin(player, zone)
 		if run.zone ~= zone then
 			return -- mid-run on another course: the first course's session stands
