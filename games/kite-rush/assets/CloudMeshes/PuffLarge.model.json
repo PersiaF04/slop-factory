@@ -1,1 +1,1 @@
-{"className": "Model", "children": [{"name": "PuffLarge", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [28.92, 13.11, 19.25], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}
+{"className": "Model", "children": [{"name": "PuffLarge", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [28.89, 9.74, 19.18], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}
