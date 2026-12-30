@@ -26,12 +26,32 @@ return function(device: string)
 						"a ScreenGui in PlayerGui"
 					)
 					if name == "simulator" and device == "phone" then
-						local body, gifts
+						local body, gifts, trio
 						for _, inst in gui:GetDescendants() do
 							body = if inst.Name == "DailyBody" then inst else body
 							gifts = if inst.Name == "GiftTimeline" then inst else gifts
+							trio = if inst.Name == "TrioCard" then inst else trio
 						end
 						t.expect(body ~= nil and gifts ~= nil, "the Daily card's gift timeline")
+						t.expect(trio ~= nil, "the Daily Trio panel")
+						local trioCap = trio and trio:FindFirstChild("PhonePanelCap")
+						t.expect(
+							trioCap and trioCap.MaxSize.X <= 380 and trio.Size.Y.Offset <= 281,
+							"the Daily Trio stays inside its phone panel bounds"
+						)
+						local trioBody = trio and trio:FindFirstChild("Body")
+						local trioPad = trioBody and trioBody:FindFirstChildOfClass("UIPadding")
+						local trioLayout = trioBody
+							and trioBody:FindFirstChildOfClass("UIListLayout")
+						t.expect(
+							trioPad
+								and trioPad.PaddingLeft.Offset >= 13
+								and trioPad.PaddingTop.Offset >= 13
+								and trioLayout
+								and trioLayout.Padding.Offset >= 9
+								and trioBody.AutomaticCanvasSize.Name == "Y",
+							"the Daily Trio insets and scrolls its cards"
+						)
 						local pad = gifts and gifts:FindFirstChildOfClass("UIPadding")
 						t.expect(
 							pad and pad.PaddingRight.Offset >= body.ScrollBarThickness,

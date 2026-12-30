@@ -248,6 +248,9 @@ function MinigamesPanel.mount(env: any, o: { card: any, list: any }, d: any?): a
 		panel.root.LayoutOrder = 1
 		local Device = require(game:GetService("ReplicatedStorage").Framework.device.Device) :: any
 		local at = { card = o.card, list = o.list, dev = Device.read() }
+		at.icon = function(id: string)
+			return live.icon(MinigamesPanel.ICONS[id] or "breeze")
+		end
 		require(script.Parent.DailyCard).mount(env, at)
 		require(script.Parent.TrioCard).mount(env, at) -- the Daily Trio (#888) tops the list
 	end
