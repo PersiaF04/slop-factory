@@ -551,6 +551,7 @@ local SPECS = {
 	UiGroupCard = require("./UiGroupCard.spec"),
 	Roulette = require("./Roulette.spec"),
 	UiSpinWheel = require("./UiSpinWheel.spec"),
+	UiSpinPanel = require("./UiSpinPanel.spec"),
 	UiMotion = require("./UiMotion.spec"),
 	UiIdleMotion = require("./UiIdleMotion.spec"),
 	QuestLine = require("./QuestLine.spec"),
