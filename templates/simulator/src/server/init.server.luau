@@ -1787,6 +1787,18 @@ if Rules.minigames(Config).obby then
 			return n
 		end,
 		tutorial = tutorials,
+		checkpoint = function(zone, k)
+			local course = courseOf(zone)
+			local step = course and course:FindFirstChild(`Step{k}`)
+			return step and (step :: BasePart).Position
+		end,
+		respawn = function(player, at) -- stand them on the checkpoint, their fall's speed gone
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				(root :: BasePart).AssemblyLinearVelocity = Vector3.zero
+				player.Character:PivotTo(CFrame.new(at + Vector3.new(0, 4, 0)))
+			end
+		end,
 		record = function(player, result)
 			local data = saves.get(player)
 			local card = data and MinigameStats.record(data, result, os.time())
