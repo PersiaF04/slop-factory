@@ -2,6 +2,7 @@
 -- players — O(#free^2) distance evaluations a second. Tangle.luau now buckets free
 -- players on `reach`-sized cells (server/SpatialGrid.luau) and probes the 3x3x3
 -- neighbourhood instead: same pairs (test 1), flat evaluation count (test 2).
+local BenchTiming = require("./BenchTiming")
 local Tangle = require("../templates/simulator/src/server/Tangle")
 local TangleDuel = require("../templates/simulator/src/shared/TangleDuel")
 
@@ -84,19 +85,15 @@ return function(t)
 				return { x = (i % 8) * 24, y = 0, z = (i // 8) * 24 }
 			end)
 			local tangle, _, evals = makeTangle(players, where)
-			local ms = {}
-			for i = 1, TICKS + 15 do -- 15 warm-up ticks, then measure
+			local p50, p95, rounds = BenchTiming.run(TICKS, function(i: number)
 				evals.n = 0
-				local started = os.clock()
 				tangle.tick(i)
-				if i > 15 then
-					ms[#ms + 1] = (os.clock() - started) * 1000
-				end
-			end
-			table.sort(ms)
-			local p95 = ms[math.ceil(#ms * 0.95)]
+			end)
 			print(
-				`tangle bench: {count}p p50 {ms[#ms // 2]} ms p95 {p95} ms;`
+				`tangle bench: {count}p p50 {p50} ms p95 {p95} ms (rounds {table.concat(
+					rounds,
+					", "
+				)});`
 					.. ` evals new {evals.n}, all-pairs would be {count * (count - 1) / 2}`
 			)
 			t.expect(evals.n <= count, `grid evaluated {evals.n} pairs at {count}p`)
