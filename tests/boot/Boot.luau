@@ -16,6 +16,7 @@ function Boot.new(project: string): (any, any)
 	scheduler.globals.UserSettings = Client.UserSettings
 	local loader = Loader.new(project, scheduler.globals)
 	loader.fixes = Client.FIXES
+	Signals.reset() -- the last boot's signals held its whole place
 	Signals.install(scheduler.task.spawn)
 	Instances.install()
 	Services.install()

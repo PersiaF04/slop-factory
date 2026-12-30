@@ -40,6 +40,12 @@ function Signals.get(inst: any, name: string): any
 	return signals[key]
 end
 
+-- Forgets every signal and callback, so a finished boot's place and handlers can be freed.
+-- Ids keep counting: an instance from an earlier boot can't reach a new boot's signals.
+function Signals.reset()
+	table.clear(signals)
+end
+
 -- Installs `names` (space-separated) as events on `class` and its subclasses. Call outside a
 -- require: Lune panics on implementProperty inside one.
 function Signals.events(class: string, names: string)
