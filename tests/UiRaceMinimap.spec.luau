@@ -23,9 +23,10 @@ local function rig(prog)
 	return Minimap.new(d)
 end
 
--- The field the MinigameSync payload carries: the human at gate 4 of 12 (0.25).
+-- The field the MinigameSync payload carries: the human a quarter round in (0.25),
+-- counted in the track's own checkpoints so a longer course keeps the same field.
 local function field()
-	local f = { { name = "You", self = true, lap = 1, next = 4 } }
+	local f = { { name = "You", self = true, lap = 1, next = RaceTrack.CHECKPOINTS // 4 + 1 } }
 	for i, u in { 0.9, 0.5, 0.35, 0.2, 0.1, 0.05, 0.01 } do
 		f[#f + 1] = { name = `Bot{i}`, bot = true, u = u }
 	end
@@ -50,12 +51,12 @@ return function(t)
 	t.test("a player's dot reads the stamped RaceLap/RaceNext attributes", function()
 		local strip = rig(function(name)
 			if name == "You" then
-				return 1, 12 -- deps.prog stamped gate 12: just past the 0.9 bot
+				return 1, RaceTrack.CHECKPOINTS -- deps.prog stamped the last gate: past the 0.9 bot
 			end
 			return nil
 		end)
 		strip.render({ phase = "racing", racers = field() })
-		-- The stamped 11/12 = 0.917 outranks the spline's 0.9: the stamps win.
+		-- The stamped (n-1)/n (23/24 = 0.958) outranks the spline's 0.9: the stamps win.
 		local gold = roblox.Color3.fromHex(Theme.base.premium)
 		t.expect(strip.root.Dot1.BackgroundColor3 == gold, "the stamps lead")
 		t.expect(Minimap.u({ place = 2 }, 12, 1) == 1, "a finisher pins at the line")
