@@ -3,6 +3,8 @@ local roblox = require("@lune/roblox")
 local Config = require("../games/kite-rush/Config")
 local DuneCards = require("../templates/simulator/src/client/DuneCards")
 local EventQuests = require("../templates/simulator/src/shared/EventQuests")
+local IconArt = require("../templates/simulator/src/client/ui/IconArt")
+local Icons = require("../templates/simulator/src/shared/Icons")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Slots = require("../templates/simulator/src/shared/Slots")
 
@@ -32,6 +34,8 @@ local function rig()
 		hud = { gui = r.gui, into = r.gui, menu = menu },
 		rbx = roblox,
 		theme = require("../templates/simulator/src/shared/Theme"),
+		icons = Icons,
+		iconArt = IconArt,
 		phone = true,
 		rules = Rules,
 		slots = Slots,
@@ -61,11 +65,21 @@ return function(t)
 		r.syncs.EventQuestSync(EventQuests.state(view, data))
 		local quests = r.gui.DuneCards:FindFirstChild("Quests")
 		local one, two = quests:FindFirstChild("Row1"), quests:FindFirstChild("Row2")
-		t.expect(string.find(one.Text.Text, "(3/3) → 500 Spice", 1, true) ~= nil, one.Text.Text)
+		t.expect(one.Title.Text == "Sand in Your Shoes" and one.Detail.Text == "ride 3 thermals")
+		t.expect(one.Count.Text == "3/3" and one.Reward.Text == "500 Spice", one.Reward.Text)
+		t.expect(one.Progress.Fill.Size.X.Scale == 1, "a full progress bar")
 		t.expect(one.Action.Text == Rules.DUNE_TEXT.claim and two:FindFirstChild("Action") == nil)
-		t.expect(string.find(two.Text.Text, "1.5K Spice + 5 min of Breeze income", 1, true) ~= nil)
-		local five = quests:FindFirstChild("Row5").Text.Text
-		t.expect(string.find(five, "the desert mask hat + ×2 Breeze 30 min", 1, true) ~= nil, five)
+		t.expect(
+			two.Count.Text == "640/1000" and math.abs(two.Progress.Fill.Size.X.Scale - 0.64) < 1e-6
+		)
+		t.expect(two.Reward.Text == "1.5K Spice + 5 min of Breeze income", two.Reward.Text)
+		t.expect(
+			one:FindFirstChild("RewardIcon") and two:FindFirstChild("RewardIcon"),
+			"drawn rewards"
+		)
+		local five = quests:FindFirstChild("Row5")
+		t.expect(string.find(five.Reward.Text, "desert mask hat", 1, true) ~= nil, five.Reward.Text)
+		t.expect(five:FindFirstChild("RewardIcon"), "the hat reward has its own medallion")
 		r.tap(one.Action)
 		t.expect(r.fired[1][1] == "ClaimEventQuest" and r.fired[1][2] == "sand_shoes")
 	end)
@@ -84,14 +98,15 @@ return function(t)
 		local r = rig()
 		local quests = r.gui.DuneCards:FindFirstChild("Quests")
 		r.syncs.DuneSync("openQuests", 0)
-		t.expect(quests.ZIndex > 1 and quests:FindFirstChild("Close"), "on top, with a Close row")
+		t.expect(
+			quests.ZIndex > 1 and quests.Close:FindFirstChild("Action"),
+			"on top, with a Close button"
+		)
 		r.syncs.EventQuestSync({}) -- a re-render keeps the Close row
 		r.tap(quests.Close.Action)
-		t.expect(quests:FindFirstChild("Close") and not quests.Visible)
-		t.expect(
-			quests.Close.AutomaticSize == roblox.Enum.AutomaticSize.Y,
-			"rows grow as they wrap"
-		)
+		t.expect(quests.Close:FindFirstChild("Action") and not quests.Visible)
+		t.expect(quests.Close.Text.Text == "Quests", "a proper header")
+		t.expect(quests.Close.Action.Size.Y.Offset >= 44, "a real touch-size close button")
 	end)
 	-- #1164: the owner's playtest found the cards see-through, under the HUD, cut off and stuck.
 	t.test("an open card is opaque, above the HUD, behind a backdrop that blocks taps", function()
@@ -115,7 +130,7 @@ return function(t)
 			{
 				id = "a",
 				kind = "thermals",
-				text = string.rep("long words ", 20),
+				text = "Long Walk: " .. string.rep("long words ", 20),
 				got = 1,
 				reward = {},
 				goal = 3,
@@ -134,14 +149,22 @@ return function(t)
 		local pad = quests:FindFirstChildOfClass("UIPadding")
 		t.expect(pad and pad.PaddingLeft.Offset >= 8 and pad.PaddingRight.Offset >= 8, "padded")
 		for _, row in { quests.Row1, quests.Row2 } do
-			local words = row.Text
+			local words = row.Detail
 			t.expect(words.TextXAlignment == roblox.Enum.TextXAlignment.Left and words.TextWrapped)
-			t.expect(words.Position.X.Scale == 0 and words.Position.X.Offset == 0, "from the left")
+			t.expect(
+				words.Position.X.Scale == 0 and words.Position.X.Offset == 56,
+				"after the icon"
+			)
+			t.expect(row.Title.Position.X.Offset == 56 and row.Reward.Position.X.Offset == 56)
 			t.expect(row:FindFirstChildOfClass("UIListLayout") == nil, "no layout re-centres it")
 			t.expect(row.Size.X.Scale == 1 and row.Size.X.Offset == 0, "the padded width, no more")
+			t.expect(
+				row:FindFirstChild("Progress") and row.Progress:FindFirstChild("Fill"),
+				"progress bar"
+			)
 		end
 		local b = quests.Row2.Action
-		t.expect(quests.Row2.Text.Size.X.Scale + b.Size.X.Scale <= 1, "words stop before it")
+		t.expect(quests.Row2.Title.Size.X.Offset == -142, "words reserve the button's width")
 		t.expect(b.AnchorPoint.X == 1 and b.Position.X.Scale == 1, "the button on the right")
 		t.expect(quests.ScrollingDirection == roblox.Enum.ScrollingDirection.Y)
 		t.expect(quests.AutomaticCanvasSize == roblox.Enum.AutomaticSize.Y and quests.Active)

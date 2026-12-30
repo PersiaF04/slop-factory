@@ -215,6 +215,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		hud = hud,
 		rbx = rbx,
 		theme = require(ReplicatedStorage.Simulator.Theme),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		iconArt = require(script.Parent.ui.IconArt),
 		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		rules = Rules,
 		slots = Slots,

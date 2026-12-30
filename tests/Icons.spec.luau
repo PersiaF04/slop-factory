@@ -39,6 +39,15 @@ return function(t)
 		t.expect(Icons.drone("nope") == Icons.ART.coin, "an unknown typeId is a coin")
 	end)
 
+	t.test("event quest rewards map to their own drawn medallions", function()
+		t.expect(Icons.reward({ currency = "Spice" }) == Icons.ART.spice_bag, "spice bag")
+		t.expect(Icons.reward({ income = 5 }) == Icons.ART.breeze, "breeze boost")
+		t.expect(Icons.reward({ hatch = 1 }) == Icons.ART.egg, "hatch egg")
+		t.expect(Icons.reward({ title = "Dune Drifter" }) == Icons.ART.badge, "title badge")
+		t.expect(Icons.reward({ hat = "desert_mask" }) == Icons.ART.mask, "mask hat")
+		t.expect(Icons.reward({ currency = "Gems" }) == Icons.ART.gems, "currency fallback")
+	end)
+
 	t.test("every shape is a Theme token that differs from its medallion", function()
 		for name, icon in Icons.ART do
 			t.expect(Theme.base[icon.chit] ~= nil, `{name} medallion is a token`)
