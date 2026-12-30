@@ -2,11 +2,13 @@
 -- RebirthMount (#1145): puts the rebirth ceremony (client/ui/RebirthFold) on the Transition
 -- layer and decides when it plays: only a rebirth the player asked for in the last few
 -- seconds (shared/RebirthFold.shouldPlay), never a save load or place hop. Return / B skip it,
--- bound only while it shows. The server decides the rebirth; this only shows it.
+-- bound only while it shows. The server decides the rebirth; this only shows it. It also
+-- wires the row's hold-to-confirm ring (client/ui/RebirthHold, #1756) onto a buy button.
 --
 --   env.rebirthFold = require(script.ui.RebirthMount).mount(env)
 --   env.rebirthFold.asked()               -- as the Rebirth remote fires
 --   env.rebirthFold.climb(before, after)  -- on every Rebirths attribute change
+--   env.rebirthFold.hold(buy)             -- the buy row's 1 s hold-to-confirm (#1756)
 
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,9 +52,29 @@ function RebirthMount.mount(env: any)
 		end
 	end
 	local askedAt: number? = nil
+	local function asked() -- a press stamps the ask's clock; one ask, one ceremony
+		askedAt = os.clock()
+	end
 	return table.freeze({
-		asked = function()
-			askedAt = os.clock()
+		asked = asked,
+		-- The buy row's confirm (#1756): RebirthHold rings the button while held a second,
+		-- armed by the row's own "Need ..." cue; a full ring sends the intent.
+		hold = function(buy: any)
+			require(script.Parent.RebirthHold).new(
+				{ rbx = env.rbx, tweens = env.tweens, motion = env.motion, delay = task.delay },
+				{
+					button = buy,
+					theme = require(ReplicatedStorage.Simulator.Theme),
+					meter = require(ReplicatedStorage.Simulator.ComboMeter),
+					armed = function()
+						return buy.Text:sub(1, 5) ~= "Need "
+					end,
+					confirm = function()
+						asked()
+						env.remotes.Rebirth:FireServer()
+					end,
+				}
+			)
 		end,
 		climb = function(from: number?, to: number?)
 			if not RebirthFold.shouldPlay(from, to, askedAt, os.clock()) then

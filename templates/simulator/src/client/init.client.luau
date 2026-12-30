@@ -1916,10 +1916,9 @@ local function refreshRebirth(balance: number)
 		)
 	end
 end
-local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
-	env.rebirthFold.asked() -- only the player's own rebirth folds the screen (#1145)
-	remotes.Rebirth:FireServer()
-end)
+local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function() end) -- taps only hint
+-- The confirm is a held press (#1756): the hold ring, not a tap — needMore still answers short.
+env.rebirthFold.hold(rebirthItem.buy)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text = sprintf(REBIRTH_TEXT.what, 1 + Config.rebirth.bonusPerRebirth, currency)
 do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)

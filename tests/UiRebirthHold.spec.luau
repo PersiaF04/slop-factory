@@ -52,6 +52,7 @@ local function rig(live: boolean)
 		hold = hold,
 		button = button,
 		clock = made[#made],
+		rbx = rbx,
 		log = log,
 		queue = queue,
 		armed = armed,
@@ -92,5 +93,34 @@ return function(t)
 		t.expect(r.log.fired == 0 and r.queue[1].s == Hold.HOLD, "the commit still waits")
 		r.queue[1].fn()
 		t.expect(r.log.fired == 1)
+	end)
+
+	t.test("touch, click and a selected A hold; a stray input and MouseLeave release", function()
+		local r = rig(true)
+		local E = r.rbx.Enum
+		local function key(u: any, k: any)
+			return { UserInputType = u, KeyCode = k }
+		end
+		r.button.InputBegan:Fire(key(E.UserInputType.MouseButton2, E.KeyCode.X))
+		t.expect(#r.queue == 0, "a stray press starts nothing")
+		r.button.InputBegan:Fire(key(E.UserInputType.Touch, E.KeyCode.Unknown))
+		t.expect(#r.queue == 1, "a thumb holds")
+		r.button.InputEnded:Fire(key(E.UserInputType.Touch, E.KeyCode.Unknown))
+		t.expect(r.log.tweens[1].cancelled, "lifting off cancels the fill")
+		r.button.InputBegan:Fire(key(E.UserInputType.Gamepad1, E.KeyCode.ButtonA))
+		t.expect(#r.queue == 2, "the selected A holds too")
+		r.button.MouseLeave:Fire() -- the thumb slides off the row
+		t.expect(r.clock.Value == 0 and r.log.fired == 0, "sliding off lets go")
+		r.queue[2].fn()
+		t.expect(r.log.fired == 0, "the let-go confirm is dead")
+	end)
+
+	t.test("init.client wires the row's hold through RebirthMount (#1756)", function()
+		local fs = require("@lune/fs")
+		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local mount = fs.readFile("templates/simulator/src/client/ui/RebirthMount.luau")
+		t.expect(init:find("rebirthFold.hold(rebirthItem.buy)", 1, true) ~= nil, "the row holds")
+		t.expect(mount:find("env.remotes.Rebirth:FireServer()", 1, true) ~= nil, "intent only")
+		t.expect(mount:find("Need ", 1, true) ~= nil, "the row's own cue arms it")
 	end)
 end
