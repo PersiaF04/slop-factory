@@ -664,6 +664,7 @@ local SPECS = {
 	ClientSplit = require("./ClientSplit.spec"),
 	ServerSplit = require("./ServerSplit.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
+	ZonePool = require("./ZonePool.spec"),
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
 	UiRaceMinimap = require("./UiRaceMinimap.spec"),
