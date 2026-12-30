@@ -93,6 +93,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingSkipButton` | `Onboarding`: the step a new player was on when they tapped Skip (#1213) |
 | `ClipJoin` | 1 when a player joins through a promo post's deep link; custom fields `platform` (CustomField01) and `clip` variant id (CustomField02) from its `launchData` |
 | `FunnelJoined`, `FunnelTrained`, `FunnelHatched`, `FunnelMinigame`, `FunnelRebirth` | Simulator: the first-session funnel (#1756), each once ever per save (`server/Funnel`, kept in `data.funnel` so a rejoin doesn't re-fire); value is the step's order, 1-5 |
+| `TutorStarted`, `TutorFinished`, `TutorSkipped` | Simulator: each minigame's locked tutorial (#1756), once per game per save (`server/Funnel.tutor`, marks kept in `data.funnel`); value is the game's index in `MinigameList.TEXT.rows`. A skip is leaving the run or the game mid-tutorial — the only server-side not-finished signal |
 
 ## Errors
 
