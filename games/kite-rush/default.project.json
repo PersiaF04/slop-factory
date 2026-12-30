@@ -14,6 +14,7 @@
         "Atlas": { "$path": "../../templates/simulator/src/shared/Atlas.luau" },
         "AtlasEpisodes": { "$path": "../../templates/simulator/src/shared/AtlasEpisodes.luau" },
         "CharacterPose": { "$path": "../../templates/simulator/src/shared/CharacterPose.luau" },
+        "CloudMeshes": { "$path": "../../templates/simulator/src/shared/CloudMeshes.luau" },
         "CodeDesk": { "$path": "../../templates/simulator/src/shared/CodeDesk.luau" },
         "CoinBurst": { "$path": "../../templates/simulator/src/shared/CoinBurst.luau" },
         "ComboMeter": { "$path": "../../templates/simulator/src/shared/ComboMeter.luau" },
