@@ -43,7 +43,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			next = Slots.defenceNext,
 			pace = Slots.defencePace,
 			boss = Slots.defenceBoss,
+			banner = Slots.defenceBanner,
 		},
+		clock = os.clock,
+		after = task.delay, -- the wave banner's hold
 		tweens = env.tweens,
 		rules = require(Sim.ComboMeter), -- the countdown ring's two-half math
 		buildFor = Defence.BUILD_BREAK,
