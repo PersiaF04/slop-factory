@@ -2680,8 +2680,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- rebirth, one tap away whenever the player pauses; tap again to close.
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
 		roots.goals = goalsCard
 		-- The Goals board (#1178): the goal queue as paper task cards, ready first, with this
@@ -4115,8 +4113,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsCard = access.root
