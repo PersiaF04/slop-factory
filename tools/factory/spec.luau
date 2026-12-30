@@ -293,6 +293,9 @@ local function checkMinigames(spec: any, errors: { string })
 	-- #1756: the burst spreads over 3x the area (World.ORB_FIELD), so 3x the orbs hold its
 	-- density; the pot grows only 1.5x (3 trains an orb, was 6) for the longer sweep, not 3x.
 	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 30, pinata.pot or 90
+	-- `players` is the server size `hits` is tuned for; the round's HP scales with who's
+	-- online when the window opens (Rules.pinataHits), never below one player's share.
+	pinata.players = pinata.players or 10
 	games.pinata = pinata
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 120 -- 3x for the 3x climb (#1756 O3)
@@ -364,6 +367,17 @@ local CHECKS = {
 		if spec.zones[1].cost ~= 0 then
 			table.insert(errors, "zones[1].cost: the first zone must be free")
 		end
+		-- Title rungs (#888): the name stamps the overhead title; 100+ is generated.
+		for index, rung in spec.rebirth.perks or {} do
+			if rung.perk == "title" then
+				if type(rung.name) ~= "string" or rung.name == "" then
+					table.insert(errors, `rebirth.perks[{index}].name: a title rung needs a name`)
+				end
+				if rung.at >= 100 then
+					table.insert(errors, `rebirth.perks[{index}].at: generated titles own 100+`)
+				end
+			end
+		end
 		local ok, collection = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {collection}`)
@@ -388,6 +402,20 @@ local CHECKS = {
 			if item.zone ~= nil and not eggs[item.zone] then
 				local path = `collection.collectibles[{index}].zone`
 				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
+		end
+		-- Index milestones (#888): exactly one of `at`/`pct` per rung; a `pct` rung must
+		-- land at 1..#collectibles so it stays reachable for a human player.
+		for index, m in spec.collection.milestones or {} do
+			local path = `collection.milestones[{index}]`
+			if (m.at ~= nil) == (m.pct ~= nil) then
+				table.insert(errors, `{path}: needs exactly one of at or pct`)
+			end
+			if m.pct ~= nil then
+				local at = math.ceil(#spec.collection.collectibles * m.pct / 100)
+				if at < 1 or at > #spec.collection.collectibles then
+					table.insert(errors, `{path}.pct: {m.pct}% lands at {at}, off the index`)
+				end
 			end
 		end
 		-- Daily challenges and weekly quests (#849): the checks the schema can't express.

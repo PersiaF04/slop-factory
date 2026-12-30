@@ -51,6 +51,7 @@ function RingsTutor.mount(env: any, remotes: Instance)
 		text = Session.RESULT_TEXT,
 		phone = phone,
 		landscape = true,
+		focus = require(ui.PadFocus), -- a pad lands on Again
 	})
 	local tutorial = remotes:WaitForChild("TutorialSync") :: RemoteEvent
 	tutorial.OnClientEvent:Connect(function(payload)

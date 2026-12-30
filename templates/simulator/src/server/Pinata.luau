@@ -7,6 +7,7 @@ export type Deps = {
 	players: () -> { Player },
 	burst: (orbs: number) -> (), -- spawns the round's pickup orbs
 	publish: ((player: Player, state: any) -> ())?, -- PinataSync push for the HUD
+	clock: ((opensAt: number, endsAt: number) -> ())?, -- PinataAt/PinataEndsAt attributes
 	session: any?, -- shared/MinigameSession: marks hitters "in a game" for the round
 }
 
@@ -14,6 +15,8 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	local pi = Rules.minigames(config).pinata
 	local self = {}
 	local hits, window = 0, -1 -- hits reset each new window; a window bursts once
+	local target = Rules.pinataHits(config) -- the round's HP, fixed at each window's open
+	local clocked: boolean? = nil -- the clock state last pushed to the attributes
 	local hitters: { Player } = {} -- who clicked this round, for the event's break pay
 
 	-- The round's over (burst, or the window shut): every hitter's mark drops — the
@@ -31,12 +34,14 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		if w ~= window then
 			unmark()
 			window, hits, hitters = w, 0, {}
+			-- The round's HP fixes at spawn, scaled to who's online right then (#888).
+			target = Rules.pinataHits(config, #deps.players())
 		end
 	end
 
 	function self.state(at: number): { [string]: any }
 		local on, nextIn = Rules.pinata(config, at)
-		return { on = on, hits = hits, left = math.max(0, pi.hits - hits), nextIn = nextIn }
+		return { on = on, hits = hits, left = math.max(0, target - hits), nextIn = nextIn }
 	end
 
 	-- One server-wide click; false outside the window or once the round is spent. The second
@@ -47,7 +52,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 			return false, false
 		end
 		round(at)
-		if hits >= pi.hits then
+		if hits >= target then
 			return false, false
 		end
 		hits += 1
@@ -63,11 +68,11 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 				deps.publish(p, state)
 			end
 		end
-		if hits >= pi.hits then
+		if hits >= target then
 			unmark() -- the round's spent now, not at the next period's flip
 			deps.burst(pi.orbs)
 		end
-		return true, hits >= pi.hits
+		return true, hits >= target
 	end
 
 	-- Everyone who clicked this round, once each.
@@ -82,9 +87,17 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	function self.tick(at: number)
 		local before = window
 		round(at)
-		if not Rules.pinata(config, at) and #hitters > 0 then
+		local on = Rules.pinata(config, at)
+		if not on and #hitters > 0 then
 			unmark()
 			hitters = {}
+		end
+		-- The model's countdown reads PinataAt/PinataEndsAt like the storm's HurricaneAt:
+		-- pushed on the first tick and each flip, open windows point at their own close.
+		if deps.clock and on ~= clocked then
+			clocked = on
+			local opens = at - (at % pi.every) + (on and 0 or pi.every)
+			deps.clock(opens, opens + pi.window)
 		end
 		if deps.publish and window ~= before then
 			for _, p in deps.players() do

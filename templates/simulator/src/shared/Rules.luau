@@ -8,6 +8,7 @@ local EventKites = require("./EventKites")
 local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
 local PerkTree = require("./PerkTree")
+local ZoneGen = require("./ZoneGen")
 
 local Rules = {}
 
@@ -17,23 +18,37 @@ function Rules.trainGain(config: any, zoneId: string, multiplier: number): numbe
 	return math.floor(config.train.base * (1 + (zone and zone.bonus or 0)) * multiplier)
 end
 
+-- A spec zone, or a generated one past the spec (shared/ZoneGen: id `z<n>`, up to its MAX).
+-- ZoneGen.number memoizes the id->index map per zones table, so this is O(1), not a scan.
 function Rules.zone(config: any, zoneId: string): any
-	for _, zone in config.zones do
-		if zone.id == zoneId then
-			return zone
-		end
+	local n = ZoneGen.number(config, zoneId)
+	if n ~= nil and n <= #config.zones then
+		return config.zones[n]
 	end
-	return nil
+	return n and ZoneGen.zone(config, n)
 end
 
 -- Rebirth-gated zones (#793): a zone's optional `rebirths` must be reached before it can be
 -- bought, so progression climbs on two axes (Breeze and rebirths).
-Rules.ZONE_TEXT = { rebirths = "Needs %d rebirths" }
+Rules.ZONE_TEXT = { rebirths = "Needs %d rebirths", before = "Unlock the zone before" }
 
--- Free zones are always open; paid zones once bought (data.zones[id] = true).
+-- Free zones are always open; paid zones once bought (data.zones[id] = true); generated zones
+-- up to data.reach, the farthest one bought (#1756).
 function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
 	local zone = Rules.zone(config, zoneId)
+	if zone and zone.n then
+		return (data.reach or 0) >= zone.n
+	end
 	return zone ~= nil and (zone.cost == 0 or (data.zones ~= nil and data.zones[zoneId] == true))
+end
+
+-- The farthest zone number `data` owns: its reach past the spec, else its last spec zone.
+function Rules.farthest(config: any, data: any): number
+	local top = 1
+	for index, zone in config.zones do
+		top = if Rules.isUnlocked(config, data, zone.id) then index else top
+	end
+	return math.max(top, data.reach or 0)
 end
 
 -- Buys a paid zone with the config's train currency through the economy ledger.
@@ -49,10 +64,14 @@ function Rules.unlockZone(
 		return false, "nothing to unlock"
 	elseif (data.rebirths or 0) < (zone.rebirths or 0) then
 		return false, string.format(Rules.ZONE_TEXT.rebirths, zone.rebirths)
+	elseif zone.n and Rules.farthest(config, data) ~= zone.n - 1 then
+		return false, Rules.ZONE_TEXT.before -- generated zones open one by one, after the spec's
 	end
 	local delta = { currency = config.train.currency, amount = -zone.cost, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, delta)
-	if ok then
+	if ok and zone.n then
+		data.reach = zone.n
+	elseif ok then
 		data.zones = data.zones or {}
 		data.zones[zoneId] = true
 	end
@@ -441,6 +460,8 @@ end
 -- The egg sold in `zoneId`, else the nearest one in a zone before it; with `open`, only in zones
 -- it says are open (the first zone always is).
 function Rules.eggFor(config: any, zoneId: string?, open: ((zoneId: string) -> boolean)?): any
+	local gen = zoneId and Rules.zone(config, zoneId)
+	zoneId = if gen and gen.n then gen.biome else zoneId -- a generated zone sells its biome's
 	local eggs, found = Rules.eggs(config), nil
 	for index, zone in config.zones do
 		for _, egg in eggs do
@@ -478,13 +499,52 @@ function Rules.eggPool(config: any, eggId: string): any
 end
 
 -- Roll sources and their odds tables, one per egg, for the paid-random-items gate
--- (tests/OddsGate.spec).
+-- (tests/OddsGate.spec). Each event egg rolls on its own percentage table (`percent`);
+-- the wheel's prizes are a source too once extra spins sell for Robux. `ui` names the
+-- client surface that discloses the source's odds before the player pays.
 function Rules.rollSources(config: any): { any }
 	local paid, sources = Rules.isPaid(config, config.egg.currency), {}
 	for _, egg in Rules.eggs(config) do
 		local rarities = Rules.eggPool(config, egg.id).rarities
-		table.insert(sources, { name = egg.name, rarities = rarities, paid = paid })
+		table.insert(
+			sources,
+			{ name = egg.name, rarities = rarities, paid = paid, ui = "OddsShelf" }
+		)
 	end
+	-- Event critter eggs (EventEgg): the hub event's odds are on the OddsShelf; a place
+	-- event's are in that place's own shop (DuneStore).
+	local eventEggs = {}
+	if config.event and config.event.egg then
+		table.insert(eventEggs, { event = config.event, ui = "OddsShelf" })
+	end
+	for _, event in config.events or {} do
+		if event.egg then
+			table.insert(eventEggs, { event = event, ui = "DuneStore" })
+		end
+	end
+	for _, each in eventEggs do
+		local rarities = {}
+		for _, critter in each.event.egg.critters do
+			table.insert(rarities, { name = critter.name, weight = critter.odds })
+		end
+		table.insert(sources, {
+			name = each.event.egg.name,
+			rarities = rarities,
+			paid = Rules.isPaid(config, each.event.currency),
+			percent = true,
+			ui = each.ui,
+		})
+	end
+	local prizes = {}
+	for _, prize in Rules.SPIN.prizes do
+		table.insert(prizes, { name = prize.name, weight = prize.weight })
+	end
+	table.insert(sources, {
+		name = "Daily Spin",
+		rarities = prizes,
+		paid = Rules.spinIsPaid(config),
+		ui = "DailySpin.rows",
+	})
 	return sources
 end
 
@@ -493,8 +553,17 @@ end
 Rules.SET_BONUS = 0.25
 Rules.SET_TEXT = "+%d%% %s"
 
+-- The sets list is pure on the (immutable) spec, so it is built once per config: setBonus
+-- rebuilt it on every stack read — every one of a sim run's ~27k income ticks (#1756).
+-- Callers get the shared table back and must not mutate it.
+local setsByConfig = setmetatable({}, { __mode = "k" })
+
 function Rules.sets(config: any): { any }
-	local sets = {}
+	local sets = setsByConfig[config]
+	if sets then
+		return sets
+	end
+	sets = {}
 	for _, rarity in config.collection.rarities do
 		local items = {}
 		for _, pet in config.collection.collectibles do
@@ -505,6 +574,7 @@ function Rules.sets(config: any): { any }
 		local bonus = string.format(Rules.SET_TEXT, Rules.SET_BONUS * 100, config.train.currency)
 		table.insert(sets, { name = rarity.name, items = items, bonus = bonus })
 	end
+	setsByConfig[config] = sets
 	return sets
 end
 
@@ -521,6 +591,9 @@ end
 -- `collection.milestones` entry hit pays `breeze` to the stack and `slots` to equipSlots.
 function Rules.indexCount(config: any, data: any): number
 	local owned, count = Rules.owned(data.inventory), 0
+	if next(owned) == nil then
+		return 0 -- nothing held: no collectible can count
+	end
 	for _, pet in config.collection.collectibles do
 		if owned[pet.id] then
 			count += 1
@@ -532,9 +605,19 @@ end
 -- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
 Rules.INDEX_TEXT = {
 	milestone = "Index %d/%d: %s",
+	setLine = "%s set %s  ·  %s", -- a collection set's name, count and bonus on the board
 	slot = "+%d critter slot",
 	slots = "+%d critter slots",
 }
+
+-- A rung's trigger count: absolute `at`, or `pct` percent of the collectible total
+-- (ceil, so endless content keeps every rung reachable, #888).
+function Rules.milestoneAt(config: any, m: any): number
+	if m.at then
+		return m.at
+	end
+	return math.max(1, math.ceil(#config.collection.collectibles * (m.pct or 0) / 100))
+end
 
 -- One card line for a milestone: progress and what it pays.
 function Rules.indexMilestoneLine(config: any, m: any, count: number): string
@@ -548,10 +631,11 @@ function Rules.indexMilestoneLine(config: any, m: any, count: number): string
 			string.format(m.slots == 1 and Rules.INDEX_TEXT.slot or Rules.INDEX_TEXT.slots, m.slots)
 		)
 	end
+	local at = Rules.milestoneAt(config, m)
 	return string.format(
 		Rules.INDEX_TEXT.milestone,
-		math.min(count, m.at),
-		m.at,
+		math.min(count, at),
+		at,
 		table.concat(parts, " · ")
 	)
 end
@@ -561,32 +645,38 @@ function Rules.indexMilestones(config: any, data: any): { any }
 	local count = data and Rules.indexCount(config, data) or 0
 	local out = {}
 	for _, m in config.collection.milestones or {} do
+		local at = Rules.milestoneAt(config, m)
 		table.insert(
 			out,
-			{ at = m.at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= m.at }
+			{ at = at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= at }
 		)
 	end
 	return out
 end
 
 function Rules.indexBreeze(config: any, data: any): number
-	local total = 0
-	for _, m in Rules.indexMilestones(config, data) do
-		if m.hit then
-			total += m.breeze
-		end
+	local count, total = (data and Rules.indexCount(config, data) or 0), 0
+	-- Sum straight off the spec: indexMilestones' per-row tables are the Index card's job,
+	-- and stack() reads this on every income tick (#1756). Same test as its `hit` flag.
+	for _, m in config.collection.milestones or {} do
+		total += if count >= Rules.milestoneAt(config, m) then m.breeze or 0 else 0
 	end
 	return total
 end
 
 function Rules.indexSlots(config: any, data: any): number
-	local total = 0
+	local derived = 0
 	for _, m in Rules.indexMilestones(config, data) do
 		if m.hit then
-			total += m.slots
+			derived += m.slots
 		end
 	end
-	return total
+	-- Sticky peak (#888): a save that earned more slots under older rungs keeps them.
+	local peak = math.max(derived, data and data.indexSlotsPeak or 0)
+	if data then
+		data.indexSlotsPeak = peak
+	end
+	return peak
 end
 
 -- Complete zone pages of the Critter Index (#1177): the server logs a hatch that completes one.
@@ -597,6 +687,9 @@ end
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
+	if next(owned) == nil then
+		return 0 -- no set can be complete with nothing held
+	end
 	for _, set in Rules.sets(config) do
 		local full = #set.items > 0
 		for _, item in set.items do
@@ -609,9 +702,17 @@ end
 
 -- The rebirth multiplier after `rebirths` (#975): each rebirth multiplies training by
 -- 1 + bonusPerRebirth, so it compounds (x1.1^n at 0.1) and keeps pace with the rebirth cost's
--- growth instead of adding a flat step.
+-- growth instead of adding a flat step. A tampered save's count (1e30 rebirths, #2105) would
+-- overflow the power to inf — crashing Multipliers.total's bonus assert or riding a grant
+-- into a balance — so the exponent clamps at the last count whose result still fits a
+-- double; past it the compounding has simply run out of numbers. Negative counts clamp to
+-- x1, since the stack contract wants bonus >= 0.
 function Rules.rebirthMultiplier(config: any, rebirths: number): number
-	return (1 + config.rebirth.bonusPerRebirth) ^ rebirths
+	local growth = 1 + config.rebirth.bonusPerRebirth
+	local log = math.log(growth)
+	-- ln(1.7976931348623157e308), the largest double: the last `rebirths` whose power is finite.
+	local last = if log > 0 then math.floor(709.782712893384 / log) else math.huge
+	return growth ^ math.clamp(rebirths, 0, last)
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
@@ -795,6 +896,11 @@ function Rules.abbreviate(n: number): string
 		{ size = 1e6, suffix = "M" },
 		{ size = 1e3, suffix = "K" },
 	}
+	if math.abs(n) >= 1e36 then -- past the suffixes (generated zones, #1756): 1.2e45
+		local e = math.floor(math.log10(math.abs(n)))
+		e += if math.abs(n) / 10 ^ e >= 10 then 1 else 0 -- log10's rounding at exact powers
+		return string.format("%.1fe%d", math.floor(n / 10 ^ e * 10) / 10, e)
+	end
 	for _, unit in units do
 		if math.abs(n) >= unit.size then
 			return string.format("%.1f%s", math.floor(n / unit.size * 10) / 10, unit.suffix)
@@ -921,6 +1027,26 @@ Rules.GOAL_TEXT = {
 	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
+-- Collectible ids, built once per (immutable) spec like setsByConfig above: the index goal
+-- counts the held set `seen.pets` against it, so the rail's 10 Hz tick walks the handful of
+-- ids held instead of every spec row, and an empty inventory never walks at all (#1756).
+-- A held-count or table-identity cache would go stale (trades swap pets at a constant
+-- count; callers rebuild `seen` each tick); counting the held side is identical because
+-- spec ids are unique (Collectibles.new asserts it) and non-collectible ids never match.
+local indexIdsByConfig = setmetatable({}, { __mode = "k" })
+
+local function indexIds(config: any): { [any]: boolean }
+	local ids = indexIdsByConfig[config]
+	if not ids then
+		ids = {}
+		for _, pet in config.collection.collectibles do
+			ids[pet.id] = true
+		end
+		indexIdsByConfig[config] = ids
+	end
+	return ids
+end
+
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
 -- `have`/`need` are the amounts behind the progress, for the quest line's count (#1144):
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
@@ -983,8 +1109,11 @@ function Rules.goals(config: any, seen: any): { any }
 		need = cost,
 	})
 	local found, total = 0, #config.collection.collectibles
-	for _, pet in config.collection.collectibles do
-		found += if seen.pets[pet.id] then 1 else 0
+	if next(seen.pets) ~= nil then
+		local ids = indexIds(config)
+		for id, held in seen.pets do
+			found += if held and ids[id] then 1 else 0
+		end
 	end
 	if found < total then
 		table.insert(queue, {
@@ -1006,6 +1135,7 @@ Rules.MENU_TEXT = {
 	index = "Index",
 	daily = "Spin",
 	play = "Play",
+	atlas = "Sky Atlas", -- the endless level map's card, opened from the top of Play (#1756)
 	codes = "Codes",
 	settings = "Settings",
 }
@@ -1108,6 +1238,36 @@ Rules.HUD_TEXT = {
 	codeHint = "Type a code, then Redeem",
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
+	levelUp = "Level up!", -- the level disc while the next upgrade is affordable
+	levelPct = "Lv %d%s %d%%", -- level, star tag and progress percent (levelLine fills it)
+	equipHint = "Your critters - tap to equip", -- index heading until the first count refresh
+	buyPet = "Buy %s %s", -- the egg card's direct pet purchase
+	fuseReady = "x%d ready", -- a fuse tile's collected sets count
+	devOverlay = "Dev overlay", -- Studio-only tuning panel's title
+}
+-- The price button reads HUD_TEXT.need ("Need <n>") when the balance is short; its tap
+-- tells that from an affordable buy by matching the format's fixed prefix.
+function Rules.needsMore(text: string): boolean
+	local prefix = (string.gsub(Rules.HUD_TEXT.need, "%%s", ""))
+	return text:sub(1, #prefix) == prefix
+end
+
+-- The level disc's "Lv 12 ★3 84%" readout: level, star tag (when rebirthed) and progress.
+function Rules.levelLine(level: number, stars: number, percent: number): string
+	return string.format(
+		Rules.HUD_TEXT.levelPct,
+		level,
+		if stars > 0 then ` ★{stars}` else "",
+		percent
+	)
+end
+
+-- The rebirth card's info rows and footer (shown by refreshRebirth).
+Rules.REBIRTH_TEXT = {
+	now = "%d rebirths: x%s %s",
+	next = "Next: x%s %s",
+	reset = "Resets %s. Keeps critters and zones.",
+	what = "Start over: x%s %s, again each rebirth",
 }
 -- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
 Rules.PERK_TEXT = {
@@ -1217,6 +1377,9 @@ Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
 function Rules.bestZone(config: any, data: any): string
+	if (data.reach or 0) > #config.zones then
+		return ZoneGen.id(data.reach) -- generated zones only climb
+	end
 	local best = config.zones[1]
 	for _, zone in config.zones do
 		if zone.bonus > best.bonus and Rules.isUnlocked(config, data, zone.id) then
@@ -1624,9 +1787,17 @@ function Rules.pinata(config: any, now: number): (boolean, number)
 	local into = now % pinata.every
 	return into < pinata.window, pinata.every - into
 end
--- The hits a burst takes, and each orb's share of the pot (at least one train).
-function Rules.pinataHits(config: any): number
-	return (Rules.minigames(config).pinata or {}).hits or 150
+-- The hits a burst takes: `hits` is the target for a `players`-strong server (10 by
+-- default). The round's HP scales with who's online when the window opens, but never
+-- drops below one player's share, so a solo server can still burst it — like the raid's
+-- `raidShields`, which also sizes the round at spawn.
+function Rules.pinataHits(config: any, players: number?): number
+	local pinata = Rules.minigames(config).pinata or {}
+	local hits, base = pinata.hits or 150, math.max(1, pinata.players or 10)
+	if not players then
+		return hits
+	end
+	return math.max(math.ceil(hits / base), math.ceil(hits * players / base))
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
@@ -1981,7 +2152,9 @@ end
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
--- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer).
+-- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer);
+-- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756); v10 the Sky Race's
+-- per-track best laps on the map-wide courses and the last Track of the Day finished (#1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2010,6 +2183,14 @@ Rules.migrations = {
 	end,
 	[7] = function(data: any): any -- v8: on the Sky Atlas's first level, no stars yet
 		data.atlas = data.atlas or { at = 1, stars = {} }
+		return data
+	end,
+	[8] = function(data: any): any -- v9: no generated zone bought yet
+		data.reach = data.reach or 0
+		return data
+	end,
+	[9] = function(data: any): any -- v10: no lap on the map-wide courses, no daily raced
+		data.raceLaps, data.raceDaily = data.raceLaps or {}, data.raceDaily or -1
 		return data
 	end,
 }
@@ -2062,6 +2243,9 @@ function Rules.defaults(config: any): { [string]: any }
 		tutorials = {}, -- shared/Tutorials: minigame ids whose guided first run is done (#1611)
 		minigames = {}, -- shared/MinigameStats: best, stars, xp and level per minigame (#1756)
 		atlas = { at = 1, stars = {} }, -- server/AtlasServer: the next unplayed level, best stars
+		reach = 0, -- the farthest generated zone bought (shared/ZoneGen, #1756); 0: none
+		raceLaps = {}, -- shared/RaceGhost: best lap seconds per Sky Race track id (#1756)
+		raceDaily = -1, -- the UTC day of the last Track of the Day finished (RaceTrackGen.pick)
 	}
 end
 
@@ -2247,7 +2431,13 @@ function Rules.actions(
 		if hooks.pay then
 			return hooks.pay(player, data, currency, amount)
 		end
-		data.currencies[currency] = (data.currencies[currency] or 0) + amount
+		-- Economy.applyAll's gate for this direct write: a non-finite balance (an inf
+		-- crate priced off an inf income) never lands in the save as JSON null.
+		local balance = (data.currencies[currency] or 0) + amount
+		if balance ~= balance or math.abs(balance) == math.huge then
+			return false
+		end
+		data.currencies[currency] = balance
 		return true
 	end
 	local function crate(player: any, data: any, seconds: number): boolean
@@ -2321,7 +2511,7 @@ function Rules.perkLine(rung: any): string
 	elseif rung.perk == "cosmicRebirth" then
 		return "Cosmic Rebirth"
 	elseif rung.perk == "title" then
-		return "A new title"
+		return rung.name or "A new title"
 	end
 	return tostring(rung.perk)
 end

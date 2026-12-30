@@ -6,7 +6,7 @@
 -- settles every beat at once. Built once, replayed per result; lane M1 mounts and wires it.
 --
 --   local card = ResultCard.mount({ rbx, theme, Fit, slot, layer, motion, delay, tap,
---     coinFly, panel, fmt, text, phone, landscape })
+--     coinFly, panel, fmt, text, phone, landscape, focus })
 --   card.play(result, { again = send, leave = send })
 local ResultCard = {}
 
@@ -225,6 +225,9 @@ function ResultCard.mount(d: any)
 		end
 		card.Visible = true
 		motion.open(card)
+		if d.focus then -- a pad lands on Again; the card sits outside the menu roots
+			d.focus(again)
+		end
 		for i = 1, 3 do
 			local lit = i <= (result.stars or 0)
 			local function pop()

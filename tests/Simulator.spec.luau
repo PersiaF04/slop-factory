@@ -515,8 +515,10 @@ return function(t)
 		local none = table.clone(config)
 		none.collection = table.clone(config.collection)
 		none.collection.milestones = nil
+		-- Fresh data: indexSlots keeps a save's sticky peak (#888), and `data` earned 2.
 		t.expect(
-			Rules.indexBreeze(none, data) == 0 and Rules.indexSlots(none, data) == 0,
+			Rules.indexBreeze(none, data) == 0
+				and Rules.indexSlots(none, { inventory = data.inventory }) == 0,
 			"no milestones, no buffs"
 		)
 		local line = Rules.indexMilestoneLine(Config, { at = 25, breeze = 0.1, slots = 1 }, 12)

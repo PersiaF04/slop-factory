@@ -51,6 +51,7 @@ end
 
 local OPEN_STUDS = 10 -- a pad's 7-stud square plus a step of wiggle
 local LEAVE_STUDS = 24 -- walking this far out closes the tray
+local STEP_EVERY = 0.2 -- s between proximity polls: a tray answering inside 0.2 s reads instant
 
 -- The state machine: d = { tray, fx, send(uid, padId), ghost(pad, card, ok) or
 -- ghost(nil) }. pad rows carry { id, x, z } plateau-local; the mount turns them world.
@@ -343,7 +344,13 @@ function DefencePlacement.mount(
 	local run: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
 	inv.OnClientEvent:Connect(c.setItems)
 	run.OnClientEvent:Connect(c.setState)
-	game:GetService("RunService").Heartbeat:Connect(function()
+	local sinceStep = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+		sinceStep += dt
+		if sinceStep < STEP_EVERY then
+			return
+		end
+		sinceStep = 0
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 		local a = root and arena()
 		if a then

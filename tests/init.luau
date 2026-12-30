@@ -26,7 +26,12 @@ local SPECS = {
 	TrailerPreviews = require("./TrailerPreviews.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	RateLimit = require("./RateLimit.spec"),
 	RemoteDecls = require("./RemoteDecls.spec"),
+	GuardCoverage = require("./GuardCoverage.spec"),
+	RemoteSpam = require("./RemoteSpam.spec"),
+	RateLimitForget = require("./RateLimitForget.spec"),
+	Moderation = require("./Moderation.spec"),
 	DefenceSession = require("./DefenceSession.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
@@ -78,14 +83,21 @@ local SPECS = {
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
+	Funnel = require("./Funnel.spec"),
+	TutorFunnel = require("./TutorFunnel.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
+	SaveSafety = require("./SaveSafety.spec"),
+	SaveDryRun = require("./SaveDryRun.spec"),
 	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
 	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
+	EconomySim = require("./EconomySim.spec"),
+	HatchNudge = require("./HatchNudge.spec"),
 	Rebirth = require("./Rebirth.spec"),
+	RebirthFinite = require("./RebirthFinite.spec"),
 	RebirthPerks = require("./RebirthPerks.spec"),
 	SkitShotlist = require("./SkitShotlist.spec"),
 	SkitVoices = require("./SkitVoices.spec"),
@@ -125,6 +137,7 @@ local SPECS = {
 	PerkTree = require("./PerkTree.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
+	TangleBench = require("./TangleBench.spec"),
 	SkyJourney = require("./SkyJourney.spec"),
 	SimulatorRings = require("./SimulatorRings.spec"),
 	Skydive = require("./Skydive.spec"),
@@ -170,6 +183,7 @@ local SPECS = {
 	DefenceRun = require("./DefenceRun.spec"),
 	DefenceTutorial = require("./DefenceTutorial.spec"),
 	DefenceServer = require("./DefenceServer.spec"),
+	DefenceDeterminism = require("./DefenceDeterminism.spec"),
 	DefenceWorld = require("./DefenceWorld.spec"),
 	DefenceLayout = require("./DefenceLayout.spec"),
 	DefenceDrones = require("./DefenceDrones.spec"),
@@ -187,8 +201,10 @@ local SPECS = {
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
 	RaceMeshes = require("./RaceMeshes.spec"),
+	RaceTrackGen = require("./RaceTrackGen.spec"),
 	RaceMapClearance = require("./RaceMapClearance.spec"),
 	RaceBot = require("./RaceBot.spec"),
+	RaceBots = require("./RaceBots.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
 	RaceGhost = require("./RaceGhost.spec"),
 	RaceSync = require("./RaceSync.spec"),
@@ -225,7 +241,9 @@ local SPECS = {
 	CritterClips = require("./CritterClips.spec"),
 	Atlas = require("./Atlas.spec"),
 	AtlasEpisodes = require("./AtlasEpisodes.spec"),
+	AtlasServer = require("./AtlasServer.spec"),
 	UiAtlasMap = require("./UiAtlasMap.spec"),
+	UiAtlasMount = require("./UiAtlasMount.spec"),
 	AtlasPolish = require("./AtlasPolish.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
@@ -282,6 +300,7 @@ local SPECS = {
 	JourneyTap = require("./JourneyTap.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
+	IndexMilestones = require("./IndexMilestones.spec"),
 	KiteLocker = require("./KiteLocker.spec"),
 	UiKiteCard = require("./UiKiteCard.spec"),
 	UiKiteStage = require("./UiKiteStage.spec"),
@@ -453,6 +472,7 @@ local SPECS = {
 	PublishBadges = require("./PublishBadges.spec"),
 	LuauExec = require("./LuauExec.spec"),
 	Localization = require("./Localization.spec"),
+	LocalizationCoverage = require("./LocalizationCoverage.spec"),
 	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Distinct = require("./Distinct.spec"),
@@ -502,6 +522,7 @@ local SPECS = {
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 	AnalyticsExport = require("./AnalyticsExport.spec"),
 	Errors = require("./Errors.spec"),
+	ErrorTelemetry = require("./ErrorTelemetry.spec"),
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtPrompts = require("./ArtPrompts.spec"),
@@ -530,6 +551,7 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalBoard = require("./GoalBoard.spec"),
+	GoalIndex = require("./GoalIndex.spec"),
 	Achievements = require("./Achievements.spec"),
 	UiAchievementCard = require("./UiAchievementCard.spec"),
 	UiAchievementToast = require("./UiAchievementToast.spec"),
@@ -571,6 +593,7 @@ local SPECS = {
 	Sheet = require("./Sheet.spec"),
 	PanelFold = require("./PanelFold.spec"),
 	PadNav = require("./PadNav.spec"),
+	GamepadReach = require("./GamepadReach.spec"),
 	PadTaps = require("./PadTaps.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
@@ -623,11 +646,31 @@ local SPECS = {
 	DailyPick = require("./DailyPick.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
 	ZonePath = require("./ZonePath.spec"),
+	ZoneRules = require("./ZoneRules.spec"),
+	ZoneIndex = require("./ZoneIndex.spec"),
+	CaptureScenarios = require("./CaptureScenarios.spec"),
+	ZoneWorld = require("./ZoneWorld.spec"),
+	MapView = require("./MapView.spec"),
+	Idempotency = require("./Idempotency.spec"),
+	TickBench = require("./TickBench.spec"),
+	DataStoreBudget = require("./DataStoreBudget.spec"),
+	ConnLeaks = require("./ConnLeaks.spec"),
+	Teleport = require("./Teleport.spec"),
+	PerFrame = require("./PerFrame.spec"),
+	SpecRegistry = require("./SpecRegistry.spec"),
 }
+
+-- CI timing guard (#1756): report each spec's runtime and fail the run when one
+-- spec exceeds MAX_SPEC_SECONDS, so a hung or runaway spec can't creep in unnoticed.
+-- 30 s ≈ 1.5x-2.5x the measured slowest spec (Sim 12-21 s across runs; Cast
+-- dropped from ~57 s to <1 s after memoizing the IP guard's per-run blocklist
+-- matches). Trimming the cap lower would flake on slower CI machines.
+local MAX_SPEC_SECONDS = 30
 
 local passed, failed = 0, 0
 
 for suite, spec in SPECS do
+	local t0 = os.clock()
 	spec({
 		test = function(name: string, fn: () -> ())
 			local ok, err = pcall(fn)
@@ -644,6 +687,14 @@ for suite, spec in SPECS do
 			end
 		end,
 	})
+	local seconds = os.clock() - t0
+	print(`TIME {suite}: {string.format("%.2f", seconds)}s`)
+	if seconds > MAX_SPEC_SECONDS then
+		failed += 1
+		print(
+			`FAIL {suite}: spec ran {string.format("%.2f", seconds)}s (limit {MAX_SPEC_SECONDS}s)`
+		)
+	end
 end
 
 -- Every spec file runs: a merge that drops a SPECS line must not silently skip its tests.

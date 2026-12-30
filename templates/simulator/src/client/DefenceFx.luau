@@ -206,6 +206,11 @@ function DefenceFx.mount(env: any, deps: Deps)
 	end
 
 	local function volley(ev: any, state: any)
+		-- The volley Beam is juice (#1569): under Effects: Lite the hit's sound and the
+		-- drone's flash still play; FxPool's Lite read parks the beam.
+		if deps.fx.lite and deps.fx.lite() then
+			return
+		end
 		local tw = DefenceFx.shooter(
 			{ list = state.towers, spec = deps.towerSpec, at = layout.at },
 			ev.route,
