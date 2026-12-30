@@ -1,1 +1,1 @@
-{"className": "Model", "children": [{"name": "Storm", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [24.64, 11.78, 17.08], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}
+{"className": "Model", "children": [{"name": "Storm", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [29.0, 11.74, 17.08], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}

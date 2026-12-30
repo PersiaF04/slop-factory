@@ -1,9 +1,11 @@
-# Cloud kit (#1756): paper-craft clouds as ONE closed mesh each. Lumps are faceted ellipsoids
-# fused by an exact boolean union into one watertight shell, creased where they meet; a collapse
-# decimate leaves papercut facets, and each face sits on a palette cell (critters/palette.py):
-# the top tone, or the shade tone where it looks down from the bottom band. Units are studs, +Z
-# up; the pivot is the visual centre (bottom-centre with `floor`). A recipe (recipes/<name>.py)
-# is `build(c)` plus BUDGET, and optional TONES (tone, shade, band).
+# Cloud kit (#1756): paper-craft clouds as ONE closed mesh each. Lumps are ellipsoids fused by an
+# exact boolean union into one watertight shell, creased where they meet; a collapse decimate
+# fits the budget, and the shell is shaded smooth with weighted normals (no visible facets).
+# Each face sits on a palette cell (critters/palette.py): the top tone, or the shade tone where
+# it looks down from the bottom band. `floor` flattens the underside into the cartoon cloud
+# bottom. Units are studs, +Z up; the pivot is the visual centre (bottom-centre with
+# `pivot_base`). A recipe (recipes/<name>.py) is `build(c)` plus BUDGET, and optional TONES
+# (tone, shade, band).
 import math, os, random, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "critters"))
@@ -31,8 +33,8 @@ class Cloud:
         self.tone, self.shade, self.band = tone, shade, band
         self.lumps = bpy.data.collections.new("Lumps")
         self.scene.collection.children.link(self.lumps)
-        self.floor = None
-        self.facets = 0.45  # share of the budget kept: low enough that the facets read
+        self.floor, self.pivot_base = None, False
+        self.facets, self.smooth = 0.9, True  # share of the budget kept; smooth weighted shading
 
     def lump(self, x, y, z, r, squash=(1.0, 1.0, 0.75)):
         me = bpy.data.meshes.new("Lump")
@@ -70,11 +72,11 @@ class Cloud:
         bm = bmesh.new()
         bm.from_mesh(ob.data)
         lo = min(v.co.z for v in bm.verts)
-        if self.floor is not None:  # clamp the underside flat: an island base sits on it
+        if self.floor is not None:  # clamp the underside flat: the cartoon cloud's bottom
             cut = self.cut = lo + self.floor * (max(v.co.z for v in bm.verts) - lo)
-            for v in bm.verts:
-                v.co.z = max(v.co.z, cut)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.02)
+            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]  # slice the belly off, then cap it
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, cut), plane_no=(0, 0, 1), clear_inner=True)
+            bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])  # the decimate ratio counts triangles
         bm.to_mesh(ob.data)
         bm.free()
@@ -89,28 +91,31 @@ class Cloud:
                 v.co.z = self.cut if v.co.z < self.cut + 0.05 else v.co.z
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         xs, ys, zs = (sorted(v.co[i] for v in bm.verts) for i in range(3))
-        base = zs[0] if self.floor is not None else (zs[0] + zs[-1]) / 2
+        base = zs[0] if self.pivot_base else (zs[0] + zs[-1]) / 2
         off = Vector(((xs[0] + xs[-1]) / 2, (ys[0] + ys[-1]) / 2, base))
         for v in bm.verts:
             v.co -= off
         uv = bm.loops.layers.uv.new("UVMap")
         cut = zs[0] - base + self.band * (zs[-1] - zs[0])
         for f in bm.faces:
-            under = f.normal.z < -0.25 and f.calc_center_median().z < cut
+            under = f.normal.z < -0.7 and f.calc_center_median().z < cut  # the belly, not its rim
             u = cell_uv(self.shade if under else self.tone)
-            f.smooth = False  # flat facets: the papercut look
+            f.smooth = self.smooth
             for loop in f.loops:
                 loop[uv].uv = u
         stats = {
             "triangles": len(bm.faces),
             "open_edges": sum(1 for e in bm.edges if not e.is_manifold),
             "shells": shells(bm),
-            "floor_faces": sum(1 for f in bm.faces if all(abs(v.co.z) < 1e-4 for v in f.verts)),
+            "floor_faces": sum(1 for f in bm.faces if all(abs(v.co.z - zs[0] + base) < 1e-4 for v in f.verts)),
             "volume": round(bm.calc_volume(signed=True), 2),
             "size": [round(xs[-1] - xs[0], 2), round(zs[-1] - zs[0], 2), round(ys[-1] - ys[0], 2)],
         }
         bm.to_mesh(ob.data)
         bm.free()
+        if self.smooth:  # weighted normals keep the flat floor flat and the lumps soft
+            ob.modifiers.new("wn", "WEIGHTED_NORMAL").keep_sharp = True
+            bpy.ops.object.modifier_apply(modifier="wn")
         return stats
 
     def export(self, out_dir):
@@ -138,7 +143,7 @@ class Cloud:
         cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
         self.scene.collection.objects.link(cam)
         d, pitch, yaw = max(size) * 1.5 + 4, math.radians(20), math.radians(35)
-        centre = Vector((0, 0, size[1] * 0.5 if self.floor is not None else 0))
+        centre = Vector((0, 0, size[1] * 0.5 if self.pivot_base else 0))
         cam.location = centre + Vector((math.sin(yaw), -math.cos(yaw), math.tan(pitch))) * d
         cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
         self.scene.camera = cam
