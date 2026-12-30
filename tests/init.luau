@@ -578,6 +578,7 @@ local SPECS = {
 	ObbyKit = require("./ObbyKit.spec"),
 	ObbyWorld = require("./ObbyWorld.spec"),
 	ObbyReach = require("./ObbyReach.spec"),
+	ObbyBlink = require("./ObbyBlink.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
