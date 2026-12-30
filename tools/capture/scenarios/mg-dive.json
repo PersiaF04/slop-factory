@@ -1,0 +1,10 @@
+{
+	"title": "Kite Dive entry",
+	"setup": [
+		{"name": "Go dive", "datamodel": "Client", "luau": "return go(\"dive\")"}
+	],
+	"assert": [
+		{"name": "server root near DiveJumpPad", "datamodel": "Server", "luau": "return near(\"DiveJumpPad\", 40)"}
+	],
+	"wait": 3
+}

@@ -316,16 +316,18 @@ local spinActions = Rules.actions(Config, spinDay, {
 		return (economy:apply(player, data, delta))
 	end,
 })
-local grantRevive = spinActions.raidRevive
-spinActions.raidRevive = function(player: Player?, data: any, product: any)
-	if player and tutorials and not tutorials.done(player, "raid") then
-		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+do -- scoped: frees a top-level local register (Luau allows 200)
+	local grantRevive = spinActions.raidRevive
+	spinActions.raidRevive = function(player: Player?, data: any, product: any)
+		if player and tutorials and not tutorials.done(player, "raid") then
+			return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+		end
+		local ok = grantRevive(player, data, product)
+		if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
+			task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
+		end
+		return ok
 	end
-	local ok = grantRevive(player, data, product)
-	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
-		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
-	end
-	return ok
 end
 -- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
 local grantSpin = spinActions.extraSpin
@@ -760,6 +762,7 @@ local welcome = WelcomeHold.start({
 })
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
+local skyZones: any = nil -- the generated zones' islands (server/ZoneWorld, #1756), likewise
 
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
@@ -869,6 +872,14 @@ task.spawn(function()
 				end
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
+				end
+				if skyZones then -- generated zones (#1756): built and flagged near the farthest
+					local far = Rules.farthest(Config, saved)
+					skyZones.ensure(far)
+					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
+						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
+					end
+					player:SetAttribute("ZoneReach", far)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
@@ -1316,10 +1327,9 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local InsertService = game:GetService("InsertService")
 local artDeps = {
-	load = function(assetId)
-		return InsertService:LoadAsset(assetId)
+	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
+		return game:GetService("InsertService"):LoadAsset(assetId)
 	end,
 	parent = workspace,
 	new = Instance.new,
@@ -1431,9 +1441,17 @@ local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
 end
+-- The endless sky (#1756): generated zones past the spec (shared/ZoneGen) build lazily near the
+-- farthest zone anyone owns (server/ZoneWorld); zone remotes take their ids up to ZoneGen.MAX.
+skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace)
+skyZones.gen = require(ReplicatedStorage.Simulator.ZoneGen)
+function skyZones.arg(value: any): boolean
+	return type(value) == "string" and #value <= 16 and skyZones.gen.number(Config, value) ~= nil
+end
 
-remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("UnlockZone", { skyZones.arg }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
+		skyZones.ensure(Rules.farthest(Config, data))
 		questProgress(player, data, "unlockZone", 1)
 		local first = Tour.firstZone(Config)
 		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
@@ -1731,6 +1749,11 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
 	local character = player.Character
 	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
+	local far = Rules.isUnlocked(Config, data, zoneId) and skyZones.landing(zoneId)
+	if far then -- a generated island (#1756): stream it in before the character arrives
+		landing = far
+		pcall(player.RequestStreamAroundAsync, player, far.Position, 10)
+	end
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
@@ -1774,7 +1797,7 @@ require(script.Cutscenes).start({
 	spawn = task.spawn,
 	wait = task.wait,
 })
-remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("EnterZone", { skyZones.arg }, function(player, data, zoneId)
 	enterZone(player, data, zoneId)
 end)
 -- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is only
@@ -1805,13 +1828,13 @@ remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
 		analytics.custom(player, "InvitePrompted", 1)
 	end
 end)
-remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("MapFly", { skyZones.arg }, function(player, data, zoneId)
 	if enterZone(player, data, zoneId) then
-		analytics.custom(player, "ZoneMapFlew", table.find(zoneIds, zoneId) :: number)
+		analytics.custom(player, "ZoneMapFlew", skyZones.gen.number(Config, zoneId) :: number)
 	end
 end)
 -- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
-remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+remote("Warp", { skyZones.arg }, function(player, data, zoneId)
 	if perkOf(player, "warp") > 0 then
 		enterZone(player, data, zoneId)
 	end
@@ -1881,6 +1904,7 @@ end
 
 -- Tangle duels (#852 lane G, spec tangle): players whose kites fly close tangle into a short
 -- timing game; TangleSync tells both clients when it starts and who won, judged here.
+local _minigameHub, tangleApi -- wire later; the closures below read them (tutorials: above)
 if Config.tangle then
 	local tangleSync = Instance.new("RemoteEvent")
 	tangleSync.Name, tangleSync.Parent = "TangleSync", remotes
@@ -1903,7 +1927,17 @@ if Config.tangle then
 		publish = function(player, state)
 			tangleSync:FireClient(player, state)
 		end,
+		enter = function(player)
+			return tutorials.active(player, "tangle") or tutorials.enter(player, "tangle")
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "tangle", event)
+		end,
+		hub = function()
+			return _minigameHub
+		end,
 	})
+	tangleApi = tangle
 	remote("TangleTap", {}, function(player)
 		tangle.tap(player, workspace:GetServerTimeNow())
 	end)
@@ -2110,7 +2144,7 @@ Players.PlayerRemoving:Connect(tutorials.leave)
 
 -- MinigameHub (#1756 C5): every minigame's session, result card and weekly board. Games take
 -- the hub in their deps; the result card's Again / Leave come back on MinigameIntent.
-local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
+_minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
 	local syncEvent, resultEvent = Instance.new("RemoteEvent"), Instance.new("RemoteEvent")
 	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
 	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
@@ -2163,6 +2197,14 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 end)()
 if dive then
 	dive.wire(tutorials)
+end
+if tangleApi then -- the guided first duel's result card; Again is a practice bot
+	_minigameHub.register("tangle", {
+		card = true,
+		again = function(player)
+			tangleApi.guide(player, workspace:GetServerTimeNow())
+		end,
+	})
 end
 if rings then -- the guided first trail scores rings passed and ends on the shared card
 	rings.wire(tutorials, function(player, score)
@@ -2218,6 +2260,9 @@ local starfall = (function()
 			if home and player.Character then
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "gust", event)
 		end,
 	})
 	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
@@ -3062,12 +3107,14 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
-		entered = function(player, id) -- a first entry's tutorial; Starfall starts its round
-			tutorials.enter(player, id)
+		entered = function(player, id) -- a first entry's tutorial; its game starts guided
+			local first = tutorials.enter(player, id)
 			if id == "gust" and starfall then
-				starfall.start(player, starfall.now())
+				starfall.start(player, starfall.now(), first)
 			elseif id == "defence" and defenceRun then
 				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
+			elseif id == "tangle" and first and tangleApi then
+				tangleApi.guide(player, workspace:GetServerTimeNow())
 			end
 		end,
 	})
