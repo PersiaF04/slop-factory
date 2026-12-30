@@ -2441,103 +2441,42 @@ if #Rules.gifts(Config) > 0 then
 	end)
 end
 
-local function onPlayerAdded(player: Player)
-	local data = saves.load(player)
-	if not data then
-		return
-	end
-	trades.recover(data) -- a trade a crash cut short finishes the same on both sides
-	analytics.joined(player)
-	local now = os.time()
-	local returning = data.rebirths > 0
-		or (data.upgrade or 0) > 0
-		or (data.lastSeen or 0) > 0
-		or inventory:count(data) > 0
-		or economy:balance(data, Config.train.currency) > 0
-	local awayGap = (data.lastSeen or 0) > 0 and (now - data.lastSeen) >= Rules.OFFLINE.min
-	local tour = if returning
-			and awayGap
-			and type(data.tour) == "number"
-			and data.tour <= #Tour.steps(Config)
-		then nil
-		else data.tour
-	onboarding.start(player, returning, tour)
-	require(script.Cutscenes).publish(player, data, returning)
-	tutorials.publish(player)
-	player:SetAttribute("RingPractice", Config.rings and not tutorials.done(player, "rings") or nil)
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	for _, currency in Config.currencies do
-		local value = Instance.new("IntValue")
-		value.Name = currency
-		value.Value = economy:balance(data, currency)
-		value.Parent = stats
-	end
-	stats.Parent = player
-	inventorySync:FireClient(player, data.inventory)
-	accessibility.push(player)
-	player.CharacterAdded:Connect(function(character)
-		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
-		zoneOf[player] = nil
-		player:SetAttribute("Zone", nil)
-		character:WaitForChild("HumanoidRootPart", 10)
-		dress.showPets(player, data)
-	end)
-	dress.showPets(player, data)
-	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local stack = Rules.stack(
-		Config,
-		data,
-		Rules.petBonuses(Config, inventory, data),
-		products.passBonus(player)
-	)
-	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
-	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout (#888), held for the welcome-back card's claim (#1187).
-	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	if not welcome.join(player, data, away, now, eco.live.view(player)) then
-		data.lastSeen = now
-	end
-	workshop.sync(player, data)
-	quests.join(player, data)
-	if Config.event then
-		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
-		player:SetAttribute("EventHat", data.eventHat)
-		player:SetAttribute("EventKite", data.eventKite)
-		player:SetAttribute("EventKites", EventKites.owned(Config, data))
-	end
-	eco.live.push(player)
-	social.join(player, data, returning)
-	codes.join(player, data) -- the group card's member reward, when a group is set
-	task.spawn(hubBoards.join, player) -- the friends list yields
-	do -- party members already here (#1212); PartyId is "" outside a party
-		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
-		local function partyOf(p: Player): any
-			local ok, id = pcall(function()
-				return (p :: any).PartyId
-			end)
-			return ok and id
-		end
-		local ids = {}
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				table.insert(ids, partyOf(other))
-			end
-		end
-		local mates = FriendParty.partySize(partyOf(player), ids)
-		if mates > 0 then
-			analytics.custom(player, "PartyInServer", mates)
-		end
-	end
-	if gifts then
-		gifts.join(player)
-	end
-end
-
-Players.PlayerAdded:Connect(onPlayerAdded)
-for _, player in Players:GetPlayers() do
-	task.spawn(onPlayerAdded, player)
-end
+-- Join wiring (#1187, #1209, #1212): the whole onPlayerAdded flow — save load, trade
+-- recovery, onboarding, leaderstats, welcome pay, workshop/quest/event/social joins and
+-- the friend-party funnel — lives in JoinServer (#1756 — the register ceiling); the
+-- lazily-built tutorials, hub boards and gifts reach it through zero-arg getters.
+require(script.JoinServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	economy = economy,
+	inventory = inventory,
+	analytics = analytics,
+	players = Players,
+	trades = trades,
+	onboarding = onboarding,
+	accessibility = accessibility,
+	tutorials = function()
+		return tutorials
+	end,
+	dress = dress,
+	inventorySync = inventorySync,
+	welcome = welcome,
+	eco = eco,
+	workshop = workshop,
+	quests = quests,
+	social = social,
+	codes = codes,
+	hubBoards = function()
+		return hubBoards
+	end,
+	gifts = function()
+		return gifts
+	end,
+	zoneOf = zoneOf,
+	multipliersKit = Multipliers,
+	products = products,
+})
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)

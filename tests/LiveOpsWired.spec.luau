@@ -33,8 +33,10 @@ return function(t)
 		t.test(`{template}: the server starts LiveOps, the client mounts StreakPanel`, function()
 			-- EconomyServer (#1756): the simulator's LiveOps.start moved with the block.
 			local eco = `templates/{template}/src/server/EconomyServer.luau`
+			local join = `templates/{template}/src/server/JoinServer.luau`
 			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
 				.. (fs.isFile(eco) and fs.readFile(eco) or "")
+				.. (fs.isFile(join) and fs.readFile(join) or "")
 			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
 			t.expect(server:find("LiveOps.start(", 1, true) ~= nil, "server starts LiveOps")
 			local options = NO_STACK[template] or "Config.liveops"
