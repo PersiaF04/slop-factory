@@ -52,6 +52,15 @@ return function(t)
 		t.expect(r.find("Mult").Text == "×2.5", "multiplier badge")
 		t.expect(r.find("TimerText").Text == "0:30", "round timer")
 		t.expect(r.find("ScoreChip").BackgroundTransparency == 0, "the kit chip is opaque")
+		t.expect(r.find("ScoreChip").UIStroke ~= nil, "the kit chip carries its ink rim")
+		t.expect(
+			r.find("Timer").BackgroundColor3 == roblox.Color3.fromHex(Theme.base.skyDeep),
+			"the timer is a coloured kit chip"
+		)
+		t.expect(
+			r.find("TimerText").TextColor3 == roblox.Color3.fromHex(Theme.base.chalk),
+			"chalk timer text"
+		)
 		t.expect(r.find("Score").TextColor3 ~= nil, "theme ink text")
 		r.hud.render(nil)
 		t.expect(not r.hud.root.Visible, "nil hides the strip")
@@ -67,6 +76,10 @@ return function(t)
 		local r = rig(true)
 		r.hud.render({ score = 50, caught = 6, chain = 6, mult = 1.5, left = 20, stunned = true })
 		t.expect(r.find("Stunned").Visible, "shard chip shows")
+		t.expect(
+			r.find("Stunned").BackgroundColor3 == roblox.Color3.fromHex(Theme.base.close),
+			"the stun chip reads as danger"
+		)
 		t.expect(
 			r.find("Mult").TextTransparency > 0 and r.find("Chain").TextTransparency > 0,
 			"chain badge greyed"

@@ -106,9 +106,12 @@ return function(t)
 		t.expect(scaled == A.SCALE and A.SCALE >= 1.75, "the meshes scale up (>= 3x the area)")
 		t.expect(count.StarfallVent == 8 and count.CatchSpawn == 1, "vents and spawn")
 		local bands, clouds, glows = 0, 0, 0
+		local bandY, bandColor = {}, {}
 		for _, i in made do
-			if string.match(i.Name or "", "^ScaleBand") then
+			local radius = tonumber(string.match(i.Name or "", "^ScaleBand(%d+)$"))
+			if radius then
 				bands += 1
+				bandY[radius], bandColor[radius] = i.CFrame.p[2], i.Color
 				t.expect(i.Transparency < 1 and not i.CanCollide, "a visible non-blocking band")
 			elseif string.match(i.Name or "", "^RimCloud") then
 				clouds += 1
@@ -118,7 +121,18 @@ return function(t)
 			end
 		end
 		t.expect(bands == 4 and clouds == 16 and glows == 8, "the bowl is dressed")
-		t.expect(count.SpawnRing == 1 and count.SpawnStar == 1, "the spawn reads as a gate")
+		t.expect(
+			bandY[20] > bandY[40] and bandY[40] > bandY[60] and bandY[60] > bandY[80],
+			"smaller floor rings sit above the larger discs they complete"
+		)
+		local inner, outer = bandColor[20], bandColor[80]
+		t.expect(
+			math.abs(inner[1] - outer[1]) <= 20
+				and math.abs(inner[2] - outer[2]) <= 20
+				and math.abs(inner[3] - outer[3]) <= 20,
+			"the floor rings use two close tones"
+		)
+		t.expect(count.SpawnRing == 1 and count.SpawnStar == nil, "the spawn ring has no head ball")
 		t.expect(#copies == 4 and copies[1].Parent == bowl, "the inner ring clones the vent mesh")
 		for _, i in made do
 			if i.Name == "StarfallVent" then

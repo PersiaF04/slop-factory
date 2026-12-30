@@ -109,13 +109,15 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 		return p
 	end
 	for band, radius in { 20, 40, 60, 80 } do
-		local rgb = if band % 2 == 1 then { 145, 197, 255 } else { 242, 231, 207 }
+		-- Concentric solid discs make the rings: largest lowest, smallest highest, in two
+		-- close sky tones. The old order put the largest disc on top and hid the rest.
+		local rgb = if band % 2 == 0 then { 166, 205, 238 } else { 184, 218, 246 }
 		visible(
-			`ScaleBand{band}`,
-			v(0.18, radius * 2, radius * 2),
-			cf(0, 0.42 + band * 0.02, 0) * ang(0, 0, math.pi / 2),
+			`ScaleBand{radius}`,
+			v(0.08, radius * 2, radius * 2),
+			cf(0, 0.12 + (4 - band) * 0.1, 0) * ang(0, 0, math.pi / 2),
 			rgb,
-			0.42,
+			0.2,
 			rbx.Enum.PartType.Cylinder
 		)
 	end
@@ -140,15 +142,6 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 		0.2,
 		rbx.Enum.PartType.Cylinder
 	)
-	visible(
-		"SpawnStar",
-		v(2.2, 2.2, 2.2),
-		cf(sp0[1], sp0[2] + 5, sp0[3]),
-		{ 255, 214, 90 },
-		0,
-		rbx.Enum.PartType.Ball
-	)
-
 	local vents = rbx.Instance.new("Folder")
 	vents.Name, vents.Parent = "Vents", bowl
 	local ve, mesh = StarfallArena.VENTS, bowl:FindFirstChild("Vent0")

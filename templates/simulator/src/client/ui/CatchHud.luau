@@ -45,11 +45,13 @@ function CatchHud.mount(d: any)
 		new("UITextSizeConstraint", { MinTextSize = 14 }, l)
 		return l
 	end
-	-- An opaque paper chip: the light fill TextInk needs to leave the ink alone.
+	-- An opaque kit chip: the light fill TextInk needs, with the same ink rim as the
+	-- event chips. Coloured chips override their label colour after they are built.
 	local function chip(parent: any, props: { [string]: any }, fill: string?): any
 		local c = new("Frame", props, parent)
 		c.BackgroundColor3, c.BackgroundTransparency = hex(fill or "paper"), 0
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, c)
+		new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, c)
 		return c
 	end
 	local function row(parent: any, order: number): any
@@ -103,7 +105,7 @@ function CatchHud.mount(d: any)
 		Position = UDim2.fromScale(0.82, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.34, 0.62),
 		Visible = false,
-	}, "kraft")
+	}, "close")
 	local stun = label(stunChip, { Name = "StunText", Size = UDim2.fromScale(1, 1) })
 	stun.Text = text.stunned
 	local timerChip = chip(root, {
@@ -111,9 +113,10 @@ function CatchHud.mount(d: any)
 		AnchorPoint = rbx.Vector2.new(1, 0.5),
 		Position = UDim2.fromScale(0.985, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.14, 0.62),
-	})
+	}, "skyDeep")
 	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, timerChip) -- a round chip
 	local timer = label(timerChip, { Name = "TimerText", Size = UDim2.fromScale(1, 1) })
+	timer.TextColor3 = hex("chalk")
 
 	local api: any = { root = root }
 	local shown, lastMult = 0, 0
