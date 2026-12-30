@@ -97,7 +97,12 @@ return function(t)
 
 	t.test("wired templates start the social block on their server", function()
 		for _, template in { "simulator", "tycoon", "grow", "collector" } do
+			-- JoinServer/EconomyServer (#1756): the simulator's join and gain moved.
+			local join = `templates/{template}/src/server/JoinServer.luau`
+			local eco = `templates/{template}/src/server/EconomyServer.luau`
 			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+				.. (fs.isFile(join) and fs.readFile(join) or "")
+				.. (fs.isFile(eco) and fs.readFile(eco) or "")
 			for _, call in
 				{ "Social.new%(", "social%.join%(", "social%.leave%(", "social%.bonus%(" }
 			do

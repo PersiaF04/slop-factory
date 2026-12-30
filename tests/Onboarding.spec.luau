@@ -157,7 +157,10 @@ return function(t)
 		"wired templates start, tick, publish and forget onboarding, and show the hint",
 		function()
 			for _, template in WIRED do
+				-- JoinServer (#1756): the simulator's onboarding.start moved with the join.
+				local join = `templates/{template}/src/server/JoinServer.luau`
 				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+					.. (fs.isFile(join) and fs.readFile(join) or "")
 				for _, call in
 					{
 						"onboarding.start(",
