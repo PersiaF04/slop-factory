@@ -404,6 +404,20 @@ local CHECKS = {
 				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
 			end
 		end
+		-- Index milestones (#888): exactly one of `at`/`pct` per rung; a `pct` rung must
+		-- land at 1..#collectibles so it stays reachable for a human player.
+		for index, m in spec.collection.milestones or {} do
+			local path = `collection.milestones[{index}]`
+			if (m.at ~= nil) == (m.pct ~= nil) then
+				table.insert(errors, `{path}: needs exactly one of at or pct`)
+			end
+			if m.pct ~= nil then
+				local at = math.ceil(#spec.collection.collectibles * m.pct / 100)
+				if at < 1 or at > #spec.collection.collectibles then
+					table.insert(errors, `{path}.pct: {m.pct}% lands at {at}, off the index`)
+				end
+			end
+		end
 		-- Daily challenges and weekly quests (#849): the checks the schema can't express.
 		if spec.quests then
 			for _, message in Quests.validate(spec.quests, spec.currencies) do

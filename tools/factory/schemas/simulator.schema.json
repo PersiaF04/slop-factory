@@ -273,12 +273,13 @@
       "type": "object", "required": ["rarities", "collectibles"],
       "properties": {
         "milestones": {
-          "$comment": "Index milestone buffs (#888): indexing `at` distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots).",
+          "$comment": "Index milestone buffs (#888): indexing `at` (absolute) or `pct` percent of distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots). `pct` keeps rungs reachable as content grows.",
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["at"],
+            "type": "object", "additionalProperties": false,
             "properties": {
               "at": { "type": "integer", "minimum": 1 },
+              "pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
               "breeze": { "type": "number", "minimum": 0 },
               "slots": { "type": "integer", "minimum": 0 }
             }
