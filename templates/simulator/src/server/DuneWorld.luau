@@ -13,6 +13,9 @@ local CloudMeshes = if game
 local WurmPath = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.WurmPath)
 	else require("../shared/WurmPath")
+local RaceMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
+	else require("../shared/RaceMeshes")
 
 local DuneWorld = {}
 
@@ -108,7 +111,14 @@ function DuneWorld.sandHeight(rbx: any, into: any, terrain: any?, x: number, z: 
 end
 
 -- `terrain` is workspace.Terrain (nil skips the Terrain, as under Lune, which has no Fill*).
-function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chosen: any?): any
+function DuneWorld.build(
+	rbx: any,
+	into: any,
+	lighting: any,
+	terrain: any?,
+	chosen: any?,
+	meshApi: any?
+): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
 	local island = rbx.Instance.new("Model")
 	island.Name = "DuneCloud" -- streams by distance; only its Thermals model is Persistent
@@ -455,6 +465,13 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chos
 	end
 	if rig then
 		rig.Name = "BlenderChosen"
+		if meshApi then -- Rojo leaves MeshSize zero; the engine rebuild scales every mesh (#1164)
+			for _, piece in rig:GetDescendants() do
+				if piece:IsA("MeshPart") then
+					RaceMeshes.rebuild(piece, meshApi.assets, meshApi.content)
+				end
+			end
+		end
 		local yaw = math.atan2(n[1], n[3]) -- the eyes' -Z front looks back at the spawn
 		local home, sole = {}, math.huge
 		for _, piece in rig:GetDescendants() do
@@ -484,11 +501,11 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chos
 				local glow = ball(
 					"EyeGlow",
 					0.2,
-					head.CFrame * at(side * 0.28, 0.04, -1.34),
+					head.CFrame * at(side * 0.28, 0.04, -1.28),
 					{ 255, 196, 64 },
 					mat.Neon
 				)
-				glow.Size, glow.CanCollide = v(0.34, 0.2, 0.1), false -- a flattened amber bead, proud of the face hollow
+				glow.Size, glow.CanCollide = v(0.42, 0.26, 0.12), false -- a flattened amber bead, proud of the face hollow
 				glow.Parent = rig
 				glow:AddTag("Pulse") -- the game's Ambience animator pulses it client-side (#1168)
 				glow:SetAttribute("low", 0.05)

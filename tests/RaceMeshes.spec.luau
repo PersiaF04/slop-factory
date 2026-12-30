@@ -20,6 +20,55 @@ return function(t)
 		t.expect(R.ready(mesh) == mesh, "a bare MeshPart reads too")
 	end)
 
+	t.test("rebuild swaps in the engine-scaled mesh and keeps its face", function()
+		local rig = roblox.Instance.new("Model")
+		local part = roblox.Instance.new("MeshPart")
+		part.Name, part.MeshId, part.Size = "Head", "rbxassetid://123", roblox.Vector3.new(2, 3, 4)
+		part.CFrame, part.TextureID, part.Transparency =
+			roblox.CFrame.new(4, 5, 6), "rbxassetid://tex", 0.2
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
+			true, false, false, false, false
+		part.Parent = rig
+		part:AddTag("Pulse")
+		part:SetAttribute("speed", 1.3)
+		local made = roblox.Instance.new("MeshPart")
+		local assets = {
+			CreateMeshPartAsync = function(_, content)
+				t.expect(content == "content:rbxassetid://123", "the mesh content uri")
+				return made
+			end,
+		}
+		local content = {
+			fromUri = function(id)
+				return "content:" .. id
+			end,
+		}
+		local fresh = R.rebuild(part, assets, content)
+		t.expect(fresh == made and fresh.Parent == rig and part.Parent == nil, "swapped")
+		t.expect(
+			fresh.Size == part.Size
+				and fresh.CFrame == part.CFrame
+				and fresh.TextureID == "rbxassetid://tex",
+			"size, pose and texture kept"
+		)
+		t.expect(fresh:HasTag("Pulse") and fresh:GetAttribute("speed") == 1.3, "tag and attribute")
+	end)
+
+	t.test("a failed rebuild keeps the Rojo part", function()
+		local part = roblox.Instance.new("MeshPart")
+		part.MeshId = "rbxassetid://123"
+		local assets = {
+			CreateMeshPartAsync = function()
+				error("no asset", 0)
+			end,
+		}
+		t.expect(R.rebuild(part, assets, {
+			fromUri = function(id)
+				return id
+			end,
+		}) == part, "the original stays")
+	end)
+
 	t.test("seatAt puts the bounding-box top centre on the pad's top centre", function()
 		local rbx = { CFrame = roblox.CFrame }
 		local bbCf = roblox.CFrame.new(10, 20, 30)

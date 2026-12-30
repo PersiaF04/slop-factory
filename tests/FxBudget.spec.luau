@@ -44,11 +44,11 @@ local GATES = { "lite", "juice", "motion", "lowEnd" }
 local ALLOWLIST = {
 	["templates/simulator/src/client/KiteWorld.luau:81"] = "the kite string Beam is the craft's rigging and always draws; the streamer and the gust swell are its juice",
 	["templates/simulator/src/client/RaceFly.luau:213"] = "the wing bridle Beams are the glider's structure, drawn like the rig itself",
-	["templates/simulator/src/server/DuneWorld.luau:306"] = "one cheap Beam ribbon stays so the invisible thermal column still reads once Lite mutes its SpiceDust",
+	["templates/simulator/src/server/DuneWorld.luau:316"] = "one cheap Beam ribbon stays so the invisible thermal column still reads once Lite mutes its SpiceDust",
 	["templates/simulator/src/server/World.luau:646"] = "the pet leash's line is the tether itself, drawn in place of a visible RopeConstraint",
 	["templates/obby/src/server/init.server.luau:90"] = "the equipped trail is the checkpoint reward itself, worn like the avatar's outfit",
 	["templates/simulator/src/client/StarfallDrops.luau:71"] = "a drop's glow is built only under `if not lite`; Lite never parents one",
-	["templates/simulator/src/server/DuneWorld.luau:415"] = "the plume is the Wurm's breach telegraph — Dune's rumble poll flips burrow.plume.Enabled; it stays under Lite so the surfacing still warns, like the thermal ribbon above",
+	["templates/simulator/src/server/DuneWorld.luau:425"] = "the plume is the Wurm's breach telegraph — Dune's rumble poll flips burrow.plume.Enabled; it stays under Lite so the surfacing still warns, like the thermal ribbon above",
 	["templates/rng/src/server/World.luau:48"] = "the roll orb's glow is the shrine's look; rng's client mounts no WorldFx to gate it",
 	["templates/rng/src/server/init.server.luau:178"] = "the wisp's glow is the equipped cosmetic's look; rng's client mounts no WorldFx",
 	-- One cloud layer is the place's sky build; these templates' clients mount no WorldFx

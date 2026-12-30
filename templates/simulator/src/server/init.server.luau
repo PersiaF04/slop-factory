@@ -443,6 +443,10 @@ if rush.inDune then
 			local meshes = ReplicatedStorage:FindFirstChild("ChosenMeshes")
 			return meshes and meshes:FindFirstChild("DesertChosen")
 		end)(),
+		meshApi = {
+			assets = game:GetService("AssetService"),
+			content = getfenv(0).Content, -- luau-lsp 1.32 predates the Content constructor
+		},
 		players = Players,
 		saves = saves,
 		economy = economy,

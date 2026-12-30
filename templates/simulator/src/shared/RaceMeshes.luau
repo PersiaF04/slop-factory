@@ -21,6 +21,50 @@ function RaceMeshes.ready(part: any): any?
 	return nil
 end
 
+-- Rojo cannot write MeshSize, so its uploaded MeshParts render unscaled until the engine
+-- rebuilds them. Swap `part` for CreateMeshPartAsync's full mesh, copying its look, physics,
+-- tags and attributes; keep the Rojo part when the yield or asset read fails.
+function RaceMeshes.rebuild(part: any, assets: any, content: any): any
+	if not (assets and content and part:IsA("MeshPart") and part.MeshId ~= "") then
+		return part
+	end
+	local ok, fresh = pcall(function()
+		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId))
+	end)
+	if not (ok and fresh) then
+		return part
+	end
+	for _, key in
+		{
+			"Name",
+			"Size",
+			"CFrame",
+			"TextureID",
+			"Color",
+			"Material",
+			"Transparency",
+			"Anchored",
+			"CanCollide",
+			"CanQuery",
+			"CanTouch",
+			"CastShadow",
+		}
+	do
+		pcall(function()
+			fresh[key] = part[key]
+		end)
+	end
+	for _, tag in part:GetTags() do
+		fresh:AddTag(tag)
+	end
+	for key, value in part:GetAttributes() do
+		fresh:SetAttribute(key, value)
+	end
+	fresh.Parent = part.Parent
+	part.Parent = nil
+	return fresh
+end
+
 -- The pivot CFrame that seats a model's bounding-box top centre on a pad's top centre
 -- (translation only — the mesh keeps its authored facing).
 function RaceMeshes.seatAt(rbx: any, bbCf: any, bbSize: any, padCf: any, padY: number): any
