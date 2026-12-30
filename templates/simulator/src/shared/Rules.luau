@@ -631,9 +631,17 @@ end
 
 -- The rebirth multiplier after `rebirths` (#975): each rebirth multiplies training by
 -- 1 + bonusPerRebirth, so it compounds (x1.1^n at 0.1) and keeps pace with the rebirth cost's
--- growth instead of adding a flat step.
+-- growth instead of adding a flat step. A tampered save's count (1e30 rebirths, #2105) would
+-- overflow the power to inf — crashing Multipliers.total's bonus assert or riding a grant
+-- into a balance — so the exponent clamps at the last count whose result still fits a
+-- double; past it the compounding has simply run out of numbers. Negative counts clamp to
+-- x1, since the stack contract wants bonus >= 0.
 function Rules.rebirthMultiplier(config: any, rebirths: number): number
-	return (1 + config.rebirth.bonusPerRebirth) ^ rebirths
+	local growth = 1 + config.rebirth.bonusPerRebirth
+	local log = math.log(growth)
+	-- ln(1.7976931348623157e308), the largest double: the last `rebirths` whose power is finite.
+	local last = if log > 0 then math.floor(709.782712893384 / log) else math.huge
+	return growth ^ math.clamp(rebirths, 0, last)
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
@@ -2291,7 +2299,13 @@ function Rules.actions(
 		if hooks.pay then
 			return hooks.pay(player, data, currency, amount)
 		end
-		data.currencies[currency] = (data.currencies[currency] or 0) + amount
+		-- Economy.applyAll's gate for this direct write: a non-finite balance (an inf
+		-- crate priced off an inf income) never lands in the save as JSON null.
+		local balance = (data.currencies[currency] or 0) + amount
+		if balance ~= balance or math.abs(balance) == math.huge then
+			return false
+		end
+		data.currencies[currency] = balance
 		return true
 	end
 	local function crate(player: any, data: any, seconds: number): boolean
