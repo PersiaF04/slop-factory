@@ -2815,6 +2815,16 @@ local spinRows = section(
 	}, streakPanel.root),
 	1
 )
+make("UIPadding", {
+	-- Rows stop short of the 6 px scrollbar.
+	PaddingRight = UDim.new(0, 8),
+}, streakPanel.root:WaitForChild("DailyBody"))
+make("Frame", { -- AutomaticCanvasSize counts this tail even where UIPadding is left out.
+	Name = "CanvasEnd",
+	Size = UDim2.new(1, 0, 0, 12),
+	BackgroundTransparency = 1,
+	LayoutOrder = 999,
+}, streakPanel.root:WaitForChild("DailyBody"))
 local spinning = false
 local spinButton = button("", spinRows, function()
 	if not spinning then
