@@ -7,7 +7,9 @@ local SPECS = {
 	BootRuntime = require("./BootRuntime.spec"),
 	BootInstances = require("./BootInstances.spec"),
 	BootServer = require("./BootServer.spec"),
-	BootClient = require("./BootClient.spec"),
+	BootClientPhone = require("./BootClientPhone.spec"),
+	BootClientDesktop = require("./BootClientDesktop.spec"),
+	BootClientConsole = require("./BootClientConsole.spec"),
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Budget = require("./Budget.spec"),
@@ -702,8 +704,11 @@ local SPECS = {
 -- spec exceeds MAX_SPEC_SECONDS, so a hung or runaway spec can't creep in unnoticed.
 -- 30 s ≈ 1.5x-2.5x the measured slowest spec (Sim 12-21 s across runs; Cast
 -- dropped from ~57 s to <1 s after memoizing the IP guard's per-run blocklist
--- matches). Trimming the cap lower would flake on slower CI machines.
+-- matches). Trimming the cap lower would flake on slower CI machines. BootClient is the
+-- one legitimate exception: it boots every template's server and client once per device
+-- class, so its work scales with the device matrix rather than with one spec's logic.
 local MAX_SPEC_SECONDS = 30
+local SPEC_LIMITS = { BootClient = 60 }
 
 local passed, failed = 0, 0
 
@@ -727,10 +732,10 @@ for suite, spec in SPECS do
 	})
 	local seconds = os.clock() - t0
 	print(`TIME {suite}: {string.format("%.2f", seconds)}s`)
-	if seconds > MAX_SPEC_SECONDS then
+	if seconds > (SPEC_LIMITS[suite] or MAX_SPEC_SECONDS) then
 		failed += 1
 		print(
-			`FAIL {suite}: spec ran {string.format("%.2f", seconds)}s (limit {MAX_SPEC_SECONDS}s)`
+			`FAIL {suite}: spec ran {string.format("%.2f", seconds)}s (limit {SPEC_LIMITS[suite] or MAX_SPEC_SECONDS}s)`
 		)
 	end
 end

@@ -6,7 +6,7 @@ TONES = ("white", "cloud", 0.4)
 
 
 def build(c):
-    c.facets, c.smooth = 0.45, False  # the streak keeps its first look
+    c.facets, c.smooth, c.belly = 0.45, False, -0.25  # the streak keeps its first look
     for i in range(11):
         t = i / 10
         r = 1 + 2.2 * math.sin(math.pi * t)
