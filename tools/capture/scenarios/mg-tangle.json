@@ -1,0 +1,7 @@
+{
+	"title": "Tangle Duels entry",
+	"setup": [
+		{"name": "Go tangle", "datamodel": "Client", "luau": "return go(\"tangle\")"}
+	],
+	"wait": 3
+}
