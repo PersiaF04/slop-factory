@@ -290,6 +290,7 @@ Defence.TUTORIAL = {
 -- The run HUD's strings (#1611 Part 4): every number is the server's.
 Defence.TEXT = {
 	wave = "Wave %d",
+	bossWave = "Wave %d · BOSS", -- the wave banner on boss waves (#2034)
 	lives = "Anchor ♥ %d",
 	breeze = "%s Breeze",
 	go = "GO!",
