@@ -28,6 +28,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	RateLimit = require("./RateLimit.spec"),
 	RemoteDecls = require("./RemoteDecls.spec"),
+	GuardCoverage = require("./GuardCoverage.spec"),
 	RemoteSpam = require("./RemoteSpam.spec"),
 	RateLimitForget = require("./RateLimitForget.spec"),
 	Moderation = require("./Moderation.spec"),
@@ -651,6 +652,7 @@ local SPECS = {
 	DataStoreBudget = require("./DataStoreBudget.spec"),
 	ConnLeaks = require("./ConnLeaks.spec"),
 	Teleport = require("./Teleport.spec"),
+	SpecRegistry = require("./SpecRegistry.spec"),
 }
 
 -- CI timing guard (#1756): report each spec's runtime and fail the run when one
