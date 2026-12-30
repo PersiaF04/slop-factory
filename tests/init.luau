@@ -289,6 +289,7 @@ local SPECS = {
 	UiKiteStage = require("./UiKiteStage.spec"),
 	UiKiteLockerPanel = require("./UiKiteLockerPanel.spec"),
 	UiCritterSlot = require("./UiCritterSlot.spec"),
+	UiCritterBook = require("./UiCritterBook.spec"),
 	UiCritterDetail = require("./UiCritterDetail.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
