@@ -1033,6 +1033,7 @@ Rules.MENU_TEXT = {
 	index = "Index",
 	daily = "Spin",
 	play = "Play",
+	atlas = "Sky Atlas", -- the endless level map's card, opened from the top of Play (#1756)
 	codes = "Codes",
 	settings = "Settings",
 }
@@ -2012,7 +2013,8 @@ end
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
 -- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer);
--- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756).
+-- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756); v10 the Sky Race's
+-- per-track best laps on the map-wide courses and the last Track of the Day finished (#1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2045,6 +2047,10 @@ Rules.migrations = {
 	end,
 	[8] = function(data: any): any -- v9: no generated zone bought yet
 		data.reach = data.reach or 0
+		return data
+	end,
+	[9] = function(data: any): any -- v10: no lap on the map-wide courses, no daily raced
+		data.raceLaps, data.raceDaily = data.raceLaps or {}, data.raceDaily or -1
 		return data
 	end,
 }
@@ -2098,6 +2104,8 @@ function Rules.defaults(config: any): { [string]: any }
 		minigames = {}, -- shared/MinigameStats: best, stars, xp and level per minigame (#1756)
 		atlas = { at = 1, stars = {} }, -- server/AtlasServer: the next unplayed level, best stars
 		reach = 0, -- the farthest generated zone bought (shared/ZoneGen, #1756); 0: none
+		raceLaps = {}, -- shared/RaceGhost: best lap seconds per Sky Race track id (#1756)
+		raceDaily = -1, -- the UTC day of the last Track of the Day finished (RaceTrackGen.pick)
 	}
 end
 

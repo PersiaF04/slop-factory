@@ -187,6 +187,7 @@ local SPECS = {
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
 	RaceMeshes = require("./RaceMeshes.spec"),
+	RaceTrackGen = require("./RaceTrackGen.spec"),
 	RaceMapClearance = require("./RaceMapClearance.spec"),
 	RaceBot = require("./RaceBot.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
@@ -228,6 +229,7 @@ local SPECS = {
 	AtlasServer = require("./AtlasServer.spec"),
 	UiAtlasMap = require("./UiAtlasMap.spec"),
 	UiAtlasZoom = require("./UiAtlasZoom.spec"),
+	UiAtlasMount = require("./UiAtlasMount.spec"),
 	AtlasPolish = require("./AtlasPolish.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
@@ -627,6 +629,8 @@ local SPECS = {
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
+	ZoneWorld = require("./ZoneWorld.spec"),
+	MapView = require("./MapView.spec"),
 }
 
 local passed, failed = 0, 0

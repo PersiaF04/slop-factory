@@ -52,6 +52,11 @@ return function(t)
 		t.expect(not none.enter("ann", "obby") and not none.finish("ann", "obby"), "no save")
 	end)
 
+	t.test("a scripted step carries its input-specific copy to the overlay", function()
+		local api, pushes = rig({ tutorials = {} })
+		t.expect(api.enter("ann", "gust"), "first entry")
+		t.expect(pushes[1].step.input.touch == "Use the stick: chase the star", "touch copy")
+	end)
 	t.test("a GoMinigame pad move flags the entry; a refused Go does not", function()
 		local api = rig({ tutorials = {} })
 		local go = GoMinigame.new({
