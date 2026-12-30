@@ -87,6 +87,7 @@ local SPECS = {
 	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	Rebirth = require("./Rebirth.spec"),
+	RebirthFinite = require("./RebirthFinite.spec"),
 	RebirthPerks = require("./RebirthPerks.spec"),
 	SkitShotlist = require("./SkitShotlist.spec"),
 	SkitVoices = require("./SkitVoices.spec"),
