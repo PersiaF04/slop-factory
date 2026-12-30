@@ -316,16 +316,18 @@ local spinActions = Rules.actions(Config, spinDay, {
 		return (economy:apply(player, data, delta))
 	end,
 })
-local grantRevive = spinActions.raidRevive
-spinActions.raidRevive = function(player: Player?, data: any, product: any)
-	if player and tutorials and not tutorials.done(player, "raid") then
-		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+do -- scoped: frees a top-level local register (Luau allows 200)
+	local grantRevive = spinActions.raidRevive
+	spinActions.raidRevive = function(player: Player?, data: any, product: any)
+		if player and tutorials and not tutorials.done(player, "raid") then
+			return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+		end
+		local ok = grantRevive(player, data, product)
+		if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
+			task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
+		end
+		return ok
 	end
-	local ok = grantRevive(player, data, product)
-	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
-		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
-	end
-	return ok
 end
 -- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
 local grantSpin = spinActions.extraSpin
