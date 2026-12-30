@@ -1,18 +1,20 @@
 -- Boot harness, part 5 (#1756): every template's init.client.luau runs its whole mount path
 -- (the real env and env.theme, every View, Mount and ui/* it builds) against the remotes its
 -- server made, on a phone, a desktop and a console, with no error in any thread and a HUD
--- in PlayerGui. The theme mix-ups #2160 fixed crashed exactly this path.
+-- in PlayerGui. The theme mix-ups #2160 fixed crashed exactly this path. One spec file per
+-- device (BootClientPhone/Desktop/Console), so each stays well inside the runner's time cap.
 local fs = require("@lune/fs")
-local Boot = require("./boot/Boot")
-local Client = require("./boot/Client")
+local Boot = require("./Boot")
+local Client = require("./Client")
 
 local DEVICES = { phone = Client.PHONE, desktop = Client.DESKTOP, console = Client.CONSOLE }
 
-return function(t)
-	for _, name in fs.readDir("templates") do
-		local project = `templates/{name}/default.project.json`
-		if fs.isFile(project) then
-			for device, facts in DEVICES do
+return function(device: string)
+	local facts = assert(DEVICES[device], device)
+	return function(t)
+		for _, name in fs.readDir("templates") do
+			local project = `templates/{name}/default.project.json`
+			if fs.isFile(project) then
 				t.test(`{name}: the client boots on a {device} and builds its HUD`, function()
 					local loader, scheduler = Boot.client(project, facts)
 					t.expect(coroutine.status(scheduler.boot) == "dead", "the boot thread finished")
