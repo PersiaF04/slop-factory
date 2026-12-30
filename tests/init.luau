@@ -87,6 +87,7 @@ local SPECS = {
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
 	SaveSafety = require("./SaveSafety.spec"),
+	SaveDryRun = require("./SaveDryRun.spec"),
 	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
