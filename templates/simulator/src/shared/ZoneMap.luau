@@ -44,6 +44,19 @@ function ZoneMap.zones(config: any, reach: number?): ({ any }, number)
 	return listed.list, from
 end
 
+-- The generated zones whose Zone_ flags the server keeps as a save's farthest zone moves from
+-- `was` to `far`: from..to is the map's window (as ZoneMap.zones lists it), lo..hi spans the old
+-- window too, so a flag that left it is cleared and at most WINDOW stay replicated.
+function ZoneMap.flags(config: any, was: number?, far: number): (number, number, number, number)
+	local function window(reach: number): (number, number)
+		local to = math.min(reach + ZoneMap.AHEAD, ZoneGen.MAX)
+		return math.max(#config.zones + 1, to - ZoneMap.WINDOW + 1), to
+	end
+	local from, to = window(far)
+	local lo, hi = window(was or far)
+	return math.min(lo, from), math.max(hi, to), from, to
+end
+
 export type Point = { x: number, y: number } -- fractions of the canvas, y down
 export type State = "here" | "open" | "ready" | "short" | "gated"
 export type View = { owned: boolean, here: boolean, have: number, rebirths: number }

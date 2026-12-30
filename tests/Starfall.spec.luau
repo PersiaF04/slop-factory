@@ -22,6 +22,22 @@ return function(t)
 		)
 	end)
 
+	t.test("a harder Sky Atlas level drops more stars and more shards (#1756 E3)", function()
+		local function mix(d: number?): (number, number) -- drops and shards over 20 rounds
+			local all, shards = 0, 0
+			for seed = 1, 20 do
+				for _, drop in Starfall.round(seed, d) do
+					all, shards = all + 1, shards + (if drop.kind == "shard" then 1 else 0)
+				end
+			end
+			return all, shards
+		end
+		local all, shards = mix(nil)
+		local hardAll, hardShards = mix(8)
+		t.expect(hardAll > all and hardShards / hardAll > shards / all, "busier and riskier")
+		t.expect(Starfall.round(5, 0)[3].x == Starfall.round(5)[3].x, "no level: today's round")
+	end)
+
 	t.test("the guided round is seeded, slow and ordinary stars only", function()
 		local drops, again = Starfall.guided(42), Starfall.guided(42)
 		t.expect(#drops == Starfall.GUIDED.count and drops[1].x == again[1].x, "seeded")
@@ -31,6 +47,7 @@ return function(t)
 		end
 		t.expect(drops[#drops].at + Starfall.FALL < Starfall.GUIDED.round, "lands inside the round")
 	end)
+
 	t.test("chains multiply, gold needs a glide, shards stun and break the chain", function()
 		local c = { chain = 0, score = 0, caught = 0 }
 		local pts

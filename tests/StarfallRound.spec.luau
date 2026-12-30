@@ -73,6 +73,7 @@ return function(t)
 			finished.score == 1 and finished.rewards[1].amount == StarfallRound.PAY,
 			"ends, pays"
 		)
+		t.expect(finished.metrics.score == 1, "the Atlas goal counts stars caught")
 		t.expect(round.start(p, 200, true), "the guided round starts")
 		local gt0, guide = 200 + StarfallRound.COUNTDOWN, Starfall.guided(42)
 		round.tick(gt0 + Starfall.GUIDED.round)
@@ -93,5 +94,14 @@ return function(t)
 		t.expect(events[#events] == "finish" and finished.score == 3, "the guided round finishes")
 		registered.again(p)
 		t.expect(phases[#phases][2].guided == false, "a finished tutorial can move on")
+		local level = StarfallRound.new({ -- a Sky Atlas level's round (#1756 E3)
+			Starfall = Starfall,
+			hub = hub,
+			atlas = function()
+				return { seed = 777, difficulty = 6 }
+			end,
+		} :: any)
+		level.start({}, 0)
+		t.expect(phases[#phases][2].seed == 777 and phases[#phases][2].difficulty == 6, "drawn")
 	end)
 end
