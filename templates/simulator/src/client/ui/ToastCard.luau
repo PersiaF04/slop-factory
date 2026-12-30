@@ -31,7 +31,7 @@ function ToastCard.new(env: any, parent: any, i: number): Card
 		Text = "",
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
-		Selectable = false, -- a gamepad's selection stays on the menus; toasts time out
+		Selectable = false, -- device-check: ignore (selection stays on the menus; toasts time out)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,

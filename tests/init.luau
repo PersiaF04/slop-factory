@@ -584,6 +584,7 @@ local SPECS = {
 	Sheet = require("./Sheet.spec"),
 	PanelFold = require("./PanelFold.spec"),
 	PadNav = require("./PadNav.spec"),
+	GamepadReach = require("./GamepadReach.spec"),
 	PadTaps = require("./PadTaps.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
