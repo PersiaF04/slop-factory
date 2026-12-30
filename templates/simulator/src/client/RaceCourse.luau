@@ -32,6 +32,7 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	local Sim = game:GetService("ReplicatedStorage").Simulator -- here, so specs can require
 	local S = require(Sim.RaceTrack)
 	local Gen = require(Sim.RaceTrackGen)
+	local RaceMeshes = require(Sim.RaceMeshes)
 	-- B = client/RingBodies (injected: specs can't evaluate script.Parent)
 	local v = rbx.Vector3.new
 	-- RaceTrack.origin: the one transform the server, the flyer and this share (#1902).
@@ -40,6 +41,11 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	field.Name, field.Parent = "RaceCourse", workspace
 	-- The disc and guide cylinders' axis is X; tilt turns it onto the ring normal (Z).
 	local tilt = rbx.CFrame.Angles(0, math.pi / 2, 0)
+	-- The Blender torus (#1756): RingBodies takes a `mesh` prototype once the stub's
+	-- MeshId is uploaded; until then (or absent the store) the rings stay cylinders.
+	local store = game:GetService("ReplicatedStorage"):FindFirstChild("RaceMeshes")
+	local ringMesh = store and RaceMeshes.ready(store:FindFirstChild("CheckpointRing"))
+	local ringSeg = if env.motion.lite() then B.SEG_LITE else B.SEG
 	local rings: { any }, legs: { any }, built: string? = {}, {}, nil
 	local function build(id: string)
 		local src = Gen.get(Gen.find(id) or 1)
@@ -63,8 +69,9 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 			table.insert(parts, part)
 			table.insert(cframes, cf)
 		end
-		-- One leg per checkpoint: its ring, laid at the track's radius and faced down the
-		-- spline's tangent there, then guide chords along the spline to the next ring.
+		-- One leg per checkpoint: its ring, set off the centreline by S.ring's spread (#1902 R9)
+		-- and faced down the spline to the next checkpoint, then guide chords along the spline
+		-- to the next ring. Lite drops to the small ring.
 		local length = S.length(track)
 		local function point(u: number): any
 			local q = S.at(track, u)
@@ -75,10 +82,11 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 			leg.Name, leg.Parent = `Leg{k}`, field
 			legs[k] = leg
 			local u0, u1 = (k - 1) / S.CHECKPOINTS, k / S.CHECKPOINTS
-			local a = point(u0)
-			local base = rbx.CFrame.lookAt(a, point(u0 + 1 / length))
-			local body = B.build(rbx)
-			B.lay(body, rbx, track.radius)
+			local a = S.ring(track, k)
+			local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
+			local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
+			local body = B.build(rbx, { seg = ringSeg, mesh = ringMesh })
+			B.lay(body, rbx, track.radius * S.RING_SCALE) -- drawn gate == capture radius (#1902 R12)
 			B.tint(body, rbx, B.COLORS.far)
 			body.model.Parent = leg
 			for _, slot in body.parts do
@@ -102,12 +110,14 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		workspace:BulkMoveTo(parts, cframes, rbx.Enum.BulkMoveMode.FireCFrameChanged) -- one batch
 	end
 	-- The lit window rides the sync's next checkpoint; anything else is all-faint.
+	-- Only the next gate reads solid — the rest go pale and 0.6 translucent, so
+	-- the scaled rings don't stack into a wall of grey on screen (#1902 R15).
 	local function tintAll(nextCp: number)
 		for k, body in rings do
 			local lit = nextCp > 0 and k == nextCp
 			local after = nextCp > 0 and k == nextCp % S.CHECKPOINTS + 1
 			local hex = if lit then B.COLORS.next elseif after then B.COLORS.after else B.COLORS.far
-			B.tint(body, rbx, hex)
+			B.tint(body, rbx, hex, lit, if lit then 0 else 0.6) -- lit goes Neon; rest fade
 			body.disc.Transparency = if lit then 0.45 else 0.8
 		end
 		for k, leg in legs do -- the window: nearby legs only while racing

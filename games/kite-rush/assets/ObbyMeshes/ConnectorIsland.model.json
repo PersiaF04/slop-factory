@@ -1,0 +1,47 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "ConnectorIsland",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     5.98,
+     4.901,
+     6.0
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       -2.349,
+       -0.0
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": true,
+    "CollisionFidelity": "Hull"
+   }
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+	"_note": "luau runs in `datamodel` with DEVICE set to the entry's name; it returns ok, why. StudioDeviceSimulatorService's setter is unverified: the snippet probes candidates and says which worked.",
+	"datamodel": "Edit",
+	"luau": [
+		"local ok, s = pcall(game.GetService, game, \"StudioDeviceSimulatorService\")",
+		"if not ok then return false, \"no StudioDeviceSimulatorService: \" .. tostring(s) end",
+		"for _, m in { \"SetDevice\", \"SetCurrentDevice\", \"SelectDevice\", \"SetDeviceByName\" } do",
+		"\tif pcall(function() s[m](s, DEVICE) end) then return true, m end",
+		"end",
+		"if pcall(function() s.CurrentDevice = DEVICE end) then return true, \"CurrentDevice\" end",
+		"return false, \"no device setter worked on StudioDeviceSimulatorService\""
+	],
+	"list": {
+		"phone": { "name": "Samsung Galaxy A06", "size": [800, 360] },
+		"iphone": { "name": "iPhone 17 Pro" },
+		"desktop": { "name": "HD 1080", "size": [1920, 1080] }
+	}
+}

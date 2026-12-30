@@ -9,7 +9,7 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 local S, track = RaceTrack, RaceTracks[1]
 
 local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?, choose: any?)
-	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
+	local pushes, speeds, finishes, events, box, lastPos, progs = {}, {}, {}, {}, {}, nil, {}
 	local round = RaceRound.new({
 		S = S,
 		track = track,
@@ -72,6 +72,9 @@ local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?, ch
 		speed = function(p, m)
 			speeds[p] = m
 		end,
+		prog = function(p, run)
+			progs[p] = run.next -- RaceNext rides the pass (#1902 R14)
+		end,
 		finish = function(p, run)
 			if broken and broken[p] then
 				error("the store is down", 0) -- a finish throw must not strand the round
@@ -81,25 +84,34 @@ local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?, ch
 			return { place = run.place, time = run.time }
 		end,
 	})
-	box.phases, box.left = {}, {}
+	box.phases, box.left, box.progs = {}, {}, progs
 	return round, pushes, speeds, finishes, events, box
 end
 
 return function(t)
 	t.test("ready fills the lobby, 3-2-1 starts, everyone cards", function()
-		local round, pushes, speeds, finishes = rig()
+		local round, pushes, speeds, finishes, _, box = rig()
 		t.expect(round.ready("busy", 0) == false, "the hub vetoes a busy player")
 		t.expect(round.boost("a", 0) == false, "no race, no boost")
 		t.expect(round.ready("a", 0) and round.ready("b", 1), "both ready")
 		t.expect(pushes[1].countdown == RaceRound.FILL, "fill countdown")
-		round.tick(15, 0.1)
-		round.tick(18, 0.1) -- fill → count → racing
-		t.expect(pushes[#pushes].phase == "racing" and pushes[#pushes].of == 4, "bots fill to four")
+		local go = RaceRound.FILL + RaceRound.COUNT
+		round.tick(RaceRound.FILL, 0.1)
+		round.tick(go, 0.1) -- fill → count → racing
+		t.expect(
+			pushes[#pushes].phase == "racing"
+				and pushes[#pushes].of == RaceRound.RACERS
+				and RaceRound.RACERS == 8,
+			"bots fill to eight"
+		)
+		local RaceBot = require("../templates/simulator/src/shared/RaceBot")
+		t.expect(#RaceBot.NAMES >= RaceRound.RACERS - 1, "every bot seat has a name")
 		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
-			round.tick(18 + i * 0.1, 0.1)
+			round.tick(go + i * 0.1, 0.1)
 		end
 		t.expect(finishes.a and finishes.b, "both finish")
 		t.expect(pushes[#pushes].result and speeds.a == 1, "the card, the speed reset")
+		t.expect(box.progs.a == 1, "RaceNext stamped through the finish (#1902 R14)")
 		round.leave("a")
 	end)
 
