@@ -106,9 +106,18 @@ local function action(
 )
 	local wrap, b = Ui.button(env, { text = props.Text or "", onTap = onTap })
 	for key, value in props do
-		if key ~= "Text" and key ~= "ClassName" and key ~= "Parent" then
+		if
+			key ~= "Text"
+			and key ~= "ClassName"
+			and key ~= "Parent"
+			and key ~= "Slot"
+			and key ~= "Index"
+		then
 			(wrap :: any)[key] = value -- position and size land on the shadow wrap
 		end
+	end
+	if props.Slot then
+		Fit.apply(wrap, props.Slot, props.Index)
 	end
 	b.TextScaled = true
 	wrap.Parent = props.Parent or gui
