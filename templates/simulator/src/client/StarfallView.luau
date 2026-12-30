@@ -62,6 +62,7 @@ function StarfallView.mount(deps: Deps)
 		end
 		bulkMove(parts, cframes)
 		body.ring.Transparency = 1
+		body.shadow.Transparency = 1
 		bodies[i], live = nil, live - 1
 		free[body.kind] = free[body.kind] or {}
 		table.insert(free[body.kind], body)
@@ -177,6 +178,14 @@ function StarfallView.mount(deps: Deps)
 								table.insert(parts, slot.part)
 								table.insert(cframes, base * slot.offset)
 							end
+							table.insert(parts, body.shadow)
+							table.insert(
+								cframes,
+								deps.bowl() * rbx.CFrame.new(d.x, 0.06, d.z) * tilt
+							)
+							body.shadow.Transparency = if age >= S.FALL - StarfallView.RING
+								then 0.45
+								else 0.78
 							if age >= S.FALL - StarfallView.RING then
 								table.insert(parts, body.ring)
 								table.insert(

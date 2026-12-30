@@ -158,6 +158,7 @@ return function(t)
 			math.sqrt(s[1] ^ 2 + s[3] ^ 2) < A.FLOOR,
 			"the spawn stands on the floor, inside the wall"
 		)
+		t.expect(s[3] == Starfall.ENTRY_Z, "the guided lane starts from the real spawn")
 		t.expect(A.fell({ 0, A.FALLEN - 1, 0 }) and not A.fell({ 0, 0, 0 }), "a fall is caught")
 	end)
 
