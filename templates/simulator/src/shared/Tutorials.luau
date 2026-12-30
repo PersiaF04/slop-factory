@@ -47,7 +47,8 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		local list = steps :: { TutorialScript.Step }
 		local index = at[player] or 1
 		local s = list[index]
-		return s and { id = s.id, text = s.text, aim = s.aim, index = index, of = #list }
+		return s
+			and { id = s.id, text = s.text, aim = s.aim, input = s.input, index = index, of = #list }
 	end
 	function self.publish(player: any)
 		local data = deps.save(player)
@@ -92,6 +93,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 	end
 	function self.leave(player: any)
 		active[player], at[player] = nil, nil
+		self.publish(player)
 	end
 
 	-- Finished: saved once, the active flag cleared, the client told. Repeats change nothing.

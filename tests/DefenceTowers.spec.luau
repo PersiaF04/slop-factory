@@ -29,9 +29,11 @@ return function(t)
 			t.expect(c >= 1.5 and c <= 5, `leaf glider on pad {p.id}: {c} s`)
 		end
 	end)
-	t.test("a scout walks the main route in about 40 s; paces keep their order", function()
+	-- The drawn board is now the Meadow map the run already walked (#1893's long winding path,
+	-- 1220 studs): a scout's crossing is about 106 s there, not the old plateau's 40.
+	t.test("a scout walks the main route in about 106 s; paces keep their order", function()
 		local secs = L.length("main") / Defence.ENEMIES.scout.speed
-		t.expect(secs >= 38 and secs <= 42, "scout crossing " .. secs)
+		t.expect(secs >= 100 and secs <= 112, "scout crossing " .. secs)
 		local e = Defence.ENEMIES
 		t.expect(e.runner.speed > e.mite.speed and e.mite.speed > e.scout.speed, "fast three")
 		t.expect(e.scout.speed > e.glider.speed and e.glider.speed > e.medic.speed, "mid")

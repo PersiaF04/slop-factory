@@ -290,17 +290,23 @@ local function checkMinigames(spec: any, errors: { string })
 	if pinata.window >= pinata.every then
 		table.insert(errors, "minigames.pinata.window: must be shorter than pinata.every")
 	end
-	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 10, pinata.pot or 60
+	-- #1756: the burst spreads over 3x the area (World.ORB_FIELD), so 3x the orbs hold its
+	-- density; the pot grows only 1.5x (3 trains an orb, was 6) for the longer sweep, not 3x.
+	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 30, pinata.pot or 90
 	games.pinata = pinata
 	local obby = games.obby or {}
-	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
+	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 120 -- 3x for the 3x climb (#1756 O3)
 	games.obby = obby
 	local gust = games.gust or {}
-	gust.every, gust.window = gust.every or 600, gust.window or 30
+	-- Vast field (#1756, World.STAR_FIELD): 220 studs wide (was 110) takes a 36 studs/s starter
+	-- glide 6.1 s to cross (was 3.1), so the window doubles to keep ~10 crossings (60*36/220).
+	gust.every, gust.window = gust.every or 600, gust.window or 60
 	if gust.window >= gust.every then
 		table.insert(errors, "minigames.gust.window: must be shorter than gust.every")
 	end
-	gust.stars, gust.pay = gust.stars or 30, gust.pay or 15
+	-- 4x the stars hold the density, so a lone glider's catches scale with time (2x): half the
+	-- pay per star (8, was 15) keeps their haul per window (~1x) and the pot (960, was 450) ~2x.
+	gust.stars, gust.pay = gust.stars or 120, gust.pay or 8
 	games.gust = gust
 	local race = games.race or {}
 	race.every, race.lobby = race.every or 900, race.lobby or 20

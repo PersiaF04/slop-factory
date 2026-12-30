@@ -88,4 +88,17 @@ function AtlasMount.mount(env: any, o: { card: any, list: any }, d: any?): any
 	return { map = map, card = card }
 end
 
+-- The Play card's Sky Atlas button and the card it toggles, from init's list, button and roots.
+function AtlasMount.card(env: any, kit: any, at: any): any
+	local RS = game:GetService("ReplicatedStorage")
+	local Panels = require(RS.Framework.Panels) :: any
+	local text = (require(RS.Simulator.Rules) :: any).MENU_TEXT.atlas
+	local card, body = kit.list(text, kit.hue)
+	kit.roots.atlas = card
+	kit.button(text, at, function()
+		Panels.toggle(kit.roots, "atlas")
+	end, kit.hue)
+	return AtlasMount.mount(env, { card = card, list = body })
+end
+
 return table.freeze(AtlasMount)

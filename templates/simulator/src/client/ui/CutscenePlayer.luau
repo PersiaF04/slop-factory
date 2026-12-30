@@ -142,7 +142,7 @@ function CutscenePlayer.new(env: any)
 		bars.place(math.max(edge, 0))
 		bars.set(0, nil)
 		bars.show(true)
-		RunService:BindToRenderStep(CutscenePlayer.STEP, Enum.RenderPriority.Camera.Value + 2, step)
+		RunService:BindToRenderStep(CutscenePlayer.STEP, Enum.RenderPriority.Camera.Value + 1, step)
 		Actions.bind(
 			ContextActionService,
 			CutscenePlayer.ACTION,
