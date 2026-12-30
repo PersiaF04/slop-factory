@@ -134,7 +134,10 @@ local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Bac
 -- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
 local raceLobby = slot(0.6, 0.4, 0.5, 0.035, 0.5, 0, 37) -- "Track of the Day · Jelly Canopy Weave"
 raceLobby.text[2] = 6
-for _, s in { raceCount, raceCard, raceAlerts, raceLobby } do
+-- The progress minimap: one slim full-width strip in the top band — eight racer
+-- dots by progress, the local player in premium gold (ui/RaceMinimap). No text.
+local raceMinimap = slot(0.96, 0.06, 0.5, 0.02, 0.5, 0, 0)
+for _, s in { raceCount, raceCard, raceAlerts, raceLobby, raceMinimap } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -336,6 +339,7 @@ return {
 	raceCard = raceCard,
 	raceAlerts = raceAlerts,
 	raceLobby = raceLobby,
+	raceMinimap = raceMinimap,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,
