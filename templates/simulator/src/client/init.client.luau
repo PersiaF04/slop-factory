@@ -36,7 +36,6 @@ local sprintf, HUD_TEXT, REBIRTH_TEXT = string.format, Rules.HUD_TEXT, Rules.REB
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Space = require(ReplicatedStorage.Simulator.Space)
-local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
@@ -357,6 +356,7 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
 	return settings
 end)
+env.sfx = sfx -- the sound cues (#1756 split)
 local applyHints = function() end -- set once the goal rail and hint exist
 -- The one AccessibilitySync listener (a join push queued before we connect reaches only the
 -- first): it hands each sync to the panel rows and the Effects row too (#1146).
@@ -981,6 +981,9 @@ do -- the tabbed Shop (#1176): paper tabs over the list, each row a cut-paper ca
 end
 local petsCard, petsPanel = list(Rules.MENU_TEXT.index, HUE.pets)
 local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one open at a time
+-- The panel kit and the open-one-at-a-time roots, for the views (#1756 split); shopBody: the Shop's list.
+env.list, env.section, env.heading, env.infoRow = list, section, heading, infoRow
+env.paint, env.button, env.roots, env.shopBody = paint, button, roots, shop
 
 -- Perks: the game's passes (kept forever) and products, bought with Robux through Roblox's own
 -- prompt; the server grants them (Monetization).
@@ -1018,6 +1021,7 @@ make("UIGridLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+env.pills = pills -- the currency pills by name (#1756 split)
 local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 -- A place event's currency (#1017: Spice) is spent only in its own place, whose HUD shows it;
@@ -3833,55 +3837,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
 	end
 end
-do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
-	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
-	local card = require(script.WelcomeView).card(env) -- built hidden on the Panels layer
-	roots.welcome, card.root.Parent = card.root, layers.get("Panels") -- PadNav selects the claim
-	local _, passName = WelcomeBack.doublePass(Config)
-	local function bindClaim(claim: () -> ())
-		Actions.bind(ContextActionService, "WelcomeClaim", {
-			title = WelcomeBack.TEXT.claim,
-			keyboard = { Enum.KeyCode.Return },
-			gamepad = { Enum.KeyCode.ButtonA },
-			menu = true, -- the claim tab itself is the touch target
-		}, function(state)
-			if state == Enum.UserInputState.Begin then
-				claim()
-			end
-		end)
-		return function()
-			Actions.unbind(ContextActionService, "WelcomeClaim")
-		end
-	end
-	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
-	env.welcome = function(
-		kind: string,
-		amount: number,
-		seconds: number?,
-		double: boolean?,
-		streakDay: number?,
-		streakReward: number?
-	)
-		if kind == "welcome" then
-			local streak = if streakDay and streakDay > 0
-				then {
-					day = streakDay,
-					rewardText = if streakReward and streakReward > 0
-						then Rules.abbreviate(streakReward)
-						else nil,
-				}
-				else nil
-			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName, streak)
-			card.play(plan, function()
-				remotes.WelcomeClaim:FireServer()
-			end, bindClaim)
-		else
-			local pill = pills[currency]
-			card.paid(pill and env.fx.centre(pill.frame))
-			sfx.play("levelUp")
-		end
-	end
-end
+-- The #1187 welcome-back card: client/WelcomeView counts the held pay up; env.welcome claims it.
+require(script.WelcomeView).mount(env)
 remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 	if kind == "welcome" or kind == "welcomePaid" then
 		return env.welcome(kind, amount, ...)
@@ -4049,73 +4006,10 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end, HUE.perks);
 			(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 		end
-		-- Kite Workshop card (#852 lane F): the parts and kites the server sends on WorkshopSync. Craft
-		-- sends CraftKite with the best owned part per slot (Workshop.best), in Workshop.SLOTS order;
-		-- each crafted kite has a Fly button (FlyKite). A Workshop button at the top of the Shop opens
-		-- it, since the top bar keeps to four menus (#722).
 	end
 end
-if Config.workshop then
-	local text = Rules.WORKSHOP_TEXT
-	local card, body = list(text.title, HUE.shop)
-	roots.workshop = card
-	button(text.title, env.shop.add(section(shop, 0), "workshop", 0), function()
-		Panels.toggle(roots, "workshop")
-	end, HUE.goals)
-	local craftRemote = remotes:WaitForChild("CraftKite") :: RemoteEvent
-	local flyRemote = remotes:WaitForChild("FlyKite") :: RemoteEvent
-	local pick: { [string]: string }? = nil
-	local craft = button("", section(body, 1), function()
-		if pick then
-			local ids = {}
-			for i, slot in Workshop.SLOTS do
-				ids[i] = pick[slot]
-			end
-			craftRemote:FireServer(table.unpack(ids))
-		end
-	end, HUE.goals)
-	local rows = section(body, 2)
-	local function render(synced: any)
-		local owned = synced.parts or {}
-		local bonus, missing
-		pick, bonus, missing = Workshop.best(Config.workshop, owned)
-		craft.Text = if pick
-			then string.format(text.craft, math.round(bonus * 100))
-			else string.format(text.need, missing)
-		paint(craft, if pick then HUE.goals else HUE.locked)
-		for _, child in rows:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-		heading(rows, 1, text.kites)
-		for i, kite in synced.kites or {} do
-			local line = string.format(text.kite, i, math.round(kite.bonus * 100))
-			infoRow(rows, 2 * i, text.icons.kite, line, HUE.shop)
-			local label = if kite.flown then text.flying else text.fly
-			local hue = if kite.flown then HUE.locked else HUE.zone
-			local fly = button(string.format(label, i), rows, function()
-				flyRemote:FireServer(i)
-			end, hue)
-			local wrap = fly.Parent :: Frame
-			wrap.LayoutOrder = 2 * i + 1
-		end
-		heading(rows, 1000, text.parts)
-		local parts = Workshop.owned(Config.workshop, owned)
-		for i, row in parts do
-			local fmt = if row.shiny then text.shiny else text.part
-			local icon = if row.shiny then text.icons.shiny else text.icons.part
-			local line = string.format(fmt, row.part.name, row.part.slot, row.count)
-			infoRow(rows, 1000 + i, icon, line, HUE.pets)
-		end
-		if #parts == 0 then
-			heading(rows, 1001, text.empty)
-		end
-	end
-	local workshopSync = remotes:WaitForChild("WorkshopSync") :: RemoteEvent
-	workshopSync.OnClientEvent:Connect(render)
-	render({})
-end
+-- Kite Workshop card (#852 lane F): client/WorkshopView crafts and flies kites on WorkshopSync.
+require(script.WorkshopView).mount(env)
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)

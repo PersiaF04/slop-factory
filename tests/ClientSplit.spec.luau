@@ -3,6 +3,7 @@
 -- the new line count, and no PR may raise it — new client code goes in a module.
 local fs = require("@lune/fs")
 
+local CAP = 4257
 local CAP = 4363
 local INIT = "templates/simulator/src/client/init.client.luau"
 
