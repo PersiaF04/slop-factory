@@ -104,6 +104,7 @@ function Loader.new(project: string, globals: { [string]: any }?)
 	for key, value in globals or {} do
 		self.env[key] = value
 	end
+	self.fixes = {} :: { [string]: (any) -> () } -- by module path, run once it has loaded
 	function self.missing(inst: any, name: string): any
 		error(`infinite yield: {inst:GetFullName()}:WaitForChild("{name}")`, 3)
 	end
@@ -129,6 +130,10 @@ function Loader.new(project: string, globals: { [string]: any }?)
 		local key = target:GetFullName()
 		if cache[key] == nil then
 			cache[key] = self.load(target)()
+			local fix = self.fixes[key]
+			if fix then
+				fix(cache[key])
+			end
 		end
 		return cache[key]
 	end
