@@ -14,8 +14,9 @@ local function rig(save: any)
 		data = function()
 			return save
 		end,
-		go = function(_, id)
+		go = function(p, id)
 			table.insert(w.went, id)
+			w.seen = w.server.params(p, id)
 			return not w.refuse, if w.refuse then { ok = false, why = "nopad" } else nil
 		end,
 		pay = function(_, _, trains)
@@ -54,8 +55,9 @@ return function(t)
 		t.expect(w.server.start({}, 12), "the bonus cloud beside the next level")
 		t.expect(w.server.start({}, 11) and w.went[2] == atlas.level(11).type, "routed")
 		w.refuse = true
-		local ok, reply = w.server.start({}, 3)
+		local ok, reply = w.server.start(w, 3)
 		t.expect(not ok and reply.why == "nopad", "the GoReply comes back")
+		t.expect(w.server.params(w, atlas.level(3).type) == nil, "and nothing is pending")
 	end)
 
 	t.test("params hand the level to its own minigame until the run ends or times out", function()
@@ -81,6 +83,19 @@ return function(t)
 		t.expect(r.best == 3 and save.atlas.stars["1"] == 3, "the best is kept")
 		t.expect(w.paid[3] == math.floor(atlas.base(atlas.level(1)) * atlas.REPLAY), "replay")
 		t.expect(w.pushed[3].at == 2 and w.pushed[3].result.n == 1, "AtlasSync")
+	end)
+
+	t.test("Go may start the run at once; Starfall's hub id is the gust type", function()
+		local n, save = 1, {}
+		while atlas.level(n).type ~= "gust" do
+			n += 1
+		end
+		save.atlas = { at = n, stars = {} }
+		local w = rig(save)
+		w.server.start(w, n)
+		t.expect(w.seen and w.seen.n == n, "params are ready inside the Go")
+		local r = w.server.finished(w, "catch", { score = 0, metrics = { score = 999 } })
+		t.expect(r and r.stars == 3 and save.atlas.stars[tostring(n)] == 3, "catch is gust")
 	end)
 
 	t.test("unfair or lost runs earn nothing; at skips a bonus cleared early", function()
