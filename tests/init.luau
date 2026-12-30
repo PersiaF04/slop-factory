@@ -672,6 +672,7 @@ local SPECS = {
 	UiDailyCard = require("./UiDailyCard.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
 	ZoneKit = require("./ZoneKit.spec"),
+	ZoneEndless = require("./ZoneEndless.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
 	EventResultCards = require("./EventResultCards.spec"),
