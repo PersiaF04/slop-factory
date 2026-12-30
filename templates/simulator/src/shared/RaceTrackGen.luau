@@ -9,6 +9,9 @@ local RaceTracks = require("./RaceTracks")
 
 local Gen = {}
 Gen.SEED = 1756
+-- Rounds race pick()'s track once client/RaceFly flies the synced `track` (Devin, #1958);
+-- until then RaceFly flies RaceTracks[1], so every round does.
+Gen.ROTATE = false
 Gen.MAX = 25000 -- studs: the longest lap, ~190 s at the 130 studs/s cruise
 Gen.CENTRE = { x = -100, z = 800 } -- the middle of the map (x -2,400..2,200, z -1,200..2,800)
 local SCALE = (RaceTrack :: any).RING_SCALE or 2.5 -- #1958: ring radius over tube radius
@@ -159,7 +162,16 @@ function Gen.make(n: number): any
 	end
 	local radius = math.max(RaceTrack.FLOOR, 20 - (n - 7) // 8)
 	local name = `{FIRST[1 + math.floor(rng() * #FIRST)]} {LAST[1 + math.floor(rng() * #LAST)]} {n}`
-	local track, k = { id = `gen{n}`, name = name, unlock = Gen.unlock(n), radius = radius }, 1
+	-- Generated laps are the vast circuits: they set SPEED like the Grand Tour's
+	-- ("~190 s at the 130 studs/s cruise", MAX; RaceTrack.speedOf expects it).
+	local track, k =
+		{
+			id = `gen{n}`,
+			name = name,
+			unlock = Gen.unlock(n),
+			radius = radius,
+			speed = RaceTrack.SPEED,
+		}, 1
 	for _ = 1, 4 do -- scale the reach until the lap measures target(n)
 		track.points = {}
 		for i, q in polar do

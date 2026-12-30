@@ -23,6 +23,7 @@ export type Deps = {
 	defer: ((fn: () -> ()) -> ())?, -- task.spawn: board writes yield
 	now: () -> number, -- os.time
 	exit: ((player: any, id: string) -> ())?, -- any session exit (tutorial cleanup)
+	trio: any?, -- server/Trio: every result moves the Daily Trio; rides the hub as api.trio
 }
 
 function MinigameHub.new(deps: Deps)
@@ -30,7 +31,7 @@ function MinigameHub.new(deps: Deps)
 	local specs: { [string]: Spec } = {}
 	local at: { [any]: { id: string, phase: string } } = {}
 	local listener: ((player: any, id: string, run: any) -> any?)? = nil
-	local api = {}
+	local api = { trio = deps.trio }
 
 	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
 		local payload: { [string]: any } = { id = id, phase = phase }
@@ -47,8 +48,18 @@ function MinigameHub.new(deps: Deps)
 	end
 
 	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
-	function api.onFinish(fn: (player: any, id: string, run: any) -> any?)
-		listener = fn
+	-- `params` (AtlasServer.params) lets a game outside the hub read its pending level's knobs.
+	local paramsOf: ((player: any, id: string) -> any?)? = nil
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?, params: any?)
+		listener, paramsOf = fn, params
+	end
+
+	-- For a game that ends its runs itself (the obby): its level's params, and its report.
+	function api.params(player: any, id: string): any?
+		return if paramsOf then paramsOf(player, id) else nil
+	end
+	function api.report(player: any, id: string, run: any): any?
+		return if listener then listener(player, id, run) else nil
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.
@@ -86,6 +97,8 @@ function MinigameHub.new(deps: Deps)
 		local cur, data = at[player], deps.data(player)
 		if not (cur and cur.id == id and data) then
 			return nil
+		elseif cur.phase == "result" then -- already carded: a re-fired finish must not re-pay
+			return nil
 		end
 		local spec: Spec = specs[id] or {}
 		local result = deps.stats.record(
@@ -110,6 +123,9 @@ function MinigameHub.new(deps: Deps)
 			else
 				write()
 			end
+		end
+		if deps.trio then
+			deps.trio.run(player, result)
 		end
 		if listener then -- the Sky Atlas checks its level's goal and rides the result card
 			result.atlas = listener(player, id, run)

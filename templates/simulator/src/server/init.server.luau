@@ -1,6 +1,5 @@
 -- Simulator server: wires the framework to this game's Config. Server authority lives here;
 -- clients only send intents through guarded remotes.
-local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 -- An unpublished place file has no DataStores, and GetDataStore throws there, which stopped
 -- the server before it built the world. Every store use is pcalled, so a stand-in whose calls
@@ -46,44 +45,34 @@ local Markers = require(Framework.Markers)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
-local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
 local Quests = require(Framework.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
-local RateLimit = require(Framework.RateLimit)
+local RateLimit = require(ReplicatedStorage.Simulator.RateLimit)
 local Remote = require(Framework.Remote)
-local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
-local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
-local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
-local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local Tour = require(ReplicatedStorage.Simulator.Tour)
 local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
-local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
 local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
-local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
-local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
-local Hurricane = require(script.Hurricane)
-local WelcomeHold = require(script.WelcomeHold)
 local ObbySession = require(script.ObbySession)
 
 local saves = Saves.new({
@@ -184,51 +173,17 @@ local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
 
--- Breeze Rush (#846): scores the round's server-confirmed gains, crowns the winner, pushes
--- the board over RushSync; the client renders the countdown, board and winner card.
-local rushSync = Instance.new("RemoteEvent")
-rushSync.Name, rushSync.Parent = "RushSync", remotes
-local rushPerkBoost = Rules.rushEvent(Config).perk.boost
-local rush = Rush.new(Config, Rules, {
-	save = function(player)
-		return saves.get(player)
-	end,
-	players = function()
-		return Players:GetPlayers()
-	end,
-	publish = function(player, payload)
-		rushSync:FireClient(player, payload)
-		-- The round's score is a Rush column in the player list while it runs (Persia,
-		-- 2026-12-26: the standard leaderboard, not a card over the character).
-		local stats = player:FindFirstChild("leaderstats")
-		local column = stats and stats:FindFirstChild("Rush")
-		if stats and payload.on and not column then
-			column = Instance.new("IntValue")
-			column.Name, column.Parent = "Rush", stats
-		elseif column and not payload.on then
-			column:Destroy()
-			column = nil
-		end
-		if column then
-			column.Value = if payload.mine then payload.mine.total else 0
-		end
-	end,
-	aura = function(winner, expires)
-		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
-	end,
+-- Breeze Rush (#846): the scoring race, its RushSync remote and the dune-place guard live
+-- in RushServer (#1756 — the register ceiling); the api carries earned (every confirmed
+-- gain scores), perkBoost (EconomyServer's aura stack), inDune and duneConfig (the place
+-- check below decides whether the Dune module takes over).
+local rush = require(script.RushServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	players = Players,
+	remotes = remotes,
 })
--- The Breeze Rush runs only in the main place: the dune place (#1017) has its own loop, and a
--- Rush round there would push RushSync and a leaderboard column into a world with no race.
-local duneConfig = Rules.eventView(Config, "dune")
-local inDune = duneConfig ~= nil and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
-if not inDune then
-	task.spawn(function()
-		while true do
-			rush.tick(os.time())
-			task.wait(1)
-		end
-	end)
-end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
 -- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
@@ -244,13 +199,18 @@ end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 -- `schema` declares each argument (Remote.schema): a type string or a Validate check.
+-- Every bucket is keyed by UserId and forgotten on PlayerRemoving, like each per-player
+-- table at the end of this file, so a long server's buckets never outlive their players.
+local remoteLimiters: { any } = {}
 local function remote(name: string, schema: { any }, handler: (Player, any, ...any) -> ())
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
+	local limiter = RateLimit.new(5, 1 / Config.train.cooldown)
+	table.insert(remoteLimiters, limiter)
 	event.OnServerEvent:Connect(Remote.guard({
 		checks = Remote.schema(schema),
-		limiter = RateLimit.new(5, 1 / Config.train.cooldown),
+		limiter = limiter,
 		handler = function(player, ...)
 			local data = saves.get(player)
 			if data then
@@ -296,223 +256,97 @@ local raidLive: any = nil
 local tutorials: any = nil -- first-run guides, built after the product hooks
 local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
-local spinActions = Rules.actions(Config, spinDay, {
-	income = function(player)
-		return incomeOf[player] or Rules.OFFLINE.trainsPerSecond
-	end,
-	raidOn = function()
-		return raidLive ~= nil and raidLive.state(os.time()).phase == "on"
-	end,
-	-- Skip the Wait (#888): true once a storm takes it; false (no storm runs here, as in the
-	-- AFK place) makes the handler refund instead.
-	skipHurricane = function()
-		if storm then
-			storm.skip(os.time())
-		end
-		return storm ~= nil
-	end,
-	pay = function(player, data, currency, amount)
-		local delta = { currency = currency, amount = amount, reason = "IAP" }
-		return (economy:apply(player, data, delta))
-	end,
-})
-do -- scoped: frees a top-level local register (Luau allows 200)
-	local grantRevive = spinActions.raidRevive
-	spinActions.raidRevive = function(player: Player?, data: any, product: any)
-		if player and tutorials and not tutorials.done(player, "raid") then
-			return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
-		end
-		local ok = grantRevive(player, data, product)
-		if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
-			task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
-		end
-		return ok
-	end
-end
--- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
-local grantSpin = spinActions.extraSpin
-spinActions.extraSpin = function(player: Player?, data: any, _product: any)
-	local ok = grantSpin(player, data, _product)
-	if ok and player then
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
-	end
-	return ok
-end
-local passes = Monetization.start({
+-- Product hooks, passes and the paid-roll gate (#93, #888, #1184, #1566): Rules.actions'
+-- live wrappers, Monetization.start's pass store, the perk/bonus/luck lookups and the
+-- RandomPolicy gate live in ProductsServer (#1756 — the register ceiling); the raid,
+-- tutorial and storm apis are built later, so they reach it through zero-arg getters.
+local products = require(script.ProductsServer).start({
+	Config = Config,
+	rules = Rules,
 	saves = saves,
 	economy = economy,
-	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = spinActions,
-	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
-	onPurchase = function(player, entry)
-		analytics.custom(player, "Purchase", entry.price or 0)
-		analytics.onboarding(player, "FirstPurchase")
-	end,
-})
-
--- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
-local function perkOf(player: Player, key: string, value: any?): number
-	return Rules.passPerk(Config, function(passId)
-		return passes.owns(player, passId)
-	end, key, value)
-end
-
-local function passBonus(player: Player): number
-	return Rules.passBonus(Config, function(passId)
-		return passes.owns(player, passId)
-	end)
-end
-
--- Paid random items (#93): restricted players can't hatch a paid egg, and anyone may buy a
--- chosen pet directly at its average cost through hatching. Rolls use the boosted odds that
--- the client's Odds UI shows (Luck attribute).
-local policy = RandomPolicy.new(function(player)
-	return PolicyService:GetPolicyInfoForPlayerAsync(player)
-end)
-local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
-local function luck(player: Player): number
-	return Rules.luck(Config, function(passId)
-		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
-		Config,
-		saves.get(player),
-		"luck"
-	)
-end
-
--- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
--- LiveConfig events join Gust Hour and the weekend in the `event` source.
-local multipliers: { [string]: { number } } = {}
-
--- Daily challenges and weekly quests (#849): the server refreshes picks per period, owns
--- every progress number, and pays a claim once; the client only shows and asks.
-local questSync = Instance.new("RemoteEvent")
-questSync.Name = "QuestSync"
-questSync.Parent = remotes
-local questsDirty: { [Player]: boolean } = {}
-
--- Sky Journey (#852 lane E): the quest kinds also earn journey points; JourneySync sends the
--- save's { points, claimed } on join and, batched, on the once-a-second tick.
-local journeySync = Instance.new("RemoteEvent")
-journeySync.Name, journeySync.Parent = "JourneySync", remotes
-local journeyDirty: { [Player]: boolean } = {}
-
--- The Tempest questline (#981): the spec's event.quests steps count the same confirmed
--- progress hooks (any kind works — raid shields/raidWin already route here, world lanes
--- call ctx.progress for glideChunk/beacons). EventQuestSync sends the slate on join and,
--- batched, on the once-a-second tick.
-local eventQuestSync = Instance.new("RemoteEvent")
-eventQuestSync.Name, eventQuestSync.Parent = "EventQuestSync", remotes
-local eventQuestsDirty: { [Player]: boolean } = {}
-
-local function questProgress(player: Player, data: any, kind: string, amount: number)
-	if data.quests then -- nil until refresh, or when the spec has no quests block
-		Quests.progress(data, kind, amount)
-		questsDirty[player] = true
-	end
-	if Config.journey and SkyJourney.earn(Config.journey, data, kind, amount) > 0 then
-		journeyDirty[player] = true
-	end
-	if EventQuests.progress(Config, data, kind, amount) > 0 then
-		eventQuestsDirty[player] = true
-	end
-end
-
--- Static earned through the economy also feeds the questline's earnEvent steps —
--- earned currency only: questline, daily and journey payouts don't re-count as earnings.
-local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true, IAP = true }
-local applyEconomy = economy.apply
-economy.apply = function(self, player, data, grant)
-	local currency = Config.event and Config.event.currency
-	-- Double Static (`eventCurrency`): every earned event-currency grant, never a purchase.
-	if
-		grant
-		and typeof(player) == "Instance"
-		and grant.currency == currency
-		and (grant.amount or 0) > 0
-		and grant.reason ~= "IAP"
-	then
-		grant = table.clone(grant)
-		grant.amount = Rules.eventEarn(grant.amount, perkOf(player :: any, "eventCurrency"))
-	end
-	if
-		grant
-		and grant.currency == currency
-		and (grant.amount or 0) > 0
-		and not EARN_EVENT_PAYOUT[grant.reason]
-	then
-		if EventQuests.progress(Config, data, "earnEvent", grant.amount) > 0 then
-			eventQuestsDirty[player] = true
-		end
-	end
-	return applyEconomy(self, player, data, grant)
-end
-
--- A claimed boost's seconds left; the spec names what it speeds up ("breeze" train gain,
--- "luck" hatch odds), worth the template's standard event +1 while it lasts.
-local function boostLeft(data: any, name: string): number
-	local at = data.questBoosts and data.questBoosts[name]
-	return if at then math.max(0, at - os.time()) else 0
-end
-
-local live = LiveOps.start({
-	config = Config.liveops,
-	saves = saves,
-	economy = economy,
-	multipliers = multipliers,
-	store = store(function()
-		return DataStoreService:GetDataStore(LiveOps.STORE)
-	end),
 	analytics = analytics,
-	-- The streak gift (#888): day 7 adds the gift-only Mythic kite critter, once a save; a full
-	-- inventory unmarks it, so the next claim tries again.
-	claimed = function(player, data, streak)
-		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
-		if pet then -- the remotes are made further down, so look them up by name
-			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
-			require(script.RarePulls).announce({
-				remote = remotes:FindFirstChild("RewardToast"),
-				rarities = Config.collection.rarities,
-				analytics = analytics,
-			}, player, Rules.hatchToast(Config, player.DisplayName, pet))
-		end
+	monetization = Monetization,
+	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+	RandomPolicy = RandomPolicy,
+	policyService = PolicyService,
+	dailySpin = DailySpin,
+	spinDay = spinDay,
+	spinNeeds = spinNeeds,
+	incomeOf = incomeOf,
+	raidLive = function()
+		return raidLive
 	end,
-}, remotes)
+	tutorials = function()
+		return tutorials
+	end,
+	storm = function()
+		return storm
+	end,
+	perkLuck = function(player)
+		return perksOfData(saves.get(player)).eggLuck
+			+ PerkTree.bonus(Config, saves.get(player), "luck")
+	end,
+})
 
--- One Train tap's gain for this player now, with every multiplier source.
-local function gainOf(player: Player, data: any, combo: number?): number
-	local stack =
-		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
-	stack.combo = { Rules.comboBonus(combo) }
-	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
-	local liveBonuses: { number } = multipliers.event or {}
-	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
-	if Rules.rushPerk(data, os.time()) then
-		table.insert(stack.event, rushPerkBoost) -- the Breeze Rush winner's aura (#846)
-	end
-	if boostLeft(data, "breeze") > 0 then
-		table.insert(stack.event, 1) -- a claimed quest boost (#849)
-	end
-	if Rules.boostLeft(data, "breeze", os.time()) > 0 then
-		table.insert(stack.event, 1) -- the 2× Breeze 15m product
-	end
-	stack.friend = { social.bonus(player) }
-	if storm and storm.bonus() > 0 then
-		table.insert(stack.event, storm.bonus()) -- x5 Breeze while a MEGA HURRICANE runs (#888)
-	end
-	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
-end
+-- Daily/weekly quests, the Sky Journey and the Tempest questline (#849, #852, #981): the
+-- three sync remotes, the dirty flags the tick flushes and the join pushes live in
+-- QuestServer (#1756 — the 200-local-register ceiling); questProgress fans each confirmed
+-- kind out to every slate that counts it.
+local quests = require(script.QuestServer).start({
+	Config = Config,
+	remotes = remotes,
+	quests = Quests,
+	journey = SkyJourney,
+	eventQuests = EventQuests,
+	now = os.time,
+})
+local questProgress = quests.progress
+
+-- The economy plumbing (#849, #846, #888, #981): the apply override (Double Static +
+-- earnEvent), the LiveOps streak, gainOf's multiplier stack and the flat Static pay live
+-- in EconomyServer (#1756 — the register ceiling).
+local eco = require(script.EconomyServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	economy = economy,
+	analytics = analytics,
+	inventory = inventory,
+	remotes = remotes,
+	eventQuests = EventQuests,
+	LiveOps = LiveOps,
+	liveEvents = LiveEvents,
+	multipliersKit = Multipliers,
+	store = store,
+	dataStoreService = DataStoreService,
+	social = social,
+	perkOf = products.perkOf,
+	passBonus = products.passBonus,
+	questFlag = quests.flag,
+	rushPerkBoost = rush.perkBoost,
+	zoneOf = zoneOf,
+	storm = function()
+		return storm
+	end,
+})
 
 -- A hop to another place in the experience. TeleportAsync takes a list of players, and a
--- refused or failed hop must never break the remote or prompt that asked for it.
-local function teleport(placeId: number, player: Player)
-	local ok, err = pcall(function()
-		game:GetService("TeleportService"):TeleportAsync(placeId, { player })
-	end)
-	if not ok then
-		warn(`teleport to {placeId} failed: {err}`)
-	end
-end
+-- refused or failed hop must never break the remote or prompt that asked for it: Teleport
+-- retries with a doubling wait, then the Hooks "nudge" tells the player it fell short.
+-- `hooks` is made here, ahead of the AFK and dune early returns: every place's hops home
+-- ride the same path, so the remote has to exist in each of them (#1756).
+local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
+hooks.Name, hooks.Parent = "Hooks", remotes
+
+local teleport = require(script.Teleport).new({
+	service = game:GetService("TeleportService"),
+	wait = task.wait,
+	warn = warn,
+	notice = function(player, text, seconds)
+		hooks:FireClient(player, "nudge", seconds, text)
+	end,
+})
 
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
 -- island instead — the main game's remotes, world and tick loop all stay off.
@@ -543,7 +377,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 				Config,
 				data,
 				Rules.petBonuses(Config, inventory, data),
-				passBonus(player)
+				products.passBonus(player)
 			)
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
@@ -576,27 +410,17 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 	return
 end
 
--- Cosmic Static (#981): flat, never Breeze-scaled, and only while the event runs; the economy
--- wrapper above adds Double Static and feeds the questline's earnEvent steps.
-local function payStatic(player: Player, data: any, kind: string, times: number)
-	local amount = Rules.eventStatic(Config, kind, os.time(), game.PlaceId) * times
-	if amount > 0 then
-		local currency = (Config :: any).event.currency
-		economy:apply(player, data, { currency = currency, amount = amount, reason = "Gameplay" })
-	end
-end
-
 -- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
 -- untyped: the CI stub Config lacks it), it runs The Endless Dune-Cloud instead. The hub's map
 -- is dropped; the main game's remotes, world and tick loop stay off.
-if inDune then
+if rush.inDune then
 	for _, child in workspace:GetChildren() do
 		if child:IsA("Model") and string.find(child.Name, "Map$") then
 			child:Destroy()
 		end
 	end
 	local dune = require(script.Dune).start({
-		config = duneConfig,
+		config = rush.duneConfig,
 		rules = Rules,
 		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
@@ -625,7 +449,8 @@ if inDune then
 		random = math.random,
 		-- Spice is never sold, so this stays open; the gate is kept for a paid currency.
 		restricted = function(player)
-			return Rules.isPaid(Config, duneConfig.event.currency) and policy.restricted(player)
+			return Rules.isPaid(Config, rush.duneConfig.event.currency)
+				and products.policy.restricted(player)
 		end,
 		remote = remote,
 		-- Reuse a remote the shared setup made (EventQuestSync): one instance per name.
@@ -646,7 +471,8 @@ if inDune then
 		-- Own Breeze income: the AFK island's best-zone stack (Gust Hour and weekend boosts
 		-- included, as the island's) at the offline trickle rate. May yield on a pass lookup.
 		income = function(player, data)
-			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local stack =
+				Rules.stack(Config, data, inventory:bonuses(data), products.passBonus(player))
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			local gain =
 				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
@@ -668,86 +494,49 @@ if inDune then
 end
 
 function train(player: Player, data: any, combo: number?, taps: number?)
-	local gain = gainOf(player, data, combo) * (taps or 1)
+	local gain = eco.gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
 		player,
 		data,
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	rush.earned(player, gain, os.time())
-	payStatic(player, data, "perTap", taps or 1)
+	eco.payStatic(player, data, "perTap", taps or 1)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
+	require(script.Funnel).step(analytics, player, data, "FunnelTrained")
 	onboarding.rewarded(player)
 end
 
-local combos: { [Player]: { level: number, at: number } } = {}
--- A hands-on Train: a tap, or a Gust Riding pull worth `taps` of them.
-local function tapTrain(player: Player, data: any, taps: number?)
-	local now, last = os.clock(), combos[player]
-	local level = Rules.combo(last and last.level, last and last.at, now)
-	combos[player] = { level = level, at = now }
-	player:SetAttribute("Combo", level)
-	if hubBoards then -- Best Combo: the streak on the server's clock
-		hubBoards.tapped(player, data, now)
-	end
-	train(player, data, level, taps)
-	onboarding.did(player, "Train")
-end
-remote("Train", {}, function(player, data)
-	tapTrain(player, data)
-end)
+-- Train taps and the combo streak live in TrainServer (#1756 — the register ceiling);
+-- the hub boards are built later, so the tap reads them through a getter.
+local trainer = require(script.TrainServer).start({
+	remote = remote,
+	rules = Rules,
+	train = train,
+	onboarding = onboarding,
+	hub = function()
+		return hubBoards
+	end,
+})
 
--- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
-local workshopSync = Instance.new("RemoteEvent")
-workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
+-- Kite Workshop + Gust Riding (#852): the sync remote, part drops and the craft/fly and
+-- pull intents live in WorkshopServer/GustServer (#1756 — the register ceiling).
+local workshop = require(script.WorkshopServer).start({
+	Config = Config,
+	remote = remote,
+	remotes = remotes,
+})
+local gust = require(script.GustServer).start({
+	Config = Config,
+	remote = remote,
+	tapTrain = trainer.tap,
+	dropPart = workshop.dropPart,
+})
 
-local partWeights = {} -- a Workshop part drops as often as its rarity hatches
-for _, rarity in Config.collection.rarities do
-	partWeights[rarity.name] = rarity.weight
-end
-
--- A Perfect Pull or a finished Sky Rings run may drop a Workshop part (spec workshop.dropChance).
-local function dropPart(player: Player, data: any)
-	local part = Config.workshop
-		and Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
-	if part then -- a rare one may come shiny, counted apart as its id plus Workshop.SHINY
-		local shiny = Workshop.isShiny(Config.workshop, part, math.random())
-		local id = if shiny then part.id .. Workshop.SHINY else part.id
-		data.parts[id] = (data.parts[id] or 0) + 1
-		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-	end
-end
-
--- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
--- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
-local pulls: { [Player]: Gust.State } = {}
-if Config.train.gust then
-	local seed = Random.new():NextInteger(1, 1000000)
-	workspace:SetAttribute("GustSeed", seed)
-	remote("PullStart", {}, function(player)
-		pulls[player] = pulls[player] or Gust.new()
-		Gust.hold(pulls[player], workspace:GetServerTimeNow())
-	end)
-	remote("PullRelease", {}, function(player, data)
-		local pull = Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)
-		if pull.pays then
-			player:SetAttribute("GustCombo", pull.combo)
-			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
-			tapTrain(player, data, pull.mult)
-		end
-		if pull.perfect then
-			dropPart(player, data)
-		end
-	end)
-end
-
-local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
-hooks.Name = "Hooks"
-hooks.Parent = remotes
 -- The welcome-back card (#1187): the away pay held for a claim, then paid once.
-local welcome = WelcomeHold.start({
+local welcome = require(script.WelcomeHold).start({
 	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
 	config = Config,
 	offline = Rules.OFFLINE,
@@ -755,7 +544,7 @@ local welcome = WelcomeHold.start({
 	remote = remote,
 	data = saves.get,
 	economy = economy,
-	owns = passes.owns,
+	owns = products.passes.owns,
 	analytics = analytics,
 	quest = questProgress,
 	delay = task.delay,
@@ -769,7 +558,7 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			player:SetAttribute("Luck", luck(player))
+			player:SetAttribute("Luck", products.luck(player))
 			local saved = saves.get(player)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = if welcome.held(player) then saved.lastSeen else os.time()
@@ -787,19 +576,8 @@ task.spawn(function()
 				if Config.journey then -- counted every second; synced with the next batch
 					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
 				end
-				if journeyDirty[player] then
-					journeyDirty[player] = nil
-					journeySync:FireClient(player, saved.journey)
-				end
-				if questsDirty[player] then
-					questsDirty[player] = nil
-					questSync:FireClient(player, saved.quests)
-				end
-				if eventQuestsDirty[player] then
-					eventQuestsDirty[player] = nil
-					eventQuestSync:FireClient(player, EventQuests.state(Config, saved))
-				end
-				local day, last = spinDay(), combos[player]
+				quests.flush(player, saved)
+				local day, last = spinDay(), trainer.combo(player)
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
@@ -811,11 +589,14 @@ task.spawn(function()
 					"KiteTrail",
 					held.kiteTrail and 1 + (saved.rebirths or 0) // 10 or 0
 				)
-				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
+				player:SetAttribute(
+					"RebirthTitle",
+					RebirthPerks.title(Config, saved.rebirths) or ""
+				)
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
-				passSlots[saved] = perkOf(player, "slots")
-				local perTap = gainOf(player, saved)
+				passSlots[saved] = products.perkOf(player, "slots")
+				local perTap = eco.gainOf(player, saved)
 				incomeOf[player] = perTap * Rules.OFFLINE.trainsPerSecond
 				player:SetAttribute("PerTap", perTap) -- the Train button's per-tap line
 				player:SetAttribute("BoostBreeze", Rules.boostLeft(saved, "breeze", os.time()))
@@ -833,10 +614,13 @@ task.spawn(function()
 						Rules.indexSlots(Config, saved)
 					)
 				)
-				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
-				player:SetAttribute("ZoneWarp", perkOf(player, "warp") > 0)
-				player:SetAttribute("AutoHatch", perkOf(player, "autoHatch") > 0)
-				player:SetAttribute("RainbowTrail", perkOf(player, "cosmetic", "rainbowTrail") > 0)
+				player:SetAttribute("FastHatch", products.perkOf(player, "fastHatch") > 0)
+				player:SetAttribute("ZoneWarp", products.perkOf(player, "warp") > 0)
+				player:SetAttribute("AutoHatch", products.perkOf(player, "autoHatch") > 0)
+				player:SetAttribute(
+					"RainbowTrail",
+					products.perkOf(player, "cosmetic", "rainbowTrail") > 0
+				)
 				autoCarry[player] = (autoCarry[player] or 0) + (held.autoTrain and 0.5 or 0)
 				while autoCarry[player] >= 1 do
 					autoCarry[player] -= 1
@@ -849,15 +633,18 @@ task.spawn(function()
 				local rootPart = char and char:FindFirstChild("HumanoidRootPart")
 				if afkPad and rootPart and Rules.onAfk((rootPart :: any).Position, afkPad) then
 					if Rules.afkSecond(saved) then
-						local gift = math.floor(Rules.AFK.gift * gainOf(player, saved))
+						local gift = math.floor(Rules.AFK.gift * eco.gainOf(player, saved))
 						hooks:FireClient(player, "gift", gift)
 					end
 					player:SetAttribute("OnAfk", true)
 					player:SetAttribute("AfkGift", math.ceil(saved.afk.giftIn))
-					player:SetAttribute("AfkPot", math.floor(saved.afk.pot * gainOf(player, saved)))
+					player:SetAttribute(
+						"AfkPot",
+						math.floor(saved.afk.pot * eco.gainOf(player, saved))
+					)
 				elseif player:GetAttribute("OnAfk") then
 					player:SetAttribute("OnAfk", false)
-					local paid = math.floor(Rules.afkClaim(saved) * gainOf(player, saved))
+					local paid = math.floor(Rules.afkClaim(saved) * eco.gainOf(player, saved))
 					if
 						paid > 0
 						and economy:apply(
@@ -876,14 +663,17 @@ task.spawn(function()
 				if skyZones then -- generated zones (#1756): built and flagged near the farthest
 					local far = Rules.farthest(Config, saved)
 					skyZones.ensure(far)
-					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
-						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
-					end
-					player:SetAttribute("ZoneReach", far)
+					-- the map's window; flags that leave it are cleared, so they stay bounded
+					require(ReplicatedStorage.Simulator.ZoneMap).setFlags(
+						Config,
+						player,
+						skyZones.gen.id,
+						far
+					)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			local barred = eggIsPaid and policy.restricted(player)
+			local barred = products.eggIsPaid and products.policy.restricted(player)
 			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
 				analytics.custom(player, "PaidRandomRestricted", 1)
 			end
@@ -891,7 +681,7 @@ task.spawn(function()
 			-- The wheel hides its Robux Extra Spin from restricted players (#1566).
 			player:SetAttribute(
 				"SpinRestricted",
-				Rules.spinIsPaid(Config) and policy.restricted(player)
+				Rules.spinIsPaid(Config) and products.policy.restricted(player)
 			)
 			onboarding.tick(player)
 			local data = saves.get(player)
@@ -906,7 +696,7 @@ task.spawn(function()
 			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
 				local taps = pass.perk.autoTrain
-				if data and taps and pass.id ~= 0 and passes.owns(player, pass.id) then
+				if data and taps and pass.id ~= 0 and products.passes.owns(player, pass.id) then
 					for _ = 1, if taps == true then 1 else math.floor(taps) do
 						train(player, data)
 					end
@@ -925,102 +715,39 @@ local rewardToast = Instance.new("RemoteEvent")
 rewardToast.Name = "RewardToast"
 rewardToast.Parent = remotes
 
-local fumble = Instance.new("RemoteEvent")
-fumble.Name = "EggFumble"
-fumble.Parent = remotes
-local lastFumble: { [Player]: number } = {}
-
 local rng = Random.new()
 local trades: any -- pet trading (below); a hatch never lets go of a pet in an open trade
--- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
--- has nothing rarer than its commonest pets to promise).
-local eggs = {}
-for _, egg in Rules.eggs(Config) do
-	local pity = Rules.pityPool(Config, egg.id)
-	eggs[egg.id] = {
-		egg = egg,
-		pool = Collectibles.new(Rules.eggPool(Config, egg.id)),
-		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
-	}
-end
--- `stormLuck` (#888): a free storm-egg hatch with that much extra luck.
-local function buy(
-	player: Player,
-	data: any,
-	restricted: boolean,
-	choice: string?,
-	eggId: string,
-	stormLuck: number?
-): boolean
-	local hatcher = eggs[eggId]
-	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
-		return false -- an egg sells only in a zone the player owns
-	end
-	local boost = luck(player) -- lookups may yield: finish them before spending
-	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
-	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
-	boost += stormLuck or 0
-	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
-	local id, cost = RandomPolicy.purchase(
-		restricted,
-		hatcher.pool,
-		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if stormLuck then 0 else Rules.rollCost(Config, hatcher.egg, data, choice),
-		choice,
-		function()
-			local pity = hatcher.pity
-			local due = Rules.pityLeft(data, Config, eggId) == 1
-			local pool = if pity and due then pity else hatcher.pool
-			rolled = Odds.roll(pool, boost, function()
-				return rng:NextNumber()
-			end)
-			return rolled.id
-		end
-	)
-	local hatched, why
-	local zonesBefore = Rules.indexZones(Config, data) -- Critter Index funnel (#1177)
-	if id then
-		hatched, why = Rules.hatch(
-			Config,
-			economy,
-			inventory,
-			player,
-			data,
-			function()
-				return id
-			end,
-			cost,
-			function(uid)
-				return trades.escrowed(player, uid) -- a pet in an open trade is never let go
-			end
-		)
-	end
-	inventorySync:FireClient(player, data.inventory)
-	if not hatched and Rules.fumbles(why, lastFumble[player], os.clock()) then
-		lastFumble[player] = os.clock()
-		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
-	elseif hatched then
-		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
-			Rules.afterRoll(Config, data, rolled.rarity, eggId)
-			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
-			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
-		end
-		-- Social proof: every client's banner hears about a pull rarer than the commonest.
-		require(script.RarePulls).announce(
-			{ remote = rewardToast, rarities = Config.collection.rarities, analytics = analytics },
-			player,
-			Rules.hatchToast(Config, player.DisplayName, id)
-		)
-		moments.mark("hatch", id, player)
-		questProgress(player, data, "hatch", 1)
-		onboarding.did(player, "HatchEgg")
-		local zones = Rules.indexZones(Config, data)
-		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
-			analytics.custom(player, "IndexZoneComplete", zones)
-		end
-	end
-	return hatched ~= nil
-end
+-- Egg hatching (#793, #93): the per-zone egg pools, pity runs, the buy roll and the
+-- HatchEgg/HatchSeen/AutoHatch/BuyPet remotes live in HatchServer (#1756 — the register
+-- ceiling); `hatch.buy` is unchanged for callers.
+local hatch = require(script.HatchServer).start({
+	Config = Config,
+	rules = Rules,
+	collectibles = Collectibles,
+	randomPolicy = RandomPolicy,
+	odds = require(Framework.Odds),
+	rng = rng,
+	remotes = remotes,
+	remote = remote,
+	saves = saves,
+	economy = economy,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	rewardToast = rewardToast,
+	held = function(player, uid)
+		return trades.escrowed(player, uid) -- a pet in an open trade is never let go
+	end,
+	restricted = function(player)
+		return products.eggIsPaid and products.policy.restricted(player)
+	end,
+	luck = products.luck,
+	boostLeft = eco.boostLeft,
+	perkOf = products.perkOf,
+	progress = questProgress,
+	onboarding = onboarding,
+	analytics = analytics,
+	moments = moments,
+})
 
 -- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
 local spinResult = Instance.new("RemoteEvent")
@@ -1028,7 +755,7 @@ spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
 	-- A bought spin is a paid random item (#1566): restricted players get a fixed prize. The
 	-- lookup may yield, so it runs before the spin is spent.
-	local fixed = Rules.spinIsPaid(Config) and policy.restricted(player)
+	local fixed = Rules.spinIsPaid(Config) and products.policy.restricted(player)
 	local extras = DailySpin.extra(data, spinDay())
 	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
@@ -1037,7 +764,7 @@ remote("Spin", {}, function(player, data)
 		analytics.custom(player, "SpinFixed", 1) -- a bought spin paid out without a roll
 	end
 	if prize then
-		local amount = prize.amount * gainOf(player, data, nil)
+		local amount = prize.amount * eco.gainOf(player, data, nil)
 		economy:apply(
 			player,
 			data,
@@ -1050,264 +777,41 @@ remote("Spin", {}, function(player, data)
 	end
 end)
 
-local eggIds = {}
-for id in eggs do
-	table.insert(eggIds, id)
-end
--- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
-local lastHatch: { [Player]: number } = {}
-local eggEnum = `enum({table.concat(eggIds, "|")})`
-local function hatchTap(player: Player, data: any, eggId: string, triple: boolean?)
-	local fast, now = perkOf(player, "fastHatch") > 0, os.clock()
-	if now - (lastHatch[player] or -math.huge) < Rules.hatchCooldown(fast) then
-		return
-	end
-	lastHatch[player] = now
-	for _ = 1, Rules.hatchCount(triple, fast, perkOf(player, "tripleHatch") > 0) do
-		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
-	end
-end
-remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
--- The hatch reveal's funnel (#1140): each client reveal reports once whether it was skipped.
--- Analytics only, nothing granted; counted only within HatchReveal.SEEN s of their last hatch.
-do -- scoped: no new top-level locals (Luau allows 200)
-	local HatchReveal = require(ReplicatedStorage.Simulator.HatchReveal)
-	remote("HatchSeen", { "boolean" }, function(player, _, skipped)
-		if os.clock() - (lastHatch[player] or -math.huge) <= HatchReveal.SEEN then
-			if skipped then
-				analytics.custom(player, "HatchRevealSkipped", 1)
-			else
-				analytics.custom(player, "HatchRevealWatched", 1)
-			end
-		end
-	end)
-end
--- Auto Hatch pass: AutoHatch(true, egg) keeps hatching that egg every hatch cooldown, from
--- anywhere, while it is in an unlocked zone and affordable (Rules.autoHatch); hatchTap keeps
--- each player to their own cooldown, and the loop never runs faster than the shortest one.
-local autoEgg: { [Player]: string } = {}
-remote("AutoHatch", { "boolean", `{eggEnum}?` }, function(player, data, on, eggId)
-	local owned = perkOf(player, "autoHatch") > 0
-	local ok = on and eggId and owned and Rules.isUnlocked(Config, data, eggId)
-	autoEgg[player] = if ok then eggId else nil
-	player:SetAttribute("AutoHatching", autoEgg[player] ~= nil)
-end)
-task.spawn(function()
-	while true do
-		task.wait(Rules.hatchCooldown(true))
-		for player, eggId in autoEgg do
-			local data = saves.get(player)
-			local owned, fast = perkOf(player, "autoHatch") > 0, perkOf(player, "fastHatch") > 0
-			local since = os.clock() - (lastHatch[player] or -math.huge)
-			local verdict = if data
-				then Rules.autoHatch(Config, data, eggId, owned, since, fast)
-				else "stop"
-			if verdict == "hatch" and data then
-				hatchTap(player, data, eggId)
-			elseif verdict == "stop" then
-				autoEgg[player] = nil
-				player:SetAttribute("AutoHatching", false)
-			end
-		end
-	end
-end)
-local petIds = {}
-for _, pet in Config.collection.collectibles do
-	table.insert(petIds, pet.id)
-end
-remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
-	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
-end)
-
--- Redeem codes (#843): the Codes row invokes this RemoteFunction; attempts are
--- rate-limited even when they fail, Rules.redeem decides, the server grants.
-local redeemCode = Instance.new("RemoteFunction")
-redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
-local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
-local codeText = Text.new()
-redeemCode.OnServerInvoke = function(player, input)
-	local data = saves.get(player)
-	if not data or not codeLimit:allow(player) then
-		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
-	end
-	local result = Rules.redeem(Config, data, input, os.time())
-	local reward = result.reward
-	if result.ok and reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
-		)
-		local balance = economy:balance(data, reward.currency)
-		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
-	elseif result.ok then
-		inventory:add(data, reward.pet)
-		inventorySync:FireClient(player, data.inventory)
-	end
-	local shown = nil
-	if result.ok then
-		analytics.custom(player, "CodeRedeemed", 1)
-		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and text ~= "" then
-			result.message, shown = `{text} accepted!`, text
-		end
-	else
-		analytics.custom(player, "CodeRejected", 1)
-	end
-	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
-	return {
-		ok = result.ok,
-		message = result.message,
-		kind = result.kind,
-		code = shown,
-		reward = reward,
-	}
-end
--- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
-remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
-	if step == "join" then
-		analytics.custom(player, "GroupJoinPrompted", 1)
-	else
-		analytics.custom(player, "CodesOpened", 1)
-	end
-end)
-local groupReward: any = nil -- the group card (#1211): ClaimGroupReward pays members once
-do
-	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
-	local spec = Config.social and (Config.social :: any).groupReward
-	local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
-	local groupId = CodeDesk.groupId(spec, owner, game.CreatorId)
-	if groupId then
-		groupReward = require(script.GroupReward).mount({
-			spec = spec,
-			groupId = groupId,
-			desk = CodeDesk,
-			remotes = remotes,
-			Instance = Instance,
-			groups = game:GetService("GroupService"),
-			data = saves.get,
-			economy = economy,
-			analytics = analytics,
-			RateLimit = RateLimit,
-			wait = task.wait,
-		})
-	end
-end
-
--- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
--- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
--- copy is sent back.
-if Config.workshop then
-	local ids, shiny = {}, (Config.workshop :: any).shiny -- optional: the template default has none
-	for _, part in Config.workshop.parts do
-		table.insert(ids, part.id)
-		if shiny and table.find(shiny.rarities, part.rarity) then
-			table.insert(ids, part.id .. Workshop.SHINY)
-		end
-	end
-	local part = `enum({table.concat(ids, "|")})`
-	remote("CraftKite", { part, part, part, part }, function(player, data, ...)
-		local pick = {}
-		for index, slot in Workshop.SLOTS do
-			pick[slot] = select(index, ...)
-		end
-		if Workshop.craft(Config.workshop, data, pick) then
-			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-		end
-	end)
-	-- FlyKite flies one crafted kite; its bonus joins the gain stack as the `kite` source.
-	remote("FlyKite", { "integer(1,1000)" }, function(player, data, index)
-		if Workshop.fly(data, index) then
-			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-		end
-	end)
-end
-
--- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
--- for both players, and so do paid event critters, item by item in Trades (#1566). A failed
--- lookup counts as not allowed and is retried next time.
-local paidTrading: { [Player]: boolean } = {}
-local function tradingAllowed(player: Player): boolean
-	if paidTrading[player] == nil then
-		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-		if not ok then
-			return false
-		end
-		paidTrading[player] = info.IsPaidItemTradingAllowed == true
-	end
-	return paidTrading[player]
-end
--- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
--- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
-trades = Trades.new({
+-- Redeem codes (#843) and the group card (#1211): the RedeemCode RemoteFunction, the
+-- CodesFunnel steps and ClaimGroupReward live in CodeServer (#1756 — the register
+-- ceiling); `codes.join` is the group card's join hook for onPlayerAdded.
+local codes = require(script.CodeServer).start({
+	Config = Config,
+	rules = Rules,
+	rateLimit = RateLimit,
+	limiters = remoteLimiters, -- forgotten on PlayerRemoving
+	text = require(Framework.Text),
+	remote = remote,
+	remotes = remotes,
+	saves = saves,
+	economy = economy,
 	inventory = inventory,
-	paidTradingAllowed = tradingAllowed,
-	getData = saves.get,
-	-- Trade journal (#583): the swap waits until both saves hold its record.
-	persist = function(a, b)
-		for _, player in { a, b } do
-			saves.awaitSaved(player, function(saved)
-				return next(saved.pendingTrades or {}) ~= nil
-			end, 10)
-		end
-	end,
-	maxValueRatio = Rules.TRADE.maxValueRatio,
+	inventorySync = inventorySync,
+	analytics = analytics,
 })
-local asked: { [Player]: Player } = {}
-local tradeOf: { [Player]: any } = {}
-local tradeSync = Instance.new("RemoteEvent")
-tradeSync.Name = "TradeSync"
-tradeSync.Parent = remotes
-local function syncTrade(trade: any, open: boolean)
-	for index, player in trade.players do
-		local other = trade.players[3 - index]
-		tradeOf[player] = if open then trade else nil
-		local view = open and Rules.tradeView(Config, trade, player, other, saves.get(other))
-		tradeSync:FireClient(player, view or nil)
-		local data = saves.get(player)
-		if data then
-			inventorySync:FireClient(player, data.inventory)
-		end
-	end
-end
 
-remote("TradeAsk", { "integer(1,9007199254740992)" }, function(player, _, userId)
-	local other = Players:GetPlayerByUserId(userId)
-	local trade = other
-		and saves.get(other)
-		and Rules.canTrade(eggIsPaid, tradingAllowed, player, other)
-		and Trades.ask(asked, player, other)
-		and trades.open(player, other)
-	if trade then
-		syncTrade(trade, true)
-	end
-end)
-remote(
-	"TradeOffer",
-	{ Validate.list(Validate.string(16), Rules.TRADE.size) },
-	function(player, _, uids)
-		local trade = tradeOf[player]
-		if trade and trades.offer(trade, player, uids) then
-			syncTrade(trade, true)
-		end
-	end
-)
-remote("TradeConfirm", {}, function(player)
-	local trade = tradeOf[player]
-	if trade then
-		trades.confirm(trade, player)
-		local both = trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]
-		syncTrade(trade, not both)
-	end
-end)
-remote("TradeCancel", {}, function(player)
-	local trade = tradeOf[player]
-	if trade then
-		trades.close(trade)
-		syncTrade(trade, false)
-	end
-end)
+-- Pet trading (#93, #583, #1566): the TradeAsk/Offer/Confirm/Cancel intents, TradeSync
+-- pushes and the paid-item policy lookup live in TradeServer (#1756 — the 200-local-register
+-- ceiling); `trades` stays the escrow/recover/leave api the rest of init calls.
+trades = require(script.TradeServer).start({
+	Config = Config,
+	rules = Rules,
+	trades = require(Framework.Trades),
+	validate = Validate,
+	remote = remote,
+	remotes = remotes,
+	players = Players,
+	policy = PolicyService,
+	eggIsPaid = products.eggIsPaid,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	saves = saves,
+})
 
 -- The world from the spec: its art-first map (#755) when it names one that loads with every
 -- marker, else the primitive build (#723): spawn plaza, one gated area per zone climbing upward.
@@ -1327,82 +831,34 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local artDeps = {
-	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
-		return game:GetService("InsertService"):LoadAsset(assetId)
-	end,
-	parent = workspace,
-	new = Instance.new,
-	warn = warn,
-}
--- A game's egg models (games/<slug>/assets/EggMeshes/<EggName>) stand at each hatch
--- station when one matches the egg's name with spaces stripped; else the ball (#888).
-local eggStore = game:GetService("ReplicatedStorage"):FindFirstChild("EggMeshes")
-local world = World.build(Config, Rules, MapKit, rbx, workspace, function(name, at, root, into)
-	local source = World.eggModel(eggStore, name)
-	return source and ArtWorld.place(source:Clone(), name, 5, at, root, into, artDeps)
-end)
-afkPad = world.afk
--- Beside a hand-built map the side-game area moves to spec world.arcade; the zone gates go,
--- since the map's own islands are the zones (Go lands there).
-local arcade = World.shift(Config, rbx)
+-- The world build, art deps, sky dressing and the Go-AFK offer live in WorldServer
+-- (#1756 — the register ceiling); it returns the built world, the arcade shift and the
+-- art deps the egg/pet dressing below shares.
+local built = require(script.WorldServer).start({
+	Config = Config,
+	rules = Rules,
+	mapKit = MapKit,
+	rbx = rbx,
+	artWorld = ArtWorld,
+	teleport = teleport,
+})
+local world = built.world
 local spec: any = Config -- world is optional, so the sample game's Config type lacks it
-local hasArcade = spec.world ~= nil and spec.world.arcade ~= nil
-if hasArcade then
-	world.root:PivotTo(arcade * world.root:GetPivot())
-	for _, area in world.root.Zones:GetChildren() do
-		local gate = area:FindFirstChild("Gate")
-		if gate then
-			gate:Destroy()
-		end
-	end
-end
-local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
-	return Markers.anchors(World.anchors(Config, world))
-end)
-World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
--- The next-buy teaser island floats above spawn (#888, first 60 seconds).
-World.nextIsland(Config, MapKit, rbx, world.root)
--- Sky depth (#1168): far floating islands and drifting clouds round a hand-built map.
-for _, map in workspace:GetChildren() do
-	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
-		require(script.SkyDepth).dress(map, rbx, MapKit, spec.slug or "simulator", workspace)
-	end
-end
--- The fuse machine and enchant altar props carry the prompts the client panels open on.
-World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
--- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
--- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
-local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
-if afkPlaceId and world.afk then
-	require(script.GoAfk).offer({
-		rbx = rbx,
-		teleport = teleport,
-	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
-end
-local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
--- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
--- detailed generated critters read better a little bigger than the 2-stud balls.
-local petStore = game:GetService("ReplicatedStorage"):FindFirstChild("PetMeshes")
-local petModels = {
-	make = function(id: string, at: any, root: any, into: any): any?
-		local source = petStore and petStore:FindFirstChild(id)
-		if not source then
-			return artPets.make(id, at, root, into)
-		end
-		return ArtWorld.place(source:Clone(), id, 3, at, root, into, artDeps)
-	end,
-}
-local function showPets(player: Player, data: any)
-	if player.Character then -- equipped pets fly beside their owner
-		local equipped, levels =
-			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
-		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
-		if pets then
-			World.own(pets, player)
-		end
-	end
-end
+afkPad = world.afk
+-- Map markers and equipped-pet models live in DressingServer (#1756 — the register
+-- ceiling); dress.markers() serves every landing lookup, showPets the equip/join redraws.
+local dress = require(script.DressingServer).start({
+	Config = Config,
+	artWorld = ArtWorld,
+	worldKit = World,
+	mapKit = MapKit,
+	markersKit = Markers,
+	rbx = rbx,
+	players = Players,
+	artDeps = built.artDeps,
+	inventory = inventory,
+	world = world,
+})
 
 -- The tour's Skip chip (#1213): ends the flow for good; it changes no reward.
 remote("SkipTour", {}, function(player)
@@ -1417,7 +873,7 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 			onboarding.did(player, "Equip")
 		end
 	end
-	showPets(player, data)
+	dress.showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
 -- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
@@ -1431,89 +887,33 @@ require(script.CritterTools).mount({
 	end,
 	petOf = Rules.pet,
 	sync = function(player, data)
-		showPets(player, data)
+		dress.showPets(player, data)
 		inventorySync:FireClient(player, data.inventory)
 	end,
 	analytics = analytics,
 })
 
-local zoneIds = {}
-for _, zone in Config.zones do
-	table.insert(zoneIds, zone.id)
-end
 -- The endless sky (#1756): generated zones past the spec (shared/ZoneGen) build lazily near the
 -- farthest zone anyone owns (server/ZoneWorld); zone remotes take their ids up to ZoneGen.MAX.
-skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace)
+skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace, world.dress)
 skyZones.gen = require(ReplicatedStorage.Simulator.ZoneGen)
 function skyZones.arg(value: any): boolean
 	return type(value) == "string" and #value <= 16 and skyZones.gen.number(Config, value) ~= nil
 end
 
-remote("UnlockZone", { skyZones.arg }, function(player, data, zoneId)
-	if Rules.unlockZone(Config, economy, player, data, zoneId) then
-		skyZones.ensure(Rules.farthest(Config, data))
-		questProgress(player, data, "unlockZone", 1)
-		local first = Tour.firstZone(Config)
-		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
-			onboarding.did(player, "Zone")
-		end
-	end
-end)
-
--- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
--- Rules check, the server moves the save; the panel animates off FuseSync.
--- `fuse` is optional in the spec, so read it untyped (the CI sample Config lacks it).
-local fuseSpec = (Config :: any).fuse
-if fuseSpec then
-	local fuseSync = Instance.new("RemoteEvent")
-	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
-	local uids = table.create(fuseSpec.count, "string(0,16)")
-	remote("FuseCritter", uids, function(player, data, ...)
-		local ok, form = Rules.fuseCritter(
-			Config,
-			economy,
-			inventory,
-			player,
-			data,
-			{ ... },
-			function()
-				return rng:NextNumber()
-			end,
-			function(uid)
-				return trades.escrowed(player, uid) -- an offered pet can't be consumed
-			end
-		)
-		if ok then
-			inventorySync:FireClient(player, data.inventory)
-			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
-		end
-	end)
-end
-
--- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
-local enchantSpec = (Config :: any).enchant
-if enchantSpec then
-	local enchantSync = Instance.new("RemoteEvent")
-	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
-	local enchantIds = {}
-	for _, enchant in enchantSpec.enchants do
-		table.insert(enchantIds, enchant.id)
-	end
-	remote(
-		"EnchantCritter",
-		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
-		function(player, data, uid, enchantId)
-			if
-				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
-					return trades.escrowed(player, u) -- an offered pet can't be stamped
-				end)
-			then
-				inventorySync:FireClient(player, data.inventory)
-				enchantSync:FireClient(player, { enchant = enchantId })
-			end
-		end
-	)
-end
+-- Fuse machine and enchant altar (#888): the sync remotes and both guarded intents live
+-- in MachineServer (#1756 — the register ceiling).
+require(script.MachineServer).start({
+	Config = Config,
+	rules = Rules,
+	remote = remote,
+	remotes = remotes,
+	economy = economy,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	rng = rng,
+	escrowed = trades.escrowed,
+})
 
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
@@ -1543,7 +943,9 @@ end
 -- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
 local function besideHatch(): CFrame?
 	local own = mapped("HatchStation")
-	local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
+	local hub = if own
+		then own.CFrame
+		else dress.markers() and dress.markers().cframe("HatchStation")
 	return hub and hub * CFrame.new(12, 0, 0)
 end
 -- The Sky Lift (#981): while the fortress is up, its pad carries players onto the deck.
@@ -1577,152 +979,40 @@ if spec.event and EventEgg.spec(spec) then
 		end,
 		-- Static Pack sells the event currency for Robux, so the egg is a paid random item.
 		restricted = function(player)
-			return Rules.isPaid(Config, Config.event.currency) and policy.restricted(player)
+			return Rules.isPaid(Config, Config.event.currency)
+				and products.policy.restricted(player)
 		end,
 	})
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
 	critterEgg.run(Players, saves.get, besideHatch)
 end
-local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
-if mapped("Spawn") and plazaSpawn then
-	plazaSpawn.Enabled = false
-end
--- Spawn perks (#888): the 2x Breeze orb and the 2x Luck potion stand at the live spawn pad.
--- A map may tag many Spawn pads (Kite Rush's hub has 16): the perks stand at their centre,
--- facing like the first. On a map they join the pad's island model, so the Patchwork Sky's
--- tilt (which moves every part of an island and restores it) carries them along.
-local spawnPad: any = mapped("Spawn") or plazaSpawn
-local spawnAt: CFrame? = spawnPad and spawnPad.CFrame
-if mapped("Spawn") then
-	local sum, count = Vector3.zero, 0
-	for _, item in CollectionService:GetTagged("Spawn") do
-		if
-			item:IsA("BasePart")
-			and item:IsDescendantOf(workspace)
-			and not item:IsDescendantOf(world.root)
-		then
-			sum, count = sum + item.Position, count + 1
-		end
-	end
-	spawnAt = spawnPad.CFrame.Rotation + sum / count
-end
-local spawnHome: any = if mapped("Spawn") and spawnPad.Parent:IsA("Model")
-	then spawnPad.Parent
-	else world.root
-if Rules.spawnPerks(Config) and spawnAt then
-	local perks = SpawnPerks.build(Config, Rules, rbx, spawnHome, spawnAt)
-	SpawnPerks.wire(Config, Rules, perks, {
-		rbx = rbx,
-		data = saves.get,
-		economy = economy,
-		player = function(hit)
-			return hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		end,
-		now = os.time,
-		taken = function(player) -- the HUD sees the new cooldown and price at once
-			local data = saves.get(player)
-			player:SetAttribute("SpawnOrb", Rules.orbLeft(Config, data, os.time()))
-			player:SetAttribute("PotionPrice", Rules.potionPrice(Config, data))
-		end,
-	})
-end
--- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
--- first walkable ground the map has under that line (level with the plaza, not a lower rim),
--- so it meets the hub whatever the map's shape.
-local bridgeFoot: CFrame? = nil -- the bridge's plaza end, facing the hub (the Sand-Portal's spot)
-if hasArcade and mapped("Spawn") then
-	local sum, count = Vector3.zero, 0
-	for _, item in CollectionService:GetTagged("Spawn") do
-		if item:IsA("BasePart") and not item:IsDescendantOf(world.root) then
-			sum, count = sum + item.Position, count + 1
-		end
-	end
-	local plaza = world.root.Plaza.Floor
-	local from = plaza.Position + Vector3.new(0, plaza.Size.Y / 2, 0)
-	local toward = Vector3.new(sum.X / count - from.X, 0, sum.Z / count - from.Z).Unit
-	local look = RaycastParams.new()
-	look.FilterType, look.FilterDescendantsInstances =
-		Enum.RaycastFilterType.Exclude, { world.root }
-	for step = World.PLAZA / 2, 800, 4 do
-		local hit = workspace:Raycast(
-			from + toward * step + Vector3.new(0, 60, 0),
-			Vector3.new(0, -120, 0),
-			look
-		)
-		if hit and hit.Position.Y > from.Y - 3 then
-			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
-			bridgeFoot = CFrame.lookAt(start, start + toward)
-			local bridge = Instance.new("Part")
-			bridge.Name, bridge.Anchored, bridge.Material =
-				"ArcadeBridge", true, Enum.Material.WoodPlanks
-			bridge.Size = Vector3.new(12, 1, (finish - start).Magnitude)
-			bridge.CFrame = CFrame.lookAt((start + finish) / 2, finish) * CFrame.new(0, -0.5, 0)
-			bridge.Color = Color3.fromRGB(196, 150, 96)
-			bridge.Parent = world.root
-			-- (#974) rope rails and wooden posts along both edges, like the map's walkways.
-			local right, len = bridge.CFrame.RightVector, bridge.Size.Z
-			for side = -1, 1, 2 do
-				local rail = Instance.new("Part")
-				rail.Name, rail.Anchored = "RopeRail", true
-				rail.Size = Vector3.new(0.35, 0.35, len)
-				rail.CFrame = bridge.CFrame * CFrame.new(side * 5.4, 3.6, 0)
-				rail.Color, rail.Material = Color3.fromRGB(180, 150, 110), Enum.Material.Fabric
-				rail.Parent = world.root
-			end
-			for d = 4, len - 2, 12 do
-				for side = -1, 1, 2 do
-					local post = Instance.new("Part")
-					post.Name, post.Anchored, post.Material = "RailPost", true, Enum.Material.Wood
-					post.Size = Vector3.new(0.8, 4, 0.8)
-					post.CFrame =
-						CFrame.new(start + toward * d + right * (side * 5.4) + Vector3.new(0, 2, 0))
-					post.Color = Color3.fromRGB(122, 84, 50)
-					post.Parent = world.root
-				end
-			end
-			break
-		end
-	end
-end
-
--- The Swirling Sand-Portal (#1017): beside the bridge foot while the dune event runs; it hops to
--- the event place once publish.eventPlaceIds.dune is set (read untyped: the CI stub lacks it).
-local duneView = Rules.eventView(Config, "dune")
-local portalFloor = hasArcade and world.root.Plaza.Floor
-if duneView and portalFloor then
-	local SandPortal = require(script.SandPortal)
-	-- On the plaza beside the bridge's foot, facing the hub. The floor disc stands on its side,
-	-- so its thickness is Size.X and its walkable top is Size.X / 2 above its centre.
-	local heading = if bridgeFoot then bridgeFoot.LookVector else -Vector3.zAxis
-	local spot = SandPortal.spot(portalFloor.Position, heading, World.PLAZA / 2)
-	local top = portalFloor.Position.Y + portalFloor.Size.X / 2
-	local ground = Vector3.new(spot.X, top, spot.Z)
-	local portalAt = CFrame.lookAt(ground, ground + Vector3.new(heading.X, 0, heading.Z))
-	local portal = SandPortal.start({
-		rbx = rbx,
-		on = function()
-			return (Rules.event(duneView, os.time(), game.PlaceId))
-		end,
-		placeId = Rules.eventPlaceId(Config :: any, "dune"),
-		teleport = teleport,
-		playerOf = function(hit)
-			return hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		end,
-	}, portalAt, world.root, Rules.DUNE_TEXT, os.clock)
-	task.spawn(function()
-		while true do
-			task.wait(5)
-			portal.refresh()
-		end
-	end)
-end
+-- Spawn pads, perks, the arcade bridge and the Sand-Portal (#888, #974, #1017) live in
+-- SpawnServer (#1756 — the register ceiling); the pad's CFrame and home model come back
+-- for the spawn boards and the hurricane's lift spot below.
+local spawn = require(script.SpawnServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	mapped = mapped,
+	collection = CollectionService,
+	worldKit = World,
+	players = Players,
+	saves = saves,
+	economy = economy,
+	hasArcade = built.hasArcade,
+	teleport = teleport,
+})
 
 -- Island dressing (#1168): a hand-built map's islands get layered cliffs and waterfalls, inside
 -- each island's model so the Patchwork Sky below tilts them with it; then the zone gates.
 for _, map in workspace:GetChildren() do
 	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
-		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
+		local plaza = if built.hasArcade
+			then { { x = built.arcade.X, z = built.arcade.Z } }
+			else nil
 		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
+		require(script.IslandDress).tagFx(map) -- Lite mutes the map's own emitters (#1569)
 		require(script.GateWorld).start(map, Config, rbx, plaza) -- the hub's zone gates (#1193)
 	end
 end
@@ -1734,7 +1024,7 @@ if spec.event then
 	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
 		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
 	end)
-	local floor = hasArcade and world.root.Plaza.Floor
+	local floor = built.hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
 		local data = saves.get(player)
@@ -1744,99 +1034,108 @@ if spec.event then
 	end)
 end
 
-local function enterZone(player: Player, data: any, zoneId: string): boolean
-	local index = table.find(zoneIds, zoneId)
-	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
-	local character = player.Character
-	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
-	local far = Rules.isUnlocked(Config, data, zoneId) and skyZones.landing(zoneId)
-	if far then -- a generated island (#1756): stream it in before the character arrives
-		landing = far
-		pcall(player.RequestStreamAroundAsync, player, far.Position, 10)
-	end
-	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
-		zoneOf[player] = zoneId
-		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
-		character:PivotTo(landing + Vector3.new(0, 5, 0))
-		return true
-	end
-	return false
-end
--- Camera cutscenes (#1215): played once per save; their islands sit where enterZone lands.
-require(script.Cutscenes).start({
-	ids = require(ReplicatedStorage.Simulator.CutscenePath).ids(Config),
-	zones = Config.zones,
+-- Zone travel (#1181, #1193, #1212): the id list, UnlockZone, the landing teleport and the
+-- map/gate/invite/warp intents live in ZonesServer (#1756 — the register ceiling); the id
+-- list comes back for the cutscene landings and the dive/obby zone picks below.
+local zones = require(script.ZonesServer).start({
+	Config = Config,
+	rules = Rules,
+	skyZones = skyZones,
 	remote = remote,
+	economy = economy,
 	analytics = analytics,
-	at = function(index: number): CFrame?
-		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
-		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
-	end,
-	-- the zone model's bounding box (#1569): a cutscene's parked eyes frame it from
-	-- outside, never from inside. Server-side because the client can't box an Atomic
-	-- model it has not streamed yet.
-	box = function(index: number): { centre: Vector3, size: Vector3, top: number }?
-		for _, map in workspace:GetChildren() do
-			local zones = map:IsA("Model") and map ~= world.root and map:FindFirstChild("Zones")
-			if zones then
-				for _, model in zones:GetChildren() do
-					if tonumber((model.Name:match("^(%d+)_"))) == index and model:IsA("Model") then
-						local cf, size = model:GetBoundingBox()
-						return {
-							centre = cf.Position,
-							size = size,
-							top = cf.Position.Y + size.Y / 2,
-						}
-					end
+	mapped = mapped,
+	artWorld = ArtWorld,
+	markers = dress.markers,
+	progress = questProgress,
+	onboarding = onboarding,
+	perkOf = products.perkOf,
+	zoneOf = zoneOf,
+})
+
+-- Stall nudge (#1756): the 7-day economy sim shows a player who never hatches can't climb the
+-- curve past the early gates, so a player parked at a locked zone gate for HatchNudge.STALL
+-- seconds without ever hatching gets one toast naming the nearest egg — the game teaches the
+-- loop instead of easing it. The save's data.hatchNudge flag keeps the nudge once-ever.
+task.spawn(function()
+	local ZoneGateRules = require(ReplicatedStorage.Simulator.ZoneGates)
+	local HatchNudge = require(ReplicatedStorage.Simulator.HatchNudge)
+	local sold = {}
+	for _, egg in Rules.eggs(Config) do
+		sold[egg.id] = egg
+	end
+	local firstEgg = sold[Config.zones[1].id]
+	local stands: { HatchNudge.Egg }? = nil -- gathered once; nothing moves the world's eggs
+	local function eggStands(): { HatchNudge.Egg }
+		if stands then
+			return stands
+		end
+		local list: { HatchNudge.Egg } = {}
+		for _, item in CollectionService:GetTagged("HatchStation") do
+			-- a hand-built map's own stands; the template plaza's pedestal is below
+			if
+				item:IsA("BasePart")
+				and item:IsDescendantOf(workspace)
+				and not item:IsDescendantOf(world.root)
+			then
+				local at = item.Position
+				table.insert(list, { id = firstEgg.id, name = firstEgg.name, x = at.X, z = at.Z })
+			end
+		end
+		for _, d in world.root:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "EggPedestal" then
+				local zone = d.Parent and d.Parent:GetAttribute("Zone") or Config.zones[1].id
+				local egg = sold[zone] or firstEgg
+				local at = d.Position
+				table.insert(list, { id = egg.id, name = egg.name, x = at.X, z = at.Z })
+			end
+		end
+		stands = list
+		return list
+	end
+	local stall: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(player)
+		stall[player] = nil
+	end)
+	while true do
+		task.wait(1)
+		local gates = {}
+		for _, gate in CollectionService:GetTagged(ZoneGateRules.TAG) do
+			local zone = gate:GetAttribute("Zone")
+			local step = if gate:IsA("Model") then gate.PrimaryPart else nil
+			if type(zone) == "string" and step then
+				local at = step.Position
+				table.insert(gates, { zone = zone, x = at.X, z = at.Z })
+			end
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if data and root then
+				local at = (root :: BasePart).Position
+				local near = HatchNudge.stalledAt(gates, { x = at.X, z = at.Z }, function(zoneId)
+					return not Rules.isUnlocked(Config, data, zoneId)
+				end)
+				stall[player] = if near then (stall[player] or 0) + 1 else 0
+				if
+					HatchNudge.shouldNudge(
+						stall[player] or 0,
+						HatchNudge.hatched(data),
+						data.hatchNudge
+					)
+				then
+					data.hatchNudge = true
+					local egg = HatchNudge.nearestEgg(eggStands(), { x = at.X, z = at.Z })
+						or firstEgg
+					hooks:FireClient(
+						player,
+						"nudge",
+						HatchNudge.SHOW,
+						HatchNudge.hint(egg, Config.train.currency)
+					)
 				end
 			end
 		end
-		return nil
-	end,
-	world = workspace,
-	spawn = task.spawn,
-	wait = task.wait,
-})
-remote("EnterZone", { skyZones.arg }, function(player, data, zoneId)
-	enterZone(player, data, zoneId)
-end)
--- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is only
--- an intent; enterZone checks the zone is unlocked, as for EnterZone.
-remote("MapOpen", {}, function(player)
-	analytics.custom(player, "ZoneMapOpened", 1)
-end)
--- The hub's zone gates (#1193): a gate's prompt or veil is a funnel step only; the UnlockZone
--- and EnterZone it fires beside this check the save.
-remote(
-	"GateUsed",
-	{ "enum(unlock|travel)", `enum({table.concat(zoneIds, "|")})` },
-	function(player, _, how, zoneId)
-		local index = table.find(zoneIds, zoneId)
-		if how == "unlock" then
-			analytics.custom(player, "ZoneGateUnlock", index)
-		else
-			analytics.custom(player, "ZoneGateTravel", index)
-		end
-	end
-)
--- The friends chip's invite (#1212): opening the Roblox prompt and sending from it are funnel
--- steps only; the server pays invites from join data (Invites), never from this.
-remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
-	if step == "sent" then
-		analytics.custom(player, "InviteSent", 1)
-	else
-		analytics.custom(player, "InvitePrompted", 1)
-	end
-end)
-remote("MapFly", { skyZones.arg }, function(player, data, zoneId)
-	if enterZone(player, data, zoneId) then
-		analytics.custom(player, "ZoneMapFlew", skyZones.gen.number(Config, zoneId) :: number)
-	end
-end)
--- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
-remote("Warp", { skyZones.arg }, function(player, data, zoneId)
-	if perkOf(player, "warp") > 0 then
-		enterZone(player, data, zoneId)
 	end
 end)
 
@@ -1849,7 +1148,7 @@ local function rootAt(player: Player): { x: number, y: number, z: number }?
 end
 local function trainNow(player: Player): number
 	local data = saves.get(player)
-	return if data then gainOf(player, data) else 0
+	return if data then eco.gainOf(player, data) else 0
 end
 
 -- Sky Rings (#852 lane D, spec rings): a ring trail opens above the train pad on the shared
@@ -1859,7 +1158,7 @@ if Config.rings then
 	local seed = Random.new():NextInteger(1, 1000000)
 	workspace:SetAttribute("RingSeed", seed)
 	local function anchor(): any
-		local pad = markers() and markers().cframe("TrainPad")
+		local pad = dress.markers() and dress.markers().cframe("TrainPad")
 		return pad and { x = pad.Position.X, y = pad.Position.Y, z = pad.Position.Z }
 	end
 	rings = Rings.new(Config.rings, seed, SkyRings, {
@@ -1884,7 +1183,7 @@ if Config.rings then
 				table.insert(rewards, { item = Rules.petName(Config, critter) })
 				inventorySync:FireClient(player, data.inventory)
 			end
-			dropPart(player, data) -- a finished run may drop a Workshop part too
+			workshop.dropPart(player, data) -- a finished run may drop a Workshop part too
 			return rewards
 		end,
 		roll = math.random,
@@ -2008,17 +1307,23 @@ if (Config :: any).dive then
 			end,
 			-- the plaza HUD hides while a dive is live
 			session = require(ReplicatedStorage.Simulator.MinigameSession),
+			atlas = function(player) -- a Sky Atlas dive (#1756 E3): its drop and the goal check
+				return _minigameHub.params(player, "dive")
+			end,
+			report = function(player, run)
+				_minigameHub.report(player, "dive", run)
+			end,
 		}
 	)
 	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
 	-- map's own markers come first, as enterZone lands players on them.
 	local function marker(tag: string, zone: number?): Vector3?
 		local own = mapped(tag, zone)
-		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		local cf = if own then own.CFrame else dress.markers() and dress.markers().cframe(tag, zone)
 		return cf and cf.Position
 	end
 	task.spawn(function()
-		local index = table.find(zoneIds, diveSpec.from)
+		local index = table.find(zones.ids, diveSpec.from)
 		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
 			task.wait(1)
 		end
@@ -2042,11 +1347,11 @@ if (Config :: any).dive then
 		-- A jump pad per drop site (#1756): the islands after the hub, each higher further out;
 		-- `from`'s pad keeps the tutorial's DiveJumpPad name, the rest are DiveJumpPad<n>.
 		local sites = require(ReplicatedStorage.Simulator.DiveCourse).sites(
-			{ table.unpack(zoneIds, 2) },
+			{ table.unpack(zones.ids, 2) },
 			diveSpec.height
 		)
 		for i, site in sites do
-			local at = marker("ZoneSpawn", table.find(zoneIds, site.zone))
+			local at = marker("ZoneSpawn", table.find(zones.ids, site.zone))
 			if at then
 				local prompt = Instance.new("ProximityPrompt")
 				prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
@@ -2077,7 +1382,7 @@ if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
 	local cloud = World.pinata(Config, MapKit, rbx, world.root)
-	cloud:PivotTo(arcade * cloud:GetPivot())
+	cloud:PivotTo(built.arcade * cloud:GetPivot())
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -2085,8 +1390,28 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the model's countdown/VFX lane reads these like HurricaneAt (#888)
+		clock = function(opensAt, endsAt)
+			workspace:SetAttribute("PinataAt", opensAt)
+			workspace:SetAttribute("PinataEndsAt", endsAt)
+		end,
 		-- the plaza HUD hides for the round's hitters
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
+		-- The burst's card (#1756 bug 5): a hitter's own clicks are the score.
+		record = function(player, score)
+			local data = saves.get(player)
+			return data
+				and require(ReplicatedStorage.Simulator.MinigameStats).record(data, {
+					id = "pinata",
+					score = score,
+					outcome = "win",
+					spec = { stars = { 10, 30, 60 } },
+				}, os.time())
+		end,
+		send = function(player, result)
+			result.go = "pinata"; -- the card's Again travels to the cloud (GoMinigame)
+			(remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(player, result)
+		end,
 		burst = function(orbs)
 			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
 				orb.Touched:Connect(function(hit)
@@ -2094,7 +1419,7 @@ if Rules.minigames(Config).pinata then
 					local data = player and saves.get(player)
 					if data and orb.Parent then
 						orb:Destroy()
-						local gain = gainOf(player, data)
+						local gain = eco.gainOf(player, data)
 							* Rules.pinataOrb(Config)
 							* (perksOfData(data).goldenBreeze and 2 or 1) -- #976 Golden Breeze
 						economy:apply(
@@ -2112,12 +1437,12 @@ if Rules.minigames(Config).pinata then
 	remote("PinataClick", {}, function(player, data)
 		local hit, burst = pinata.click(player, os.time())
 		if hit then
-			payStatic(player, data, "pinataHit", 1)
+			eco.payStatic(player, data, "pinataHit", 1)
 		end
 		for _, hitter in if burst then pinata.hitters() else {} do
 			local saved = saves.get(hitter)
 			if saved then
-				payStatic(hitter, saved, "pinataBreak", 1)
+				eco.payStatic(hitter, saved, "pinataBreak", 1)
 			end
 		end
 	end)
@@ -2138,6 +1463,9 @@ tutorials = (function()
 		push = function(player, payload)
 			event:FireClient(player, payload)
 		end,
+		tutor = function(player, data, id, kind, index) -- the tutorial funnel (#1756)
+			require(script.Funnel).tutor(analytics, player, data, id, kind, index)
+		end,
 	})
 end)()
 Players.PlayerRemoving:Connect(tutorials.leave)
@@ -2149,7 +1477,27 @@ _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in the
 	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
 	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
 	local weekly: { [string]: any } = {}
+	-- Daily Trio (#888): three seeded minigame challenges a day. DailyTrio.view rides the Trio
+	-- attribute as JSON (a late client still reads it) on join, after a run moves a slot and
+	-- after each ClaimTrio, which pays the next rung.
+	local trio = require(script.Trio).new(Config, {
+		rules = require(ReplicatedStorage.Simulator.DailyTrio),
+		now = os.time,
+		data = saves.get,
+		publish = function(player, view)
+			player:SetAttribute("Trio", game:GetService("HttpService"):JSONEncode(view))
+		end,
+		pay = function(player, data, reward)
+			local grant =
+				{ currency = reward.currency, amount = reward.amount, reason = "Gameplay" }
+			return (economy:apply(player, data, grant))
+		end,
+	})
+	remote("ClaimTrio", {}, function(player)
+		trio.claim(player)
+	end)
 	local hub = require(script.MinigameHub).new({
+		trio = trio,
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		stats = require(ReplicatedStorage.Simulator.MinigameStats),
 		data = saves.get,
@@ -2240,6 +1588,7 @@ local starfall = (function()
 		return workspace:GetServerTimeNow()
 	end
 	local StarfallRound = require(script.StarfallRound)
+	local atlasParams: ((any, string) -> any)? = nil -- AtlasServer.params, set by wireAtlas
 	local round = StarfallRound.new({
 		Starfall = require(ReplicatedStorage.Simulator.Starfall),
 		hub = _minigameHub,
@@ -2254,9 +1603,12 @@ local starfall = (function()
 		seed = function()
 			return Random.new():NextInteger(1, 2 ^ 30)
 		end,
+		atlas = function(player) -- a Sky Atlas level's round (#1756 E3), once wireAtlas runs
+			return atlasParams and atlasParams(player, "gust")
+		end,
 		now = clock,
 		exit = function(player) -- back to the train pad on the plaza
-			local home = markers() and markers().cframe("TrainPad")
+			local home = dress.markers() and dress.markers().cframe("TrainPad")
 			if home and player.Character then
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
@@ -2296,7 +1648,13 @@ local starfall = (function()
 			task.wait(0.5)
 		end
 	end)
-	return { start = round.start, now = clock }
+	return {
+		start = round.start,
+		now = clock,
+		atlas = function(params) -- wireAtlas hands over AtlasServer's params(player, id)
+			atlasParams = params
+		end,
+	}
 end)()
 
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
@@ -2331,7 +1689,7 @@ if spec.event and spec.event.raid then
 		remote = remote,
 		saves = saves,
 		economy = economy,
-		gainOf = gainOf,
+		gainOf = eco.gainOf,
 		progress = questProgress,
 		analytics = analytics,
 		tutorials = tutorials,
@@ -2350,7 +1708,7 @@ for zoneId, chest in world.chests do
 		if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
 			data.obby = data.obby or {}
 			data.obby[zoneId] = os.time()
-			local gain = gainOf(player, data) * Rules.obbyReward(Config)
+			local gain = eco.gainOf(player, data) * Rules.obbyReward(Config)
 			economy:apply(
 				player,
 				data,
@@ -2366,19 +1724,19 @@ end
 -- tick marks who's standing on a course — the climb is the obby's session (#1800), so the
 -- plaza HUD hides for it the way it hides for Defence's island.
 task.spawn(function()
-	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	local Glow, chestZones = require(ReplicatedStorage.Simulator.Glow), {}
 	local session = require(ReplicatedStorage.Simulator.MinigameSession)
 	local courses = {}
 	for zone, chest in world.chests do
 		local cf, size = chest.Parent:GetBoundingBox()
-		table.insert(zones, zone)
+		table.insert(chestZones, zone)
 		table.insert(courses, { centre = cf.Position, size = size })
 	end
-	while #zones > 0 do
+	while #chestZones > 0 do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
-			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+			player:SetAttribute("ObbyReady", data and Glow.ready(chestZones, function(zone)
 				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -2400,6 +1758,12 @@ if Rules.minigames(Config).obby then
 	end
 	local obby = require(script.Obby).new({
 		session = MinigameSession,
+		atlas = function(player) -- a Sky Atlas obby level (#1756 E3): par and the goal check
+			return _minigameHub.params(player, "obby")
+		end,
+		report = function(player, run)
+			_minigameHub.report(player, "obby", run)
+		end,
 		send = function(player, state)
 			obbySync:FireClient(player, state)
 		end,
@@ -2410,7 +1774,7 @@ if Rules.minigames(Config).obby then
 		end,
 		course = courseOf,
 		stage = function(zone)
-			return table.find(zoneIds, zone) or 1
+			return table.find(zones.ids, zone) or 1
 		end,
 		steps = function(zone)
 			local n, course = 0, courseOf(zone)
@@ -2424,7 +1788,9 @@ if Rules.minigames(Config).obby then
 		tutorial = tutorials,
 		record = function(player, result)
 			local data = saves.get(player)
-			return data and MinigameStats.record(data, result, os.time())
+			local card = data and MinigameStats.record(data, result, os.time())
+			_minigameHub.trio.run(player, card) -- a cleared climb moves the Daily Trio too
+			return card
 		end,
 	})
 	for zone, chest in world.chests do
@@ -2465,7 +1831,7 @@ end
 	local RaceGhost = require(ReplicatedStorage.Simulator.RaceGhost)
 	local RaceSync = require(ReplicatedStorage.Simulator.RaceSync)
 	local RaceTrack = require(ReplicatedStorage.Simulator.RaceTrack)
-	local RaceTracks = require(ReplicatedStorage.Simulator.RaceTracks)
+	local RaceTrackGen = require(ReplicatedStorage.Simulator.RaceTrackGen)
 	local RaceRound = require(script.RaceRound)
 	if Rules.minigames(Config).race then
 		local games = world.root:FindFirstChild("Minigames")
@@ -2475,19 +1841,25 @@ end
 		end
 		local raceMeshes = ReplicatedStorage:FindFirstChild("RaceMeshes") -- nil outside Kite Rush
 		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
-		course.model:PivotTo(arcade * course.model:GetPivot())
-		course.origin = arcade * course.origin
-		local track = table.clone(RaceTracks[1])
-		track.points = {}
+		course.model:PivotTo(built.arcade * course.model:GetPivot())
+		course.origin = built.arcade * course.origin
 		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
 		-- world studs, so the arcade shift above doesn't move it).
 		local origin = RaceTrack.origin(course.pad, CFrame)
-		for i, p in RaceTracks[1].points do
-			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
-			local w = origin * Vector3.new(p.x, p.y, p.z)
-			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+		local track: any, len, trackN = nil, 0, 1 -- the round's track (RaceRound's choose)
+		local function use(n: number): any
+			local src = RaceTrackGen.get(n)
+			track, trackN = table.clone(src), n
+			track.points = {}
+			for i, p in src.points do
+				-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+				local w = origin * Vector3.new(p.x, p.y, p.z)
+				track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+			end
+			len = RaceTrack.length(track)
+			return track
 		end
-		local len = RaceTrack.length(track)
+		use(1)
 		local prizes = Rules.racePrizes(Config)
 		local seeded = Random.new(math.floor(os.clock() * 1000))
 		local roll = function()
@@ -2498,6 +1870,12 @@ end
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
+			choose = function(player) -- the first ready picks: Track of the Day, else the newest
+				local day = os.time() // 86400
+				return use(
+					if RaceTrackGen.ROTATE then RaceTrackGen.pick(saves.get(player), day) else 1
+				)
+			end,
 			hub = _minigameHub,
 			start = function(lobby) -- join readied players, top the field up with seeded bots
 				local loop, racers = RaceLoop.new(RaceTrack, track), {}
@@ -2580,10 +1958,16 @@ end
 			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
 				tutorials.finish(player, "race") -- finishing a race flags its guided run
+				local data = saves.get(player)
 				-- A capped-out run never writes the track's best (#1902 R5: the cap's DNF).
-				local gap = if run.dnf
-					then nil
-					else RaceGhost.write(saves.get(player), track.id, run.time)
+				local gap = if run.dnf then nil else RaceGhost.write(data, track.id, run.time)
+				-- The PB line on the card: the saved per-track best — post-write on a
+				-- finish, the still-standing best on a DNF, nil when none exists.
+				local best = RaceGhost.read(data, track.id)
+				local day = os.time() // 86400
+				if data and not run.dnf and trackN == RaceTrackGen.daily(day) then
+					data.raceDaily = day -- today's Track of the Day is flown: pick moves on
+				end
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
@@ -2598,6 +1982,9 @@ end
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					best = best,
+					-- A first finish or a beaten best both count as a new PB.
+					newBest = not run.dnf and (gap == nil or gap < 0),
 					standings = run.standings,
 					-- The paid podium prize, so the card can draw what it granted
 					-- (#1862). Only when a currency is configured — the hub skips a
@@ -2655,224 +2042,58 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
--- star pays through gainOf (every multiplier stacks) and the window totals feed the
--- topGustStars leaderboard — the server owns counts, payout and the board.
-local gustBoard
-if Rules.minigames(Config).gust then
-	local catchSync = Instance.new("RemoteEvent")
-	catchSync.Name, catchSync.Parent = "CatchSync", remotes
-	local games = world.root:FindFirstChild("Minigames")
-	if not games then
-		games = Instance.new("Model")
-		games.Name, games.Parent = "Minigames", world.root
-	end
-	local field = Instance.new("Folder")
-	field.Name, field.Parent = "GustCatch", games
-	gustBoard = Leaderboards.new(
-		store(function()
-			return DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`)
-		end),
-		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
-	)
-	local catch -- forward-declared: the open handler below collects through it
-	catch = Catch.new(Config, Rules, {
-		open = function(stars)
-			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
-				star.Touched:Connect(function(hit)
-					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-					if player and catch.collect(player, star, os.time()) then
-						star:Destroy()
-					end
-				end)
-			end
-		end,
-		sweep = function()
-			field:ClearAllChildren()
-		end,
-		pay = function(player)
-			local data = saves.get(player)
-			if data then
-				local gain = gainOf(player, data) * Rules.starPay(Config)
-				economy:apply(
-					player,
-					data,
-					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-				)
-				rush.earned(player, gain, os.time())
-				questProgress(player, data, "earn", gain)
-			end
-		end,
-		finish = function(caught)
-			for player, count in caught do
-				local data = saves.get(player)
-				if data and count > 0 then
-					data.gustStars = (data.gustStars or 0) + count
-					gustBoard.submit(player.UserId, data.gustStars)
-				end
-			end
-		end,
-		publish = function(player, state)
-			catchSync:FireClient(player, state)
-		end,
-	})
-	Players.PlayerRemoving:Connect(function(player)
-		catch.leave(player)
-	end)
-	task.spawn(function()
-		while true do
-			catch.tick(os.time())
-			task.wait(1)
-		end
-	end)
-end
-
--- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
--- on leave and through Milestones when a moment marks; the client panel pulls pages
--- through the guarded LeaderboardRequest remote (#324).
-local board = Leaderboards.new(
-	store(function()
-		return DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`)
-	end),
-	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
-)
-for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
-	local event = Instance.new("RemoteEvent")
-	event.Name = name
-	event.Parent = remotes
-end
--- Hub leaderboards (#1210): Top Breeze, Most Rebirths and Best Combo, written once a minute
--- when they grow and on leave; the panel's Global and Friends tabs read them cached.
-hubBoards = require(script.HubLeaderboards).new({
-	logic = require(ReplicatedStorage.Simulator.HubBoards),
-	Leaderboards = Leaderboards,
-	open = function(id)
-		return store(function()
-			return DataStoreService:GetOrderedDataStore(`{Config.name}_{id}`)
-		end)
-	end,
-	existing = { topRebirths = board },
-	currency = Config.train.currency,
-	window = Rules.COMBO.window,
-	data = saves.get,
-	friendsOf = function(userId)
-		local ids = {}
-		for _, friend in Players:GetFriendsAsync(userId):GetCurrentPage() do
-			table.insert(ids, friend.Id)
-		end
-		return ids
-	end,
-	infos = function(ids)
-		return game:GetService("UserService"):GetUserInfosByUserIdsAsync(ids)
-	end,
+-- Scoring surfaces (#888, #1210, #324): the Gust Catch star field, the global rebirth
+-- board and the hub leaderboards live in BoardsServer (#1756 — the register ceiling);
+-- `boards.hub` fills the forward-declared upvalue the economy hook and joins read.
+local boards = require(script.BoardsServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	remotes = remotes,
+	players = Players,
+	saves = saves,
+	economy = economy,
+	gainOf = eco.gainOf,
+	rush = rush,
+	progress = questProgress,
+	leaderboards = Leaderboards,
+	mapKit = MapKit,
+	hubBoards = require(ReplicatedStorage.Simulator.HubBoards),
+	store = store,
+	dataStoreService = DataStoreService,
 	analytics = analytics,
-	now = os.clock,
-	wait = task.wait,
 })
-Leaderboards.serve(remotes, {
-	topRebirths = board,
-	topGustStars = gustBoard,
-	topBreeze = hubBoards.boards.topBreeze,
-	topCombo = hubBoards.boards.topCombo,
-}, hubBoards.serve)
-task.spawn(function()
-	while true do
-		task.wait(require(ReplicatedStorage.Simulator.HubBoards).SAVE_EVERY)
-		hubBoards.pass(Players:GetPlayers())
-	end
-end)
+hubBoards = boards.hub
 
--- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
--- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
--- a free hatch of the player's best open egg at extra luck; a Robux product can start the
--- storm, so it is a paid random item: a restricted player gets Breeze instead.
-local hurricane: any = Rules.hurricane(Config)
-if hurricane then
-	local folder = Instance.new("Folder")
-	folder.Name, folder.Parent = "Hurricane", world.root
-	local over: CFrame = spawnAt or CFrame.new()
-	local floating, held = {}, {}
-	local eggDeps = {
-		restricted = function(player)
-			return policy.restricted(player)
-		end,
-		breeze = function(player, data)
-			local gain = gainOf(player, data) * Rules.STORM_EGG_TRAINS
-			local grant = { currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-			if not economy:apply(player, data, grant) then
-				return false
-			end
-			rush.earned(player, gain, os.time())
-			questProgress(player, data, "earn", gain)
-			return true
-		end,
-		hatch = function(player, data)
-			local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
-				return Rules.isUnlocked(Config, data, zoneId)
-			end)
-			return buy(player, data, false, nil, egg.id, hurricane.luck)
-		end,
-		near = function(player, egg) -- the server's own check, never the touch alone
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			return root ~= nil and (root.Position - egg.Position).Magnitude <= 12
-		end,
-	}
-	storm = Hurricane.new(Config, Rules, {
-		roll = function()
-			return rng:NextNumber()
-		end,
-		publish = function(at, ends)
-			workspace:SetAttribute("HurricaneAt", at)
-			workspace:SetAttribute("HurricaneEnds", ends)
-		end,
-		start = function()
-			for _, player in Players:GetPlayers() do
-				local character = player.Character
-				if character and character:FindFirstChild("HumanoidRootPart") then
-					character:PivotTo(character:GetPivot() + Vector3.new(0, hurricane.lift, 0))
-				end
-			end
-			floating, held = Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift), {}
-			for _, egg in floating do
-				egg.Touched:Connect(function(hit)
-					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-					local data = player and saves.get(player)
-					if data then
-						Hurricane.collect(egg, player, data, eggDeps, held)
-					end
-				end)
-			end
-		end,
-		finish = function()
-			folder:ClearAllChildren()
-			floating = {}
-		end,
-	}, os.time())
-	task.spawn(function()
-		while true do
-			storm.tick(os.time())
-			if storm.on then -- the eggs sink toward the pad over the storm
-				Hurricane.drift(
-					rbx,
-					floating,
-					over,
-					hurricane.lift,
-					hurricane.lasts,
-					os.time() - storm.at()
-				)
-			end
-			task.wait(1)
-		end
-	end)
-end
+-- MEGA HURRICANE (#888): the storm clock, the lift and the floating storm eggs live in
+-- HurricaneServer (#1756 — the register ceiling); `storm` is its api for gainOf's bonus
+-- and the Skip the Wait product.
+storm = require(script.HurricaneServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	over = spawn.spawnAt or CFrame.new(),
+	players = Players,
+	workspace = workspace,
+	saves = saves,
+	economy = economy,
+	gainOf = eco.gainOf,
+	rush = rush,
+	policy = products.policy,
+	progress = questProgress,
+	buy = hatch.buy,
+	rng = rng,
+})
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
-if spawnAt then
-	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+if spawn.spawnAt then
+	local spawnBoards = SpawnBoards.build(Config, Rules, rbx, spawn.spawnHome, spawn.spawnAt)
 	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
 	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
-	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawn.spawnHome, spawn.spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -2904,12 +2125,18 @@ if spawnAt then
 	task.spawn(function()
 		local seconds = 0
 		while true do
-			SpawnBoards.tick(Config, Rules, boards, os.time())
+			SpawnBoards.tick(Config, Rules, spawnBoards, os.time())
 			if seconds % 60 == 0 then
 				if not refreshing then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
-						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						pcall(
+							SpawnBoards.statues,
+							Rules,
+							spawnBoards,
+							boards.top.top(1),
+							statueDeps
+						)
 						local abbreviate = Rules.abbreviate
 						pcall(
 							paperBoards.refresh,
@@ -2930,25 +2157,15 @@ if spawnAt then
 	end)
 end
 
--- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
-local badgeIds: { [string]: number } = {}
-local badgeDefs: { any } = Config.badges or {}
-for _, badge in badgeDefs do
-	badgeIds[badge.id] = badge.badgeId or 0
-end
-local badges = Badges.new(badgeIds, {
-	userHasBadge = function(userId, badgeId)
-		return BadgeService:UserHasBadgeAsync(userId, badgeId)
-	end,
-	awardBadge = function(userId, badgeId)
-		return BadgeService:AwardBadgeAsync(userId, badgeId)
-	end,
-})
-local milestones = Milestones.start({
-	config = Config,
+-- Badges and milestones (#324): the award service and the achievement tracker live in
+-- MetaServer (#1756 — the register ceiling); its leave clears both per-player caches.
+local meta = require(script.MetaServer).start({
+	Config = Config,
 	saves = saves,
-	badges = badges,
-	leaderboards = { topRebirths = board },
+	badges = Badges,
+	Milestones = Milestones,
+	badgeService = game:GetService("BadgeService"),
+	board = boards.top,
 })
 -- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
 require(script.Unlocks).start({
@@ -2999,10 +2216,10 @@ end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
-		data.rebirths += Rules.rebirthExtra(data, perkOf(player, "rebirthGain")) -- Rebirth Rocket
+		data.rebirths += Rules.rebirthExtra(data, products.perkOf(player, "rebirthGain")) -- Rebirth Rocket
 		questProgress(player, data, "rebirth", 1)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
-		task.spawn(board.submit, player.UserId, data.rebirths)
+		task.spawn(boards.top.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -3011,6 +2228,7 @@ remote("Rebirth", {}, function(player, data)
 		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
+		require(script.Funnel).step(analytics, player, data, "FunnelRebirth")
 	end
 end)
 do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
@@ -3073,7 +2291,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			return CollectionService:GetTagged(tag)[1]
 		end,
 		marker = function(name: string): any?
-			return markers() and markers().cframe(name)
+			return dress.markers() and dress.markers().cframe(name)
 		end,
 	}
 	local go = GoMinigame.new({
@@ -3105,7 +2323,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			character:PivotTo(cframe)
 			return true
 		end,
-		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
+		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = built.afkPlaceId },
 		teleport = teleport,
 		entered = function(player, id) -- a first entry's tutorial; its game starts guided
 			local first = tutorials.enter(player, id)
@@ -3124,88 +2342,63 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		local _, _, answer = go.go(player, id, os.time())
 		reply:FireClient(player, answer)
 	end)
+	-- The Sky Atlas (#1756 E2): AtlasPlay starts a level through this Go; the hub hands each
+	-- finished run to AtlasServer (goal, pay, AtlasSync { at, stars, result? }). A function of
+	-- its own so its locals take no registers from the main chunk (Luau allows 200).
+	local function wireAtlas()
+		local sync = Instance.new("RemoteEvent")
+		sync.Name, sync.Parent = "AtlasSync", remotes
+		local AtlasServer = require(script.AtlasServer)
+		local server = AtlasServer.new({
+			atlas = require(ReplicatedStorage.Simulator.AtlasEpisodes).new((Config :: any).atlas),
+			data = saves.get,
+			go = function(player, id) -- an Atlas level's Play goes the same way, toast and all
+				local ok, _, answer = go.go(player, id, os.time())
+				reply:FireClient(player, answer)
+				return ok, answer
+			end,
+			pay = function(player, data, trains)
+				local amount = math.floor(trains * eco.gainOf(player, data))
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = amount, reason = "atlas" }
+				)
+			end,
+			push = function(player, payload)
+				sync:FireClient(player, payload)
+			end,
+			now = os.time,
+		})
+		_minigameHub.onFinish(server.finished, server.params)
+		if starfall then -- a Starfall round plays a pending level's seed and difficulty (E3)
+			starfall.atlas(server.params)
+		end
+		remote("AtlasPlay", { "integer(1,10000000)" }, function(player, _, n)
+			server.start(player, n)
+		end)
+		remote("AtlasHello", {}, function(player, data) -- the map's first paint
+			local state = AtlasServer.state(data)
+			sync:FireClient(player, { at = state.at, stars = state.stars })
+		end)
+		Players.PlayerRemoving:Connect(server.leave)
+	end
+	wireAtlas()
 	Players.PlayerRemoving:Connect(go.leave)
 end
 
--- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
-local function payReward(player: Player, data: any, reward: any, reason: string)
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = reason }
-		)
-	elseif reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
-	end
-end
-
--- A finished pick pays its reward exactly once; unfinished or unknown ids pay nothing.
-remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
-	local reward = data.quests and Quests.claim(data, id)
-	if not reward then
-		return
-	end
-	payReward(player, data, reward, "Quest")
-	questsDirty[player] = true
-	-- The quest board's funnel (#1180): how deep into each period's quests players claim.
-	local span, count = require(ReplicatedStorage.Simulator.QuestBoard).claimedIn(data.quests, id)
-	if span == "daily" then
-		analytics.custom(player, "DailyQuestClaimed", count)
-	elseif span == "weekly" then
-		analytics.custom(player, "WeeklyQuestClaimed", count)
-	end
-end)
-
--- The next Sky Journey node pays once it is reached; nodes are claimed in order.
-if Config.journey then
-	remote("ClaimJourney", {}, function(player, data)
-		local node, reward = SkyJourney.claim(Config.journey, data)
-		if node then
-			payReward(player, data, reward, "Journey")
-			journeySync:FireClient(player, data.journey)
-		end
-	end)
-end
-
--- A Tempest step's spec reward lands once: currency, a banked Heroic hatch (data.eventHatches,
--- spent by the event egg's hatch remote), a saved title/hat mirrored to attributes, or a
--- {mult, minutes} boost on the claimed-boost breeze stack (+mult-1 while it lasts).
-local function payEventReward(player: Player, data: any, reward: any)
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = "Event" }
-		)
-	end
-	if reward.hatch then
-		data.eventHatches = (data.eventHatches or 0) + reward.hatch
-	end
-	if reward.title then
-		data.eventTitle = reward.title
-		player:SetAttribute("EventTitle", reward.title)
-	end
-	if reward.hat then
-		data.eventHat = reward.hat
-		player:SetAttribute("EventHat", reward.hat)
-	end
-	if reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts.breeze = os.time() + (reward.boost.minutes or 0) * 60
-	end
-end
-
-if Config.event then
-	remote("ClaimEventQuest", { "string(1,40)" }, function(player, data, id)
-		local reward = EventQuests.claim(Config, data, id)
-		if reward then
-			payEventReward(player, data, reward)
-			eventQuestSync:FireClient(player, EventQuests.state(Config, data))
-		end
-	end)
-end
+-- ClaimQuest/ClaimJourney/ClaimEventQuest (#849, #852, #981): the pay helpers and the
+-- claim remotes live in ClaimsServer (#1756 — the register ceiling).
+require(script.ClaimsServer).start({
+	Config = Config,
+	remote = remote,
+	economy = economy,
+	analytics = analytics,
+	slates = quests,
+	quests = Quests,
+	journey = SkyJourney,
+	eventQuests = EventQuests,
+})
 
 -- Event kites (#981): BuyEventKite(id) spends earned event currency only while the event runs;
 -- EquipEventKite(id or nil) flies an owned one, kept after the event, mirrored to EventKite.
@@ -3246,7 +2439,7 @@ if #Rules.gifts(Config) > 0 then
 		currency = Config.train.currency,
 		now = os.time,
 		gain = function(player, data)
-			return gainOf(player, data)
+			return eco.gainOf(player, data)
 		end,
 		progress = questProgress,
 		spin = function(player, data) -- today's day, not the day this server started
@@ -3276,142 +2469,63 @@ if #Rules.gifts(Config) > 0 then
 	end)
 end
 
-local function onPlayerAdded(player: Player)
-	local data = saves.load(player)
-	if not data then
-		return
-	end
-	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
-	analytics.joined(player)
-	local now = os.time()
-	local returning = data.rebirths > 0
-		or (data.upgrade or 0) > 0
-		or (data.lastSeen or 0) > 0
-		or inventory:count(data) > 0
-		or economy:balance(data, Config.train.currency) > 0
-	local awayGap = (data.lastSeen or 0) > 0 and (now - data.lastSeen) >= Rules.OFFLINE.min
-	local tour = if returning
-			and awayGap
-			and type(data.tour) == "number"
-			and data.tour <= #Tour.steps(Config)
-		then nil
-		else data.tour
-	onboarding.start(player, returning, tour)
-	require(script.Cutscenes).publish(player, data, returning)
-	tutorials.publish(player)
-	player:SetAttribute("RingPractice", Config.rings and not tutorials.done(player, "rings") or nil)
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	for _, currency in Config.currencies do
-		local value = Instance.new("IntValue")
-		value.Name = currency
-		value.Value = economy:balance(data, currency)
-		value.Parent = stats
-	end
-	stats.Parent = player
-	inventorySync:FireClient(player, data.inventory)
-	accessibility.push(player)
-	player.CharacterAdded:Connect(function(character)
-		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
-		zoneOf[player] = nil
-		player:SetAttribute("Zone", nil)
-		character:WaitForChild("HumanoidRootPart", 10)
-		showPets(player, data)
-	end)
-	showPets(player, data)
-	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local stack =
-		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
-	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
-	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout (#888), held for the welcome-back card's claim (#1187).
-	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	if not welcome.join(player, data, away, now, live.view(player)) then
-		data.lastSeen = now
-	end
-	if Config.workshop then
-		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-	end
-	if Config.quests then
-		Quests.refresh(data, Config.quests, player.UserId, os.time())
-		questSync:FireClient(player, data.quests)
-	end
-	if Config.journey then -- an older save has no journey yet: node 1, no points
-		journeySync:FireClient(player, data.journey or { points = 0, claimed = 0 })
-	end
-	if Config.event then
-		eventQuestSync:FireClient(player, EventQuests.state(Config, data))
-		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
-		player:SetAttribute("EventHat", data.eventHat)
-		player:SetAttribute("EventKite", data.eventKite)
-		player:SetAttribute("EventKites", EventKites.owned(Config, data))
-	end
-	live.push(player)
-	social.join(player, data, returning)
-	if groupReward then
-		groupReward.join(player, data)
-	end
-	task.spawn(hubBoards.join, player) -- the friends list yields
-	do -- party members already here (#1212); PartyId is "" outside a party
-		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
-		local function partyOf(p: Player): any
-			local ok, id = pcall(function()
-				return (p :: any).PartyId
-			end)
-			return ok and id
-		end
-		local ids = {}
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				table.insert(ids, partyOf(other))
-			end
-		end
-		local mates = FriendParty.partySize(partyOf(player), ids)
-		if mates > 0 then
-			analytics.custom(player, "PartyInServer", mates)
-		end
-	end
-	if gifts then
-		gifts.join(player)
-	end
-end
-
-Players.PlayerAdded:Connect(onPlayerAdded)
-for _, player in Players:GetPlayers() do
-	task.spawn(onPlayerAdded, player)
-end
+-- Join wiring (#1187, #1209, #1212): the whole onPlayerAdded flow — save load, trade
+-- recovery, onboarding, leaderstats, welcome pay, workshop/quest/event/social joins and
+-- the friend-party funnel — lives in JoinServer (#1756 — the register ceiling); the
+-- lazily-built tutorials, hub boards and gifts reach it through zero-arg getters.
+require(script.JoinServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	economy = economy,
+	inventory = inventory,
+	analytics = analytics,
+	players = Players,
+	trades = trades,
+	onboarding = onboarding,
+	accessibility = accessibility,
+	tutorials = function()
+		return tutorials
+	end,
+	dress = dress,
+	inventorySync = inventorySync,
+	welcome = welcome,
+	eco = eco,
+	workshop = workshop,
+	quests = quests,
+	social = social,
+	codes = codes,
+	hubBoards = function()
+		return hubBoards
+	end,
+	gifts = function()
+		return gifts
+	end,
+	zoneOf = zoneOf,
+	multipliersKit = Multipliers,
+	products = products,
+	trio = _minigameHub.trio,
+})
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
-		board.submit(player.UserId, data.rebirths)
+		boards.top.submit(player.UserId, data.rebirths)
 	end
-	local trade = tradeOf[player]
-	if trade then
-		trades.close(trade)
-		syncTrade(trade, false)
-	end
-	paidTrading[player] = nil
-	lastFumble[player] = nil
-	lastHatch[player] = nil
+	trades.leave(player) -- an open trade closes and the per-player caches drop
+	hatch.leave(player)
 	incomeOf[player] = nil
-	autoEgg[player] = nil
-	questsDirty[player] = nil
-	journeyDirty[player] = nil
-	eventQuestsDirty[player] = nil
-	combos[player] = nil
-	pulls[player] = nil
+	quests.leave(player)
+	trainer.leave(player)
+	gust.leave(player)
 	autoCarry[player] = nil
-	for asker, target in asked do
-		if asker == player or target == player then
-			asked[asker] = nil
-		end
+	for _, limiter in remoteLimiters do -- each remote()'s UserId bucket (#1756)
+		limiter:forget(player.UserId)
 	end
 	analytics.left(player)
 	onboarding.left(player)
-	policy.forget(player)
-	milestones.forget(player)
-	badges.forget(player)
+	products.policy.forget(player)
+	meta.leave(player)
 	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then

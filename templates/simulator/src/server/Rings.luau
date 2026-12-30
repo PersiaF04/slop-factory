@@ -24,11 +24,11 @@ function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 		local guided = deps.tutorial and deps.tutorial.active(player, "rings")
 		local breeze, rare = SkyRings.settle(spec, run, deps.gain(player), deps.roll())
 		local rewards = if breeze > 0 then deps.pay(player, breeze, rare) else nil
-		if not (guided and run.passed >= spec.count) then
-			return
+		if guided and run.passed >= spec.count then
+			deps.tutorial.finish(player, "rings")
 		end
-		deps.tutorial.finish(player, "rings")
-		local result = deps.record and deps.record(player, run.passed)
+		-- Every run ends on the shared result card (#1756 bug 5), not only the guided one.
+		local result = run.passed > 0 and deps.record and deps.record(player, run.passed)
 		if result and deps.send then
 			result.rewards = rewards or {}
 			deps.send(player, result)

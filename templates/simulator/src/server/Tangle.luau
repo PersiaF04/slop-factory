@@ -2,6 +2,8 @@
 -- their characters (each kite's anchor) are within `reach` studs. The 1-second tick pairs free
 -- players and settles duels that are over; a TangleTap intent is judged by the server's clock.
 -- TangleDuel and the deps are injected so specs run under Lune.
+local SpatialGrid = require("./SpatialGrid")
+
 local Tangle = {}
 
 export type Deps = {
@@ -89,23 +91,39 @@ function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 				table.insert(free, { player = player, at = at })
 			end
 		end
+		-- Bucket the free players on `reach`-sized cells: pairing checks the cells around
+		-- each player instead of every other player (was O(#free^2) a tick, #1756).
+		local grid = SpatialGrid.new(spec.reach)
 		for i, p in free do
-			for j = i + 1, #free do
+			grid.add(p.at, i)
+		end
+		local near = {}
+		for i, p in free do
+			-- Candidates in join order, same as the old i<j scan.
+			local cand = {}
+			for k = 1, grid.near(p.at, near) do
+				if near[k] > i then
+					table.insert(cand, near[k])
+				end
+			end
+			table.sort(cand)
+			for _, j in cand do
+				if duels[p.player] then
+					break
+				end
 				local q = free[j]
 				local a, b = p.player.UserId, q.player.UserId
 				if
-					not duels[p.player]
-					and not duels[q.player]
+					not duels[q.player]
 					and TangleDuel.tangles(spec, a, b, distance(p.at, q.at), now, last)
 				then
 					local pGuided, qGuided = guide(p.player), guide(q.player)
-					if pGuided or qGuided then
-						continue
+					if not (pGuided or qGuided) then
+						local duel = TangleDuel.start(a, b, now, last)
+						duels[p.player], duels[q.player] = duel, duel
+						deps.publish(p.player, { state = "start", with = b, start = now })
+						deps.publish(q.player, { state = "start", with = a, start = now })
 					end
-					local duel = TangleDuel.start(a, b, now, last)
-					duels[p.player], duels[q.player] = duel, duel
-					deps.publish(p.player, { state = "start", with = b, start = now })
-					deps.publish(q.player, { state = "start", with = a, start = now })
 				end
 			end
 		end

@@ -7,11 +7,7 @@
 -- Tabs and slots are built once; a refresh or a page turn only repaints them. Mount it on a
 -- list() card and connect InventorySync to book.refresh.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CritterIndex = require(ReplicatedStorage.Simulator.CritterIndex)
-local CritterSlot = require(script.Parent.CritterSlot)
-local TextInk = require(ReplicatedStorage.Simulator.TextInk)
-local Tokens = require(ReplicatedStorage.Simulator.Theme)
+local CritterSlot = require("./CritterSlot")
 
 local CritterBook = {}
 
@@ -22,7 +18,17 @@ export type Deps = {
 	phone: boolean,
 	colour: (rarity: string) -> string, -- the rarity's "#rrggbb"
 	pick: ((entry: any, page: any) -> ())?, -- a tapped slot (the detail page)
+	tap: ((button: any, fn: () -> ()) -> ())?, -- binds Activated; Lune fakes record it
+	index: any?, -- shared/CritterIndex, or a spec's injected copy
+	tokens: any?, -- shared/Theme
+	ink: any?, -- shared/TextInk
+	slot: any?, -- ui/CritterSlot, or a spec's recording fake
 }
+
+-- The engine datatypes (env.rbx; specs pass @lune/roblox) and the shared modules land here when
+-- mount runs, so the helpers below keep one name for both hosts.
+local Instance: any, UDim2: any, UDim: any, Vector2: any, Color3: any, Enum: any, Font: any
+local Tokens: any, TextInk: any, CritterIndex: any
 
 local function new(class: string, props: { [string]: any }, parent: Instance?): any
 	local inst: any = Instance.new(class)
@@ -87,7 +93,20 @@ local function strip(parent: Instance, order: number, height: number, scrolls: b
 end
 
 function CritterBook.mount(env: any, deps: Deps)
+	local rbx = env.rbx -- spec fakes pass @lune/roblox; play passes the real globals
+	Instance, UDim2, UDim, Vector2, Color3, Enum, Font =
+		rbx.Instance, rbx.UDim2, rbx.UDim, rbx.Vector2, rbx.Color3, rbx.Enum, rbx.Font
+	-- ReplicatedStorage.Simulator's modules load in play; specs inject every one through deps
+	-- and never touch `game` (Luau's `or` short-circuits the require).
+	CritterIndex = deps.index
+		or require(game:GetService("ReplicatedStorage").Simulator.CritterIndex)
+	Tokens = deps.tokens or require(game:GetService("ReplicatedStorage").Simulator.Theme)
+	TextInk = deps.ink or require(game:GetService("ReplicatedStorage").Simulator.TextInk)
+	local Slot = deps.slot or CritterSlot
 	local slotEnv = { theme = Tokens, motion = env.motion, cue = env.rarityCue } -- cues: #1196
+	local tap = deps.tap or function(b: any, fn: () -> ())
+		b.Activated:Connect(fn)
+	end
 	local base, phone, TEXT = Tokens.base, deps.phone, CritterIndex.TEXT
 	local pages, shown, slots, tabs = CritterIndex.pages(deps.config, {}), 1, {}, {}
 	local draw: (turned: boolean?) -> ()
@@ -109,7 +128,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		hit.BackgroundTransparency = 1
 		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, hit) -- the touch floor
 		env.motion.press(hit, tab)
-		hit.Activated:Connect(function()
+		tap(hit, function()
 			if shown ~= i then
 				shown = i
 				draw(true)
@@ -118,6 +137,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		tabs[i] = tab
 	end
 	local reward = chip(strip(deps.body, 4, 36, false), 1, phone, 0.9)
+
 	local grid = new("Frame", {
 		LayoutOrder = 5,
 		Size = UDim2.fromScale(1, 0),
@@ -163,7 +183,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		local goal = UDim2.fromScale(header.fill, 1)
 		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
 		for i, entry in page.entries do
-			slots[i] = slots[i] or CritterSlot.new(slotEnv, grid, i, phone, tapped)
+			slots[i] = slots[i] or Slot.new(slotEnv, grid, i, phone, tapped)
 			slots[i].paint(entry, deps.colour(entry.rarity), TEXT.unknown)
 		end
 		for i = #page.entries + 1, #slots do
@@ -177,10 +197,12 @@ function CritterBook.mount(env: any, deps: Deps)
 		pages = CritterIndex.pages(deps.config, inventory)
 		draw()
 	end
-	deps.card:GetPropertyChangedSignal("Visible"):Connect(function()
-		if deps.card.Visible then
-			env.motion.open(deps.card)
-		end
+	pcall(function()
+		deps.card:GetPropertyChangedSignal("Visible"):Connect(function()
+			if deps.card.Visible then
+				env.motion.open(deps.card)
+			end
+		end)
 	end)
 	draw()
 	return book
