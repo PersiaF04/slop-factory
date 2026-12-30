@@ -58,6 +58,12 @@ local function rig()
 			s.records += 1
 			return { id = "obby", stars = result.stars }
 		end,
+		atlas = function()
+			return s.level
+		end,
+		report = function(_, run)
+			s.report = run
+		end,
 	})
 	s.obby, s.tutorial = obby, tutorial
 	return s
@@ -155,6 +161,21 @@ return function(t)
 		s.obby.chest("ana" :: any, "meadow")
 		t.expect(s.attr.ana == nil, "entered and left the same touch")
 		t.expect(s.sent[#s.sent].ended == "chest", "result still fired")
+	end)
+
+	t.test("a Sky Atlas level sets the par and reports the climb (#1756 E3)", function()
+		local s = rig()
+		s.obby.chest("ana" :: any, "meadow")
+		t.expect(s.report == nil, "an ordinary climb reports nothing")
+		s.level = { goal = { metric = "time", target = 40 } }
+		s.obby.step("ana" :: any, "meadow", 1)
+		t.expect(s.sent[#s.sent].hud.par == 40, "the goal's time is the par")
+		s.now += 33
+		s.obby.chest("ana" :: any, "meadow")
+		t.expect(s.report.outcome == "win" and s.report.metrics.time == 33, "the chest's time")
+		s.obby.step("ana" :: any, "meadow", 1)
+		s.obby.leave("ana" :: any)
+		t.expect(s.report.outcome == "lose", "a drop is a loss")
 	end)
 
 	t.test("the tick pushes the live clock while a run stands", function()
