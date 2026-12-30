@@ -1035,60 +1035,19 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
--- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
--- Rules check, the server moves the save; the panel animates off FuseSync.
--- `fuse` is optional in the spec, so read it untyped (the CI sample Config lacks it).
-local fuseSpec = (Config :: any).fuse
-if fuseSpec then
-	local fuseSync = Instance.new("RemoteEvent")
-	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
-	local uids = table.create(fuseSpec.count, "string(0,16)")
-	remote("FuseCritter", uids, function(player, data, ...)
-		local ok, form = Rules.fuseCritter(
-			Config,
-			economy,
-			inventory,
-			player,
-			data,
-			{ ... },
-			function()
-				return rng:NextNumber()
-			end,
-			function(uid)
-				return trades.escrowed(player, uid) -- an offered pet can't be consumed
-			end
-		)
-		if ok then
-			inventorySync:FireClient(player, data.inventory)
-			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
-		end
-	end)
-end
-
--- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
-local enchantSpec = (Config :: any).enchant
-if enchantSpec then
-	local enchantSync = Instance.new("RemoteEvent")
-	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
-	local enchantIds = {}
-	for _, enchant in enchantSpec.enchants do
-		table.insert(enchantIds, enchant.id)
-	end
-	remote(
-		"EnchantCritter",
-		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
-		function(player, data, uid, enchantId)
-			if
-				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
-					return trades.escrowed(player, u) -- an offered pet can't be stamped
-				end)
-			then
-				inventorySync:FireClient(player, data.inventory)
-				enchantSync:FireClient(player, { enchant = enchantId })
-			end
-		end
-	)
-end
+-- Fuse machine and enchant altar (#888): the sync remotes and both guarded intents live
+-- in MachineServer (#1756 — the register ceiling).
+require(script.MachineServer).start({
+	Config = Config,
+	rules = Rules,
+	remote = remote,
+	remotes = remotes,
+	economy = economy,
+	inventory = inventory,
+	inventorySync = inventorySync,
+	rng = rng,
+	escrowed = trades.escrowed,
+})
 
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
