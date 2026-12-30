@@ -264,6 +264,8 @@ local STREAM_MODES = {
 	PersistentPerPlayer = true,
 	Nonatomic = true,
 }
+local STREAM_BEHAVIORS = { Default = true, Legacy = true, Improved = true }
+local STREAM_INTEGRITY = { Default = true, Disabled = true, MinimumRadiusPause = true }
 local function checkStreaming(spec: any, errors: { string })
 	local s = spec.streaming
 	if s == nil then
@@ -274,6 +276,12 @@ local function checkStreaming(spec: any, errors: { string })
 	end
 	if s.mode and not STREAM_MODES[s.mode] then
 		table.insert(errors, `streaming.mode: {s.mode} is not a ModelStreamingMode`)
+	end
+	if s.behavior and not STREAM_BEHAVIORS[s.behavior] then
+		table.insert(errors, `streaming.behavior: {s.behavior} is not a ModelStreamingBehavior`)
+	end
+	if s.integrity and not STREAM_INTEGRITY[s.integrity] then
+		table.insert(errors, `streaming.integrity: {s.integrity} is not a StreamingIntegrityMode`)
 	end
 end
 
