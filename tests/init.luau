@@ -63,6 +63,7 @@ local SPECS = {
 	UiSettingsSlider = require("./UiSettingsSlider.spec"),
 	UiSettingsPanel = require("./UiSettingsPanel.spec"),
 	UiSettingsControls = require("./UiSettingsControls.spec"),
+	UiSettingsToggles = require("./UiSettingsToggles.spec"),
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
 	LevelBar = require("./LevelBar.spec"),

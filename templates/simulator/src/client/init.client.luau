@@ -208,9 +208,8 @@ local env = {
 	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	openCritters = nil :: any, -- opens the Critters panel: the Defence tray's Equip button (#1893)
-	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
-	effectsRow = nil :: any,
-	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
+	access = nil :: any, -- the Settings card, mounted below (#1146)
+	settingsPanel = nil :: any, -- the Settings card's toggles, sliders and reset (#1567/#1756)
 	raceFlying = nil :: any, -- RaceFly's armed read: sky cards hold while the tube runs (#1902)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
@@ -366,10 +365,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	sfx.sync()
 	applyHints()
 	env.kiteFade.apply(next)
-	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+	if env.settingsPanel then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
-		env.effectsRow.apply(next)
-		env.settingsPanel.apply(next) -- #1567: the sliders echo the saved volumes
+		env.settingsPanel.apply(next) -- #1567/#1756: sliders and toggles echo the save
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
 		env.kiteRows.apply(next)
@@ -377,19 +375,10 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
 	local host = { gui = gui.Parent, cas = ContextActionService, menu = true, cues = true }
+	host.skip = require(script.ui.SettingsToggles).SKIP -- #1756: the toggles draw them
 	env.access = AccessibilityPanel.mount(remotes, nil, host)
 end
 local access = env.access
--- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
-env.effectsRow = require(script.ui.EffectsRow).mount({
-	parent = access.root,
-	remotes = remotes,
-	effects = require(ReplicatedStorage.Simulator.Effects),
-	motion = motion,
-	theme = require(ReplicatedStorage.Simulator.Theme),
-	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
-	quality = UserSettings():GetService("UserGameSettings"),
-})
 -- Text size: every HUD and panel label grows with the setting (#1196).
 env.textSizer = require(script.ui.TextSizer).mount({
 	roots = { gui, layers.get("Panels") },
@@ -416,16 +405,18 @@ env.rarityCue = require(script.ui.RarityCue).new({
 	rarities = Config.collection.rarities,
 })
 access.sync(settings)
-env.effectsRow.apply(settings)
--- Settings controls (#1567): volume sliders and reset camera ride the same
--- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
--- global the rows read; a gamepad lands on the first control when the card opens (below).
+-- Settings controls (#1567): the grouped toggles (#1756), volume sliders and reset
+-- camera ride the same SetAccessibility intent; the sync echo above keeps them honest.
+-- env.rbx carries every global the rows read; a gamepad lands on the first control.
 env.settingsPanel = require(script.ui.SettingsPanel).mount({
 	parent = access.root,
 	rbx = env.rbx,
 	theme = require(ReplicatedStorage.Simulator.Theme),
 	phone = Device.read().smallScreen,
 	uis = game:GetService("UserInputService"),
+	motion = motion, -- #1756: the toggles' press feel and Lite gate (was EffectsRow's)
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	quality = UserSettings():GetService("UserGameSettings"),
 	send = function(key: string, value: any)
 		remotes.SetAccessibility:FireServer(key, value)
 	end,

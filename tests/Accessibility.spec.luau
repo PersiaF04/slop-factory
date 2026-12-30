@@ -249,6 +249,22 @@ return function(t)
 		end
 	)
 
+	t.test("rows skip the keys a host draws as its own controls (#1756)", function()
+		local skip = { soundEffects = true, reducedMotion = true, invertY = true }
+		local rows = AccessibilityPanel.rows(
+			Accessibility.defaults(),
+			AccessibilityPanel.STRINGS,
+			true,
+			skip
+		)
+		t.expect(#rows == 4 and rows[4].key == "rarityCues", "toggles moved to the card")
+		local keys = {}
+		for _, row in rows do
+			keys[row.key] = true
+		end
+		t.expect(not keys.soundEffects and not keys.invertY and keys.goalHints, "keeps the rest")
+	end)
+
 	t.test(
 		"kite views: show by default, only their own modes, never another key's (#1170)",
 		function()
