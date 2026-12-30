@@ -572,6 +572,7 @@ local SPECS = {
 	CollectorKit = require("./CollectorKit.spec"),
 	ObbyKit = require("./ObbyKit.spec"),
 	ObbyWorld = require("./ObbyWorld.spec"),
+	ObbyHint = require("./ObbyHint.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
