@@ -45,8 +45,9 @@ function Saves.new(options: Options)
 	end
 
 	-- Starts the player's session and returns their migrated data, or kicks and returns nil.
-	-- Call from PlayerAdded on the server.
+	-- Call from PlayerAdded on the server. Every kick is announced on the audit log first.
 	function self.load(player: any): SaveSchema.Data?
+		local log: (message: string) -> () = options.warn or warn
 		local profile = store:StartSessionAsync(Saves.key(player.UserId), {
 			Cancel = function()
 				return not inGame(player)
@@ -54,6 +55,7 @@ function Saves.new(options: Options)
 		})
 		if not profile then
 			if inGame(player) then
+				log(`save {Saves.key(player.UserId)} never opened: kicking`)
 				player:Kick("Could not load your save. Please rejoin.")
 			end
 			return nil
@@ -61,11 +63,10 @@ function Saves.new(options: Options)
 		-- Migrate a copy: a migration that throws leaves the stored save exactly as it was.
 		local ok, data, reason = pcall(options.schema.load, options.schema, deepCopy(profile.Data))
 		if not ok or not data then
-			if not ok then
-				local log: (message: string) -> () = options.warn or warn
-				log(`save {Saves.key(player.UserId)} failed to migrate: {data}`)
-			end
 			profile:EndSession()
+			log(
+				`save {Saves.key(player.UserId)} failed to load: {if ok then reason else data}: kicking`
+			)
 			player:Kick(if ok then reason else "Could not load your save. Please rejoin.")
 			return nil
 		end
@@ -79,6 +80,7 @@ function Saves.new(options: Options)
 			-- On shutdown ProfileStore ends every session itself; Roblox tells the player.
 			if not options.profileStore.IsClosing then
 				taken[profile] = true
+				log(`save {Saves.key(player.UserId)} opened on another server: kicking`)
 				player:Kick("Your save was opened on another server. Please rejoin.")
 			end
 		end)

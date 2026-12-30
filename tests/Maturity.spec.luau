@@ -21,8 +21,12 @@ return function(t)
 			return table.concat(lines, "\n")
 		end
 		local kite = answers("kite-rush")
-		-- Kite Rush's Breeze Egg costs Breeze, which no product sells, so it is not paid.
-		t.expect(string.find(kite, "Paid random items: none", 1, true), kite)
+		-- Kite Rush's Breeze Egg costs Breeze, which no product sells — but Static (the
+		-- event egg's currency) and extra spins do, so two roll sources are paid items.
+		t.expect(
+			string.find(kite, "Paid random items: yes (Heroic Critter Egg, Daily Spin", 1, true),
+			kite
+		)
 		local summon = answers("mossgate-defence")
 		t.expect(string.find(summon, "Paid random items: yes (Summon cost Robux", 1, true), summon)
 		t.expect(string.find(kite, "Violence: none (no combat in simulator", 1, true))

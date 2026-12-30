@@ -5,7 +5,11 @@
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local R = require("../templates/simulator/src/shared/RaceTrack")
-local TRACKS = require("../templates/simulator/src/shared/RaceTracks")
+local Gen = require("../templates/simulator/src/shared/RaceTrackGen")
+local TRACKS = table.clone(require("../templates/simulator/src/shared/RaceTracks"))
+for _, n in { 7, 8, 9, 10, 11, 12, 60, 1000 } do -- generated circuits face the real map too
+	table.insert(TRACKS, Gen.get(n))
+end
 
 local CLEAR, CELL = 30, 200
 local SCALE = (R :: any).RING_SCALE or 2.5 -- #1958's ring size over the tube radius
@@ -46,7 +50,7 @@ local function gap(part: any, q: any): number
 end
 
 return function(t)
-	t.test("all six world-stud courses keep their rings clear of every island", function()
+	t.test("every world-stud course keeps its rings clear of every island", function()
 		local cells = grid(22 * SCALE + CLEAR)
 		for _, track in TRACKS do
 			local n = math.ceil(R.length(track) / 10) -- a sample every ~10 studs

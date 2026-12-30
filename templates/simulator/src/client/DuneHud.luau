@@ -359,6 +359,14 @@ function DuneHud.start(deps: Deps): any
 			say(string.format(line, amount))
 		end
 	end)
+	-- Hooks "nudge" (#1756): a hop home that never lands says so on the same notice line.
+	deps.remotes
+		:WaitForChild("Hooks").OnClientEvent
+		:Connect(function(kind: string, secs: any, line: any)
+			if kind == "nudge" and type(line) == "string" then
+				say(line, secs)
+			end
+		end)
 	local function beaten(): boolean
 		return wurm.phase == "defeated"
 	end

@@ -1,8 +1,9 @@
 --!strict
--- Live-server error reports. Each distinct error (its signature) is sent once per window,
--- at most `perWindow` distinct errors per window are sent, and everything held back
--- (repeats and rate-limited errors) is counted and sent as one summary when the window
--- ends. Events carry the game version and place so the dashboard can rate errors per release.
+-- Live error reports, on the server and on each client. Each distinct error (its signature)
+-- is sent once per window, at most `perWindow` distinct errors per window are sent, and at
+-- most `perSession` are sent over the whole session. Everything held back (repeats and
+-- rate-limited errors) is counted and sent as one summary when the window ends. Events
+-- carry the game version and place so the dashboard can rate errors per release.
 
 export type Event = { name: string, value: number, fields: { [string]: any } }
 export type Options = {
@@ -12,6 +13,7 @@ export type Options = {
 	place: number,
 	window: number?,
 	perWindow: number?,
+	perSession: number?,
 }
 
 local Remote = require("./Remote")
@@ -30,7 +32,8 @@ end
 function Errors.new(options: Options)
 	local window = options.window or 60
 	local perWindow = options.perWindow or 10
-	local current, sent, held = -1, 0, 0
+	local perSession = options.perSession or 50
+	local current, sent, held, total = -1, 0, 0, 0
 	local seen: { [string]: boolean } = {}
 	local self = {}
 
@@ -54,11 +57,11 @@ function Errors.new(options: Options)
 			current = bucket
 		end
 		local signature = Errors.signature(message, trace)
-		if seen[signature] or sent >= perWindow then
+		if seen[signature] or sent >= perWindow or total >= perSession then
 			held += 1
 			return
 		end
-		seen[signature], sent = true, sent + 1
+		seen[signature], sent, total = true, sent + 1, total + 1
 		local extra = { signature = signature, message = string.sub(message, 1, 200) }
 		options.send({ name = "ScriptError", value = 1, fields = fields(extra) })
 	end
@@ -67,8 +70,9 @@ function Errors.new(options: Options)
 end
 
 -- Live wiring: ScriptContext.Error and every guarded remote feed one reporter that sends to
--- AnalyticsService custom events. Those need a player, so reports are logged against one
--- player on the server and dropped on an empty one. Services are passed in for tests.
+-- AnalyticsService custom events. Those need a player: on a client that is LocalPlayer, on
+-- a server the first player (reports are dropped while the server is empty). Services are
+-- passed in for tests.
 function Errors.start(live: {
 	scriptContext: any,
 	analytics: any,
@@ -83,7 +87,7 @@ function Errors.start(live: {
 		version = live.version,
 		place = live.place,
 		send = function(event)
-			local player = live.players:GetPlayers()[1]
+			local player = live.players.LocalPlayer or live.players:GetPlayers()[1]
 			if player then
 				local f, keys = event.fields, live.fieldKeys
 				local custom = {
@@ -102,7 +106,7 @@ function Errors.start(live: {
 	return reporter
 end
 
--- Errors.start on a live server, reading the services, PlaceVersion and PlaceId from `game`.
+-- Errors.start on a live server or client, reading the services, PlaceVersion and PlaceId.
 function Errors.startLive()
 	local g = game :: any
 	local keys = (Enum :: any).AnalyticsCustomFieldKeys
