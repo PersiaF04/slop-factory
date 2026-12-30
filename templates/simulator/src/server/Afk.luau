@@ -11,6 +11,9 @@ local Afk = {}
 local AfkChips = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.AfkChips)
 	else require("../shared/AfkChips")
+local CloudMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
+	else require("../shared/CloudMeshes")
 
 export type Deps = {
 	config: any,
@@ -67,9 +70,14 @@ function Afk.start(deps: Deps): any
 	title.Parent, gui.Parent = gui, pad
 	local belly = block(island, "Belly", v(64, 16, 64), at(0, -14, 0), palette.light)
 	belly.Shape = rbx.Enum.PartType.Ball
+	local base = CloudMeshes.swap(belly, "island", 64)
+	if base ~= belly then -- the Blender base's top meets the pad's underside
+		base.CFrame = at(0, -4 - base.Size.Y / 2, 0)
+	end
 	for _, puff in { { -40, -40 }, { 40, -40 }, { -40, 40 }, { 40, 40 }, { 0, -46 }, { 0, 46 } } do
 		local b = block(island, "Puff", v(10, 10, 10), at(puff[1], -1, puff[2]), palette.light)
 		b.Shape = rbx.Enum.PartType.Ball
+		CloudMeshes.swap(b, "small", 14)
 	end
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame = "Spawn", true, v(8, 1, 8), at(0, 0.5, 0)
