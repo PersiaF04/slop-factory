@@ -253,6 +253,7 @@ local SPECS = {
 	ObbySession = require("./ObbySession.spec"),
 	ObbyMeshes = require("./ObbyMeshes.spec"),
 	CloudMeshes = require("./CloudMeshes.spec"),
+	ChosenMeshes = require("./ChosenMeshes.spec"),
 	Juice = require("./Juice.spec"),
 	MinigameHub = require("./MinigameHub.spec"),
 	CritterClips = require("./CritterClips.spec"),
