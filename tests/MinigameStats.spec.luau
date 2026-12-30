@@ -73,5 +73,11 @@ return function(t)
 			"kept"
 		)
 		t.expect(type(data.minigames) == "table" and next(data.minigames) == nil, "empty table")
+		t.expect(data.atlas.at == 1 and next(data.atlas.stars) == nil, "v8: Sky Atlas level 1")
+		local v7 = schema:load({ _version = 7, atlas = { at = 9, stars = { ["1"] = 3 } } }) :: any
+		t.expect(v7.atlas.at == 9 and v7.atlas.stars["1"] == 3, "an existing atlas is kept")
+		t.expect(next(data.raceLaps) == nil and data.raceDaily == -1, "v10: no laps, no daily")
+		local v9 = schema:load({ _version = 9, raceLaps = { grand = 90 }, raceDaily = 3 }) :: any
+		t.expect(v9.raceLaps.grand == 90 and v9.raceDaily == 3, "existing laps are kept")
 	end)
 end

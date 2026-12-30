@@ -82,4 +82,17 @@ return function(t)
 		t.expect(not on(160 + 90 + 15, 104, -180.5), "past the lip")
 		t.expect(not on(160, 98 + 24, -180.5), "above")
 	end)
+
+	-- Persia, 12-29: "the place button doesnt work" (the tray opens for anyone on the board,
+	-- and the run dropped a place from a player who hadn't joined through the pad).
+	t.test("a place from a player not yet in the run joins them first", function()
+		local fs = require("@lune/fs")
+		local src = fs.readFile("templates/simulator/src/server/DefenceServer.luau")
+		local handler = src:match('"DefencePlace",(.-)local placed')
+		t.expect(handler ~= nil, "the DefencePlace handler is found")
+		t.expect(
+			(handler :: string):find("joinRun(player)", 1, true) ~= nil,
+			"it joins the player before placing"
+		)
+	end)
 end

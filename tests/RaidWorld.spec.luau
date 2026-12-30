@@ -11,6 +11,8 @@ return function(t)
 		local deck = root:FindFirstChild("RaidDeck") :: any
 		t.expect(deck and deck.CFrame.Position == v(0, 260, 300), "deck at (0, 260, 300)")
 		t.expect(centre.Position == v(0, 262, 300), "centre on top of the deck")
+		-- #1756: the deck is the fortress's 110-stud deck grown SCALE times: 3x its floor or more
+		t.expect(deck.Size.X == 110 * RaidWorld.SCALE and deck.Size.X ^ 2 >= 3 * 110 ^ 2, "vast")
 		local fortress = { -- Lune's Model has no GetPivot; Roblox's does
 			GetPivot = function()
 				return roblox.CFrame.new(5, 300, 9)
@@ -27,21 +29,30 @@ return function(t)
 		t.expect(pads[1].Dome.Material == roblox.Enum.Material.ForceField, "energy dome")
 	end)
 	t.test("shield rings stay on the deck however full the server is", function()
-		local one = RaidWorld.rings(5)
+		-- #1756: the rings grew with the deck (30/44/28 on the old 110-stud one)
+		local one = RaidWorld.rings(7) -- a solo raid: 5 + 2
 		t.expect(
-			#one == 1 and one[1].radius == 30 and one[1].n == 5,
-			"a small raid: one ring at 30"
+			#one == 1 and one[1].radius == 54 and one[1].n == 7,
+			"a small raid: one ring at 54"
 		)
-		local full = RaidWorld.rings(23) -- 10 players
-		t.expect(#full == 2 and full[1].radius == 44 and full[2].radius == 28, "outer, then inner")
-		t.expect(full[1].n + full[2].n == 23, "every shield placed")
+		local full = RaidWorld.rings(25) -- 10 players
+		t.expect(#full == 2 and full[1].radius == 80 and full[2].radius == 60, "outer, then inner")
+		t.expect(full[1].n + full[2].n == 25, "every shield placed")
+		local three = RaidWorld.rings(45) -- 20 players: a third ring at the Sovereign's clearing
+		t.expect(#three == 3 and three[3].radius == 40 and three[3].n == 10, "three rings")
 		local pads =
-			RaidWorld.shields(roblox, roblox.Instance.new("Model"), roblox.CFrame.new(), 23)
-		for _, pad in pads do
+			RaidWorld.shields(roblox, roblox.Instance.new("Model"), roblox.CFrame.new(), 45)
+		for i, pad in pads do
 			local p = pad.CFrame.Position
-			t.expect(math.max(math.abs(p.X), math.abs(p.Z)) + 6 <= 52, "inside the deck's walls")
+			local edge = math.max(math.abs(p.X), math.abs(p.Z)) + 6
+			t.expect(edge <= 52 * RaidWorld.SCALE, "inside the grown deck's walls")
+			t.expect(p.Magnitude >= RaidWorld.RING.inner - 1e-3, "round the Sovereign, not on him")
+			for j = i + 1, #pads do -- spread over the deck: a walk, not a shuffle, between pads
+				t.expect((pads[j].CFrame.Position - p).Magnitude >= 19, "pads spread apart")
+			end
 		end
-		t.expect(#pads == 23)
+		t.expect(#pads == 45)
+		t.expect(RaidWorld.GUST.reach >= RaidWorld.SITE.size / 2 + 20, "gusts sweep the edge")
 	end)
 	t.test("the Iron Sovereign wears a dented saucepan and a tiny purple cape", function()
 		local model = RaidWorld.sovereign(roblox, roblox.Instance.new("Model"), roblox.CFrame.new())
