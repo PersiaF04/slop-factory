@@ -16,6 +16,14 @@ Funnel.STEPS = table.freeze({
 	"FunnelRebirth",
 })
 
+-- The minigame tutorials' legs (#1756): a guided run's start, finish and skip. Three names
+-- cover every game — the save's mark keys on the minigame id, and the event's value is the
+-- game's index in MinigameList.TEXT.rows so the reports split by game. "Skip" is the only
+-- server-side not-finished signal: leaving the run (or the game) mid-tutorial.
+Funnel.TUTOR = table.freeze(
+	{ start = "TutorStarted", finish = "TutorFinished", skip = "TutorSkipped" } :: { [string]: string }
+)
+
 -- Logs `name` against `player` unless the save's funnel already shows it, then marks it so a
 -- later call this session or the next is a no-op. `send` is the framework Analytics.
 -- Returns true when this call fired.
@@ -28,6 +36,30 @@ function Funnel.step(send: any, player: any, data: any, name: string): boolean
 	end
 	data.funnel[name] = true
 	send.custom(player, name, step)
+	return true
+end
+
+-- Logs minigame `id`'s tutorial `kind` once per save; `index` is its MinigameList row and the
+-- event's value. The tutorials themselves are once-only (data.tutorials marks done forever),
+-- so once-per-save legs are right: start counts the first guided entry, finish the one saved
+-- completion, skip the first abandoned attempt. Returns true when this call fired.
+function Funnel.tutor(
+	send: any,
+	player: any,
+	data: any,
+	id: string,
+	kind: string,
+	index: number
+): boolean
+	local name = Funnel.TUTOR[kind]
+	assert(name ~= nil, `unknown tutor funnel kind {kind}`)
+	data.funnel = if type(data.funnel) == "table" then data.funnel else {}
+	local mark = `{name}:{id}`
+	if data.funnel[mark] then
+		return false
+	end
+	data.funnel[mark] = true
+	send.custom(player, name, index)
 	return true
 end
 
