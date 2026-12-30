@@ -10,6 +10,7 @@
 -- Remote fires / DataStore saves are stubbed I/O; the compute is what is timed.
 -- BUDGET_MS 20 ≈ 2.7x the measured p95 of 7.3 ms (p50 5.2, max 9.9; see the PR body).
 local Achievements = require("../templates/simulator/src/shared/Achievements")
+local BenchTiming = require("./BenchTiming")
 local Config = require("../games/kite-rush/Config")
 local DiveScore = require("../templates/simulator/src/shared/DiveScore")
 local Economy = require("../packages/framework/src/Economy")
@@ -31,7 +32,7 @@ local Tour = require("../templates/simulator/src/shared/Tour")
 local ZoneGen = require("../templates/simulator/src/shared/ZoneGen")
 local ZoneMap = require("../templates/simulator/src/shared/ZoneMap")
 
-local PLAYERS, TICKS, BUDGET_MS = 40, 200, 20
+local PLAYERS, TICKS, BUDGET_MS = 40, 100, 20 -- TICKS a round (BenchTiming)
 local FRAME, PAD, LAND = 1 / 60, { x = 2000, y = 235, z = 300 }, Config.dive.land
 local now, where, t0, players, saves = 0, {}, {}, {}, {}
 local function noop() end
@@ -182,17 +183,10 @@ end
 
 return function(t)
 	t.test("a busy-second tick at 40 players stays under the measured budget", function()
-		local ms = {}
-		for i = 1, TICKS + 15 do -- 15 warm-up ticks, then measure
-			local started = os.clock()
-			tick()
-			if i > 15 then
-				table.insert(ms, (os.clock() - started) * 1000)
-			end
-		end
-		table.sort(ms)
-		local p50, p95 = ms[TICKS // 2], ms[math.ceil(TICKS * 0.95)]
-		print(`tick bench: {PLAYERS}p p50 {p50} ms, p95 {p95} ms, max {ms[TICKS]} ms`)
+		local p50, p95, rounds = BenchTiming.run(TICKS, tick)
+		print(
+			`tick bench: {PLAYERS}p p50 {p50} ms, p95 {p95} ms (rounds {table.concat(rounds, ", ")})`
+		)
 		t.expect(p95 <= BUDGET_MS, `p95 {p95} ms per tick over the {BUDGET_MS} ms budget`)
 	end)
 end
