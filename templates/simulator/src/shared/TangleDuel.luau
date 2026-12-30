@@ -14,8 +14,15 @@ export type Spec = {
 	cooldown: number, -- seconds before a player can tangle again; at least the window
 	bonus: number, -- Breeze for the winner, in Trains at the winner's current gain
 }
-export type Duel = { a: number, b: number, start: number, taps: { [number]: number } }
+type TapMap = { [number]: number }
+export type Duel = { a: number, b: number, start: number, taps: TapMap, guided: boolean? }
 
+TangleDuel.GUIDED_BOT = 0.2 -- the practice rival's centre score: beatable, not free
+function TangleDuel.guided(spec: Spec): Spec
+	local easy = table.clone(spec)
+	easy.period *= 2.5
+	return easy
+end
 -- What is wrong with a `tangle:` block the schema can't see (empty when it is fine).
 function TangleDuel.validate(spec: Spec): { string }
 	local errors = {}
@@ -59,7 +66,7 @@ end
 
 -- The marker's spot on the bar `t` seconds into a duel: 0 at the left edge, 1 at the right,
 -- swinging there and back once a period. The client draws it from the same maths.
-function TangleDuel.marker(spec: Spec, t: number): number
+function TangleDuel.marker(spec: { period: number }, t: number): number
 	local phase = (t / spec.period) % 1
 	return if phase < 0.5 then phase * 2 else 2 - phase * 2
 end
@@ -83,9 +90,10 @@ function TangleDuel.tap(spec: Spec, duel: Duel, who: number, now: number): (bool
 	return true, nil
 end
 
--- Whether the duel is over at `now`: both players tapped, or the window closed.
+-- Whether the duel is over. Guided practice runs its window, so its last coach step shows.
 function TangleDuel.over(spec: Spec, duel: Duel, now: number): boolean
-	return (duel.taps[duel.a] ~= nil and duel.taps[duel.b] ~= nil) or now - duel.start > spec.window
+	local both = duel.taps[duel.a] ~= nil and duel.taps[duel.b] ~= nil
+	return (both and not duel.guided) or now - duel.start > spec.window
 end
 
 -- The winner and their Breeze (`bonus` Trains at `gain`): the higher score, or the only player

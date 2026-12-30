@@ -37,6 +37,27 @@ function RaceLoop.new(S: any, track: any)
 		return racers[id]
 	end
 
+	-- The whole field for the client sync (#1902 R12): name + progress per racer,
+	-- `self` marks the recipient. Bots carry their exact spline `u`, so remote
+	-- clients can draw every glider — rigs, minimap dots — without position
+	-- replication; remote players are found by name and ride their own root.
+	function api.field(forName: string?): { any }
+		local list = {}
+		for _, r in order do
+			local name = if r.bot then r.bot.name elseif r.id and r.id.Name then r.id.Name else "?"
+			list[#list + 1] = {
+				name = name,
+				self = name == forName,
+				bot = r.bot ~= nil,
+				u = if r.bot then r.bot.u else nil,
+				next = r.run.next,
+				lap = r.run.lap,
+				place = r.place,
+			}
+		end
+		return list
+	end
+
 	-- A sampled position for `id`: tries the next checkpoint; a pass ticks the meter
 	-- a RING_FILL and returns "ring", a crossing of the line on the last lap "finish".
 	function api.pass(id: any, pos: any): string?
@@ -100,7 +121,8 @@ function RaceLoop.new(S: any, track: any)
 	end
 
 	-- Place for `id`: finishers take the next place in order, the rest rank by
-	-- RaceTrack.ahead (0 when `id` isn't racing).
+	-- RaceTrack.ahead — tied on (lap, next), the bounded pos nearer the shared
+	-- gate wins, so place tracks where a racer actually is (#1902 R11).
 	function api.place(id: any): number
 		local r = racers[id]
 		if not r then
@@ -115,7 +137,12 @@ function RaceLoop.new(S: any, track: any)
 		end
 		local ahead = 0
 		for _, q in order do
-			if q.place or (q ~= r and S.ahead(q.run, r.run)) then
+			local qFirst = q.place ~= nil or (q ~= r and S.ahead(q.run, r.run))
+			if not qFirst and q ~= r and not S.ahead(r.run, q.run) and r.pos and q.pos then
+				local g = S.ring(track, r.run.next)
+				qFirst = dsq(q.pos, g) < dsq(r.pos, g)
+			end
+			if qFirst then
 				ahead += 1
 			end
 		end

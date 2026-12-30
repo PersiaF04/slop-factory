@@ -8,6 +8,7 @@ local EventKites = require("./EventKites")
 local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
 local PerkTree = require("./PerkTree")
+local ZoneGen = require("./ZoneGen")
 
 local Rules = {}
 
@@ -17,23 +18,38 @@ function Rules.trainGain(config: any, zoneId: string, multiplier: number): numbe
 	return math.floor(config.train.base * (1 + (zone and zone.bonus or 0)) * multiplier)
 end
 
+-- A spec zone, or a generated one past the spec (shared/ZoneGen: id `z<n>`, up to its MAX).
 function Rules.zone(config: any, zoneId: string): any
 	for _, zone in config.zones do
 		if zone.id == zoneId then
 			return zone
 		end
 	end
-	return nil
+	local n = ZoneGen.number(config, zoneId)
+	return n and ZoneGen.zone(config, n)
 end
 
 -- Rebirth-gated zones (#793): a zone's optional `rebirths` must be reached before it can be
 -- bought, so progression climbs on two axes (Breeze and rebirths).
-Rules.ZONE_TEXT = { rebirths = "Needs %d rebirths" }
+Rules.ZONE_TEXT = { rebirths = "Needs %d rebirths", before = "Unlock the zone before" }
 
--- Free zones are always open; paid zones once bought (data.zones[id] = true).
+-- Free zones are always open; paid zones once bought (data.zones[id] = true); generated zones
+-- up to data.reach, the farthest one bought (#1756).
 function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
 	local zone = Rules.zone(config, zoneId)
+	if zone and zone.n then
+		return (data.reach or 0) >= zone.n
+	end
 	return zone ~= nil and (zone.cost == 0 or (data.zones ~= nil and data.zones[zoneId] == true))
+end
+
+-- The farthest zone number `data` owns: its reach past the spec, else its last spec zone.
+function Rules.farthest(config: any, data: any): number
+	local top = 1
+	for index, zone in config.zones do
+		top = if Rules.isUnlocked(config, data, zone.id) then index else top
+	end
+	return math.max(top, data.reach or 0)
 end
 
 -- Buys a paid zone with the config's train currency through the economy ledger.
@@ -49,10 +65,14 @@ function Rules.unlockZone(
 		return false, "nothing to unlock"
 	elseif (data.rebirths or 0) < (zone.rebirths or 0) then
 		return false, string.format(Rules.ZONE_TEXT.rebirths, zone.rebirths)
+	elseif zone.n and Rules.farthest(config, data) ~= zone.n - 1 then
+		return false, Rules.ZONE_TEXT.before -- generated zones open one by one, after the spec's
 	end
 	local delta = { currency = config.train.currency, amount = -zone.cost, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, delta)
-	if ok then
+	if ok and zone.n then
+		data.reach = zone.n
+	elseif ok then
 		data.zones = data.zones or {}
 		data.zones[zoneId] = true
 	end
@@ -441,6 +461,8 @@ end
 -- The egg sold in `zoneId`, else the nearest one in a zone before it; with `open`, only in zones
 -- it says are open (the first zone always is).
 function Rules.eggFor(config: any, zoneId: string?, open: ((zoneId: string) -> boolean)?): any
+	local gen = zoneId and Rules.zone(config, zoneId)
+	zoneId = if gen and gen.n then gen.biome else zoneId -- a generated zone sells its biome's
 	local eggs, found = Rules.eggs(config), nil
 	for index, zone in config.zones do
 		for _, egg in eggs do
@@ -795,6 +817,11 @@ function Rules.abbreviate(n: number): string
 		{ size = 1e6, suffix = "M" },
 		{ size = 1e3, suffix = "K" },
 	}
+	if math.abs(n) >= 1e36 then -- past the suffixes (generated zones, #1756): 1.2e45
+		local e = math.floor(math.log10(math.abs(n)))
+		e += if math.abs(n) / 10 ^ e >= 10 then 1 else 0 -- log10's rounding at exact powers
+		return string.format("%.1fe%d", math.floor(n / 10 ^ e * 10) / 10, e)
+	end
 	for _, unit in units do
 		if math.abs(n) >= unit.size then
 			return string.format("%.1f%s", math.floor(n / unit.size * 10) / 10, unit.suffix)
@@ -1006,6 +1033,7 @@ Rules.MENU_TEXT = {
 	index = "Index",
 	daily = "Spin",
 	play = "Play",
+	atlas = "Sky Atlas", -- the endless level map's card, opened from the top of Play (#1756)
 	codes = "Codes",
 	settings = "Settings",
 }
@@ -1217,6 +1245,9 @@ Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
 function Rules.bestZone(config: any, data: any): string
+	if (data.reach or 0) > #config.zones then
+		return ZoneGen.id(data.reach) -- generated zones only climb
+	end
 	local best = config.zones[1]
 	for _, zone in config.zones do
 		if zone.bonus > best.bonus and Rules.isUnlocked(config, data, zone.id) then
@@ -1248,8 +1279,8 @@ Rules.AFK = {
 	gift = 120, -- trains a gift drops into the pot
 	x = 0,
 	y = 8, -- the pad's top surface; a ramp from the plaza climbs to it
-	z = -52,
-	size = 24,
+	z = -86, -- (#1756) off the 108-stud plaza's back edge, a 12-stud ramp run out
+	size = 40, -- 24 -> 40: 2.8x the pad to rest on, sized to the bigger plaza
 }
 Rules.AFK_TEXT = {
 	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
@@ -1630,11 +1661,12 @@ function Rules.pinataHits(config: any): number
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
-	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+	return math.max(1, math.floor((pinata.pot or 90) / (pinata.orbs or 30))) -- spec defaults
 end
 -- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
+-- 120: the climb is 3x longer (21 checkpoints, was 7; #1756 O3), so the pay is 3x the old 40.
 function Rules.obbyReward(config: any): number
-	return (Rules.minigames(config).obby or {}).reward or 40
+	return (Rules.minigames(config).obby or {}).reward or 120
 end
 function Rules.obbyLeft(data: any, config: any, zone: string, now: number): number
 	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600
@@ -1888,10 +1920,10 @@ function Rules.gustCatch(config: any, now: number): (boolean, number)
 	return into < gust.window, gust.every - into
 end
 function Rules.starPay(config: any): number
-	return (Rules.minigames(config).gust or {}).pay or 15
+	return (Rules.minigames(config).gust or {}).pay or 8
 end
 function Rules.starCount(config: any): number
-	return (Rules.minigames(config).gust or {}).stars or 30
+	return (Rules.minigames(config).gust or {}).stars or 120
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
@@ -1980,7 +2012,9 @@ end
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
--- v7 the per-minigame stats (shared/MinigameStats, #1756).
+-- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer);
+-- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756); v10 the Sky Race's
+-- per-track best laps on the map-wide courses and the last Track of the Day finished (#1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2005,6 +2039,18 @@ Rules.migrations = {
 	end,
 	[6] = function(data: any): any -- v7: no minigame played yet
 		data.minigames = data.minigames or {}
+		return data
+	end,
+	[7] = function(data: any): any -- v8: on the Sky Atlas's first level, no stars yet
+		data.atlas = data.atlas or { at = 1, stars = {} }
+		return data
+	end,
+	[8] = function(data: any): any -- v9: no generated zone bought yet
+		data.reach = data.reach or 0
+		return data
+	end,
+	[9] = function(data: any): any -- v10: no lap on the map-wide courses, no daily raced
+		data.raceLaps, data.raceDaily = data.raceLaps or {}, data.raceDaily or -1
 		return data
 	end,
 }
@@ -2056,6 +2102,10 @@ function Rules.defaults(config: any): { [string]: any }
 		kites = {},
 		tutorials = {}, -- shared/Tutorials: minigame ids whose guided first run is done (#1611)
 		minigames = {}, -- shared/MinigameStats: best, stars, xp and level per minigame (#1756)
+		atlas = { at = 1, stars = {} }, -- server/AtlasServer: the next unplayed level, best stars
+		reach = 0, -- the farthest generated zone bought (shared/ZoneGen, #1756); 0: none
+		raceLaps = {}, -- shared/RaceGhost: best lap seconds per Sky Race track id (#1756)
+		raceDaily = -1, -- the UTC day of the last Track of the Day finished (RaceTrackGen.pick)
 	}
 end
 

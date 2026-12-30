@@ -6,7 +6,7 @@ local StarfallRound = {}
 
 StarfallRound.ID = "catch"
 StarfallRound.COUNTDOWN = 3 -- seconds of 3-2-1 before the first drop
-StarfallRound.HIGH = 40 -- studs a drop starts above the bowl floor
+StarfallRound.HIGH = 56 -- studs a drop starts above the bowl floor: over the vents' top (48)
 StarfallRound.REACH = 4 -- studs from a drop that count as a catch (plus the touch magnet)
 StarfallRound.PAY = 2 -- Breeze per point at the end of a round
 -- Seconds of clock skew and lag the height check forgives: a client claims at the edge of its
@@ -23,6 +23,7 @@ export type Deps = {
 	seed: () -> number, -- a fresh round seed
 	now: (() -> number)?, -- the clock claims use (workspace:GetServerTimeNow), else os.time
 	exit: ((player: any) -> ())?, -- moves a player out of the bowl when they leave
+	advance: ((player: any, event: string) -> boolean)?, -- the first run's TutorialScript events
 }
 
 -- Where drop `d` is at `now` ({ x, y, z }) in a round that started at `t0`, or nil when it
@@ -45,29 +46,31 @@ function StarfallRound.new(deps: Deps)
 			caught = c.caught,
 			chain = c.chain,
 			mult = S.mult(c.chain),
-			left = math.max(0, math.ceil(run.t0 + S.ROUND - now)),
+			left = math.max(0, math.ceil(run.t0 + run.round - now)),
 			stunned = c.stunned ~= nil and now < c.stunned,
 		}
 	end
 	-- A new round for `player` (from Go or the result card's Again): false if they're busy.
-	function api.start(player: any, now: number): boolean
-		local seed = deps.seed()
+	function api.start(player: any, now: number, guided: boolean?): boolean
+		local seed, tutorial = deps.seed(), guided == true
 		if not runs[player] and not hub.begin(player, StarfallRound.ID, "intro") then
 			return false
 		end
 		runs[player] = {
 			seed = seed,
 			t0 = now + StarfallRound.COUNTDOWN,
-			drops = S.round(seed),
+			drops = if tutorial then S.guided(seed) else S.round(seed),
 			taken = {},
 			chain = { chain = 0, score = 0, caught = 0 },
 			phase = "intro",
+			guided = tutorial,
+			round = if tutorial then S.GUIDED.round else S.ROUND,
 		}
 		hub.phase(
 			player,
 			StarfallRound.ID,
 			"intro",
-			{ left = StarfallRound.COUNTDOWN, seed = seed }
+			{ left = StarfallRound.COUNTDOWN, seed = seed, guided = tutorial }
 		)
 		return true
 	end
@@ -92,18 +95,33 @@ function StarfallRound.new(deps: Deps)
 		end
 		local before = run.chain.caught
 		run.chain, run.taken[i] = S.catch(run.chain, d.kind, now, p[2]), true
-		return run.chain.caught > before or d.kind == "shard"
+		local caught = run.chain.caught > before or d.kind == "shard"
+		if caught and run.guided and deps.advance then
+			deps.advance(player, "catch")
+			if run.chain.chain >= 3 then
+				deps.advance(player, "streak")
+			end
+		end
+		return caught
 	end
 	-- Once a second: the countdown opens play, the HUD updates, time ends the round.
 	function api.tick(now: number)
 		for player, run in runs do
 			if run.phase == "intro" and now >= run.t0 then
 				run.phase = "play"
-				hub.phase(player, StarfallRound.ID, "play", { seed = run.seed })
+				hub.phase(
+					player,
+					StarfallRound.ID,
+					"play",
+					{ seed = run.seed, guided = run.guided }
+				)
 			end
 			if run.phase == "play" then
-				if now >= run.t0 + S.ROUND then
+				if now >= run.t0 + run.round then
 					run.phase = "result"
+					if run.guided and deps.advance then
+						run.tutorialDone = deps.advance(player, "finish") == true
+					end
 					local score = run.chain.score
 					hub.finish(player, StarfallRound.ID, {
 						score = score,
@@ -126,9 +144,11 @@ function StarfallRound.new(deps: Deps)
 	end
 	hub.register(StarfallRound.ID, {
 		stars = S.STARS,
+		card = true,
 		again = function(player)
+			local retry = runs[player] and runs[player].guided and not runs[player].tutorialDone
 			runs[player] = nil
-			api.start(player, if deps.now then deps.now() else os.time())
+			api.start(player, if deps.now then deps.now() else os.time(), retry == true)
 		end,
 		leave = api.leave,
 	})
