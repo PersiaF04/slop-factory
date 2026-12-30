@@ -3,6 +3,10 @@
 -- client's Animator) round a hand-built map, a middle distance and a far one. The far islands are
 -- tiny, so they stay streamed in (Persistent) and a phone sees them past its streaming radius;
 -- the map's big islands ask for a SLIM stand-in instead. `plan` is pure and seeded (Lune specs).
+local CloudMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
+	else require("../shared/CloudMeshes")
+
 local SkyDepth = {}
 
 -- Distant islands: one ring per layer, studs out from the map's middle, height and size ranges.
@@ -84,11 +88,14 @@ function SkyDepth.build(plan: any, rbx: any, parent: any): any
 	end
 	for _, cloud in plan.clouds do -- three puffs, each drifting on the client's wind
 		local s, at = cloud.size, cf.new(cloud.x, cloud.y, cloud.z)
-		for _, puff in { { 0, 1 }, { -0.55, 0.7 }, { 0.6, 0.6 } } do
+		for i, puff in { { 0, 1 }, { -0.55, 0.7 }, { 0.6, 0.6 } } do
 			local size, place = v(1, 1, 1) * s * puff[2], at * cf.new(s * puff[1], 0, 0)
 			local ball = part(sky, "Cloud", size, place, SkyDepth.CLOUD)
 			ball.Shape, ball.Transparency = rbx.Enum.PartType.Ball, 0.1
 			ball:AddTag("DriftCloud")
+			if i == 1 and CloudMeshes.swap(ball, "large", s * 2.4) ~= ball then
+				break -- one Blender heap stands for all three puffs
+			end
 		end
 	end
 	return root

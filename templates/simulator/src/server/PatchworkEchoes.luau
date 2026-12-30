@@ -4,6 +4,10 @@
 -- plate of moon rock, and a puff of the AFK cloud island, each a walkable disc with one tall
 -- landmark so it reads across the whole quilt. They stay streamed in (Persistent) and are
 -- small. Patchwork.plan rings them in after the islands; `build` raises one at its spot.
+local CloudMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CloudMeshes)
+	else require("../shared/CloudMeshes")
+
 local Echoes = {}
 
 Echoes.THICK = 6 -- studs: each disc's depth
@@ -89,6 +93,9 @@ function Echoes.build(look: any, at: { x: number, y: number, z: number }, rbx: a
 			part(each.name, v(s[1], s[2], s[3]), there, each.colour, each.material, each.shape)
 		p.CastShadow, p.Transparency =
 			each.name == "Landmark", if each.material == "Glass" then 0.2 else 0
+		if each.name == "Puff" then
+			CloudMeshes.swap(p, "medium")
+		end
 	end
 	model.WorldPivot = top
 	model.Parent = into
