@@ -1,11 +1,14 @@
 # Build one cloud: blender --background --factory-startup --python run.py -- <name> <out> <renders>
-# Writes <out>/<Name>.fbx and <Name>.model.json, <renders>/<Name>.png, and stats/<name>.json (the
-# mesh check tests/CloudMeshes.spec.luau reads) or <out>/<name>.error.txt. Fails when the mesh is open, inside out or over budget.
+# [<reports>]. Writes <out>/<Name>.fbx and <Name>.model.json, <renders>/<Name>.png, and the mesh
+# check <reports>/<name>.json (default <renders>; build.sh passes stats/ for the shipped assets,
+# which tests/CloudMeshes.spec.luau reads) or <out>/<name>.error.txt. Fails when the mesh is open, inside out or over budget.
 import importlib.util, json, os, sys, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-name, out, renders = sys.argv[sys.argv.index("--") + 1:][:3]
+args = sys.argv[sys.argv.index("--") + 1:]
+name, out, renders = args[:3]
+reports = args[3] if len(args) > 3 else renders
 title = "".join(p.title() for p in name.split("_"))
 try:
     from cloud_kit import Cloud
@@ -25,7 +28,7 @@ try:
             "MeshId": "", "TextureID": "", "Size": stats["size"], "Anchored": True, "CanCollide": False,
             "CanQuery": False, "CanTouch": False, "CastShadow": False, "CollisionFidelity": "Box"}}]}, f)
         f.write("\n")
-    with open(os.path.join(HERE, "stats", name + ".json"), "w", newline="\n") as f:
+    with open(os.path.join(reports, name + ".json"), "w", newline="\n") as f:
         json.dump({"cloud": name, "budget": recipe.BUDGET, **stats}, f)
         f.write("\n")
 except Exception:
