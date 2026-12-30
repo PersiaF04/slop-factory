@@ -26,6 +26,7 @@ export type Run = {
 	t0: number,
 	par: number,
 	guided: boolean?,
+	level: any?, -- a Sky Atlas level's params (#1756 E3): its goal's time is the par
 }
 export type Deps = {
 	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
@@ -37,6 +38,10 @@ export type Deps = {
 	steps: (zone: string) -> number, -- the course's checkpoint count
 	tutorial: any?, -- shared Tutorials server API: enter/advance
 	record: ((player: Player, result: any) -> any?)?, -- MinigameStats.record for the card
+	-- The Sky Atlas (#1756 E3): a pending level's params for this climb, and its report
+	-- (AtlasServer.finished) when the climb ends: the chest's time, or a loss.
+	atlas: ((player: any) -> any?)?,
+	report: ((player: any, run: any) -> ())?,
 }
 
 function Obby.new(deps: Deps)
@@ -61,6 +66,14 @@ function Obby.new(deps: Deps)
 			tut.leave(player)
 			tut.publish(player)
 		end
+		if run.level and deps.report then
+			local won = why == "chest"
+			local time = if result then result.time else nil
+			deps.report(
+				player,
+				{ score = 0, outcome = if won then "win" else "lose", metrics = { time = time } }
+			)
+		end
 		if deps.session then
 			deps.session.leave(player, "obby")
 		end
@@ -75,6 +88,7 @@ function Obby.new(deps: Deps)
 		end
 		local of = deps.steps(zone)
 		local guided = tut ~= nil and tut.enter(player, Obby.ID)
+		local level = deps.atlas and deps.atlas(player)
 		run = {
 			zone = zone,
 			stage = deps.stage(zone),
@@ -82,8 +96,11 @@ function Obby.new(deps: Deps)
 			of = of,
 			deaths = 0,
 			t0 = deps.now(),
-			par = of * Obby.PAR_STEP * (if guided then Obby.TUTORIAL_PAR else 1),
+			par = if level
+				then level.goal.target
+				else of * Obby.PAR_STEP * (if guided then Obby.TUTORIAL_PAR else 1),
 			guided = guided,
+			level = level,
 		}
 		runs[player] = run
 		if deps.session then
