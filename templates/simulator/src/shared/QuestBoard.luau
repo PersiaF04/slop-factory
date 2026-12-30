@@ -71,6 +71,31 @@ function QuestBoard.notes(rows: any, pending: { [string]: boolean }?): { Note }
 	return out
 end
 
+-- The board's phone-first section order (#1756): what a tap can claim first, then the picks
+-- still in progress, the claimed slips last. Slate order is kept inside each section, so a
+-- stamp still lands on the note the player tapped, never on one that shuffled under it.
+QuestBoard.SECTIONS = table.freeze({ "ready", "active", "done" })
+
+-- Notes grouped into the board's sections by the real claimability rule (state): open and
+-- pending wait under "active", claimed under "done"; empty sections are omitted.
+function QuestBoard.sections(notes: { Note }): { { id: string, notes: { Note } } }
+	local g: { [string]: { Note } } = { ready = {}, active = {}, done = {} }
+	for _, n in notes do
+		local s = if n.state == "ready"
+			then "ready"
+			elseif n.state == "claimed" then "done"
+			else "active"
+		table.insert(g[s], n)
+	end
+	local out = {}
+	for _, id in QuestBoard.SECTIONS do
+		if #g[id] > 0 then
+			table.insert(out, { id = id, notes = g[id] })
+		end
+	end
+	return out
+end
+
 -- How many notes a tap can claim now (the present button's badge).
 function QuestBoard.claimable(notes: { Note }): number
 	local count = 0

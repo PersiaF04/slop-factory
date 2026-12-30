@@ -27,8 +27,9 @@ return function(t)
 			"Starfall Catch opts in"
 		)
 		local server = "templates/simulator/src/server/init.server.luau"
+		local boards = "templates/simulator/src/server/BoardsServer.luau"
 		t.expect(
-			has(server, 'result.go = "pinata"') and has(server, 'result.go = "gust"'),
+			has(server, 'result.go = "pinata"') and has(boards, 'result.go = "gust"'),
 			"the pinata and gust payloads name their Again travel"
 		)
 	end)

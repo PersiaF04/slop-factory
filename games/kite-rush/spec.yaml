@@ -22,12 +22,13 @@ promo:
 saveVersion: 10 # v10: the Sky Race's best laps per track (data.raceLaps, #1756); v6-v10 only add defaults
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
-# Streaming (#1569): the ~2,000-stud quilt keeps a 512-stud window per player so a low-end
-# phone holds the world (128-stud floor under memory pressure). The hub, AFK and dune
-# places share the build. No `mode`: ModelStreamingMode is a per-Model setting, so it sits
-# on the models that need it (Persistent plaza, race, islands; Atomic gates), never on
+# Streaming (#1569): a 1,024-stud window per player with a 256-stud floor under memory
+# pressure, models streamed with the improved behavior, and gameplay paused rather than
+# degraded when a player leaves the minimum radius. The hub, AFK and dune places share the
+# build. No `mode`: ModelStreamingMode is a per-Model setting, so it sits on the models
+# that need it (Persistent plaza, race, islands, the dune Horizon; Atomic gates), never on
 # Workspace, where at best it does nothing and at worst makes the one-Model map atomic.
-streaming: { targetRadius: 512, minRadius: 128 }
+streaming: { targetRadius: 1024, minRadius: 256, behavior: Improved, integrity: MinimumRadiusPause }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems, Static, Shards, Spice]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
@@ -49,7 +50,7 @@ zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
-  - { id: canopy, name: Jelly Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
+  - { id: canopy, name: Crystal Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
   - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }
   - { id: aurora, name: Toaster Galaxy, cost: 3600000000, bonus: 45, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 36000000000 } }
   - { id: forge, name: Grandma's Attic Dimension, cost: 1300000000000, bonus: 135, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 13000000000000 } }

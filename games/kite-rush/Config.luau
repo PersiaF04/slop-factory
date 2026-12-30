@@ -1522,7 +1522,12 @@ return {
 		},
 	},
 	streakGift = { day = 7, pet = "sunday_sunkite" },
-	streaming = { minRadius = 128, targetRadius = 512 },
+	streaming = {
+		behavior = "Improved",
+		integrity = "MinimumRadiusPause",
+		minRadius = 256,
+		targetRadius = 1024,
+	},
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
@@ -1633,7 +1638,7 @@ return {
 			cost = 400000,
 			egg = { cost = 12000000, name = "Jiggle Egg" },
 			id = "canopy",
-			name = "Jelly Canopy",
+			name = "Crystal Canopy",
 			scenery = { "JellyTree" },
 		},
 		{

@@ -31,6 +31,15 @@ DefenceFx.CUES = table.freeze({ -- sfx_<cue> asset ids from the game's uploaded 
 	anchor = "recordScratch",
 })
 DefenceFx.BOSS_SECONDS = 2 -- the walker's warning beat before its horn lands
+DefenceFx.FLASH_SECONDS = 0.12 -- hit-flash Highlight pulse duration
+
+function DefenceFx.flashActive(hitAt: number?, now: number): boolean
+	return hitAt ~= nil and now >= hitAt and now - hitAt < DefenceFx.FLASH_SECONDS
+end
+
+function DefenceFx.burstCount(boss: boolean?, lite: boolean): number
+	return if lite then 0 elseif boss then 8 else 4
+end
 
 export type Event = { kind: string, id: number?, route: string?, d: number, boss: boolean? }
 
@@ -60,6 +69,7 @@ function DefenceFx.events(last: any?, state: any): { Event }
 				id = e.id,
 				route = e.route,
 				d = e.d,
+				boss = e.boss,
 			})
 		end
 	end
@@ -73,9 +83,16 @@ end
 -- volley Beam's other end. `towers.spec` is Defence.TOWERS; `tw.route` nil means any route.
 function DefenceFx.shooter(towers: any, route: string?, d: number): (any?, number)
 	local best, bestDist = nil, math.huge
+	local ex, ez
+	if towers.at then
+		ex, ez = towers.at(route or "main", d)
+	end
 	for _, tw in towers.list or {} do
 		local spec = towers.spec[tw.towerId]
-		local off = math.abs((tw.dist or 0) - d)
+		local off = if tw.dist ~= nil
+			then math.abs(tw.dist - d)
+			elseif ex and tw.x and tw.z then math.sqrt((tw.x - ex) ^ 2 + (tw.z - ez) ^ 2)
+			else math.huge
 		if
 			(tw.route == nil or tw.route == route)
 			and spec
@@ -98,12 +115,13 @@ export type Deps = {
 	camera: any?, -- env.camera: shake, gated by reduced motion inside CameraFx
 	sfx: ((cue: string) -> string?)?, -- uploaded asset id per cue; silent when nil
 	adornee: ((id: number) -> any?)?, -- a drone's body part for the hit flash
+	towerAdornee: ((uid: string) -> any?)?, -- a tower stand part for the tower hit flash
 	now: (() -> number)?,
 	delay: ((seconds: number, fn: () -> ()) -> ())?, -- task.delay in prod
 	origin: (() -> any?)?, -- the arena's pivot CFrame now: DefenceLayout is plateau-local
 }
 
-function DefenceFx.mount(_env: any, deps: Deps)
+function DefenceFx.mount(env: any, deps: Deps)
 	local rbx, layout = deps.rbx, deps.layout
 	local v = rbx.Vector3.new
 	local now = deps.now or os.clock
@@ -111,6 +129,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		or function(seconds: number, fn: () -> ())
 			task.delay(seconds, fn)
 		end
+	local motion = env and env.motion
 	local last = nil
 
 	-- Positional audio: EMITTERS holder parts parked under the plateau; a fired cue runs
@@ -192,17 +211,33 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		if deps.fx.lite and deps.fx.lite() then
 			return
 		end
-		local tw = DefenceFx.shooter({ list = state.towers, spec = deps.towerSpec }, ev.route, ev.d)
+		local tw = DefenceFx.shooter(
+			{ list = state.towers, spec = deps.towerSpec, at = layout.at },
+			ev.route,
+			ev.d
+		)
 		local style = tw and DefenceFx.VOLLEY[tw.towerId]
 		if not style then
 			return
+		end
+		local stand = deps.towerAdornee and tw.uid and deps.towerAdornee(tw.uid)
+		local th = stand and deps.fx.lease("highlight")
+		if th then
+			th.FillColor, th.FillTransparency, th.Adornee =
+				rbx.Color3.fromHex(style.color), 0.35, stand
+			th.Parent = deps.parent
+			delay(DefenceFx.FLASH_SECONDS, function()
+				deps.fx.release(th)
+			end)
 		end
 		for _, shot in shots do
 			if not shot.beam.Enabled then
 				shot.beam.Enabled = true
 				shot.beam.Color = rbx.ColorSequence.new(rbx.Color3.fromHex(style.color))
 				shot.beam.Width0, shot.beam.Width1 = style.width, style.width
-				local from = point(tw.route, tw.dist)
+				local from = if tw.dist ~= nil
+					then point(tw.route, tw.dist)
+					else world(tw.x or 0, 3, tw.z or 0)
 				local to = point(ev.route, ev.d)
 				shot.a.WorldPosition, shot.b.WorldPosition = from, to
 				delay(0.15, function()
@@ -245,7 +280,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 				if h then
 					h.FillColor, h.Adornee = rbx.Color3.fromHex("#ffffff"), body
 					h.Parent = deps.parent
-					delay(0.12, function()
+					delay(DefenceFx.FLASH_SECONDS, function()
 						deps.fx.release(h)
 					end)
 				end
@@ -255,10 +290,14 @@ function DefenceFx.mount(_env: any, deps: Deps)
 					deps.camera.shake(0.6) -- only boss hits and the Anchor wobble the view
 				end
 			elseif ev.kind == "kill" then
-				local pop = pops[nextPop]
-				nextPop = nextPop % #pops + 1
-				pop.holder.Position = at
-				deps.fx.particles(pop.emitter, 4)
+				local lite = motion ~= nil and motion.lite ~= nil and motion.lite() == true
+				local n = DefenceFx.burstCount(ev.boss, lite)
+				if n > 0 then
+					local pop = pops[nextPop]
+					nextPop = nextPop % #pops + 1
+					pop.holder.Position = at
+					deps.fx.particles(pop.emitter, n)
+				end
 				sound(DefenceFx.CUES.kill, at)
 			elseif ev.kind == "boss" then
 				sound(DefenceFx.CUES.boss, at)

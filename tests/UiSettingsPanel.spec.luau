@@ -21,6 +21,14 @@ local function mount(sent: { any }, resets: { number })
 		on = function(node: any, event: string, fn: any)
 			table.insert(wired, { node = node, event = event, fn = fn })
 		end,
+		motion = { press = function() end, setLite = function() end }, -- #1756 toggles' deps
+		effects = require("../templates/simulator/src/shared/Effects"),
+		quality = {
+			SavedQualityLevel = { Name = "QualityLevel8" },
+			GetPropertyChangedSignal = function()
+				return { Connect = function() end }
+			end,
+		},
 		parent = roblox.Instance.new("Frame"),
 		send = function(key: string, value: any)
 			table.insert(sent, { key = key, value = value })

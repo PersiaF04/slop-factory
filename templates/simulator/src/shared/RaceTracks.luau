@@ -43,7 +43,7 @@ local TRACKS: { Track } = {
 	{ id = "spiral", name = "Storm Spiral", unlock = 5, radius = 19, speed = 130,
 		points = { p(1650, 380, -410), p(2600, 340, -860), p(3250, 620, -10), p(2950, 820, 800), p(2600, 500, 1550),
 			p(2200, 820, 2250), p(1300, 460, 2450), p(1000, 360, 1650), p(1500, 640, 800), p(1140, 420, 150) } },
-	{ id = "jelly", name = "Jelly Canopy Weave", unlock = 8, radius = 18, speed = 130,
+	{ id = "jelly", name = "Crystal Canopy Weave", unlock = 8, radius = 18, speed = 130,
 		points = { p(1300, 360, 1150), p(2450, 450, 1300), p(2550, 660, 2100), p(1500, 390, 2350), p(900, 820, 3250),
 			p(-320, 820, 3550), p(-1240, 540, 2950), p(-1800, 620, 2200), p(-900, 360, 1650), p(0, 500, 1650), p(700, 330, 1450) } },
 	{ id = "reef", name = "Reef Noodle Run", unlock = 11, radius = 17, speed = 130,

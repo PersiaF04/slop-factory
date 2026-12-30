@@ -8,10 +8,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
+local TangleDuelHud = require(script.Parent.ui.TangleDuelHud)
 
 local TangleView = {}
 
@@ -39,6 +41,34 @@ function TangleView.bar(env: any): (TextButton, Frame)
 	return duelBar, marker
 end
 
+-- The versus strip, countdown, end burst and result card over the bar (ui/TangleDuelHud on
+-- TangleSync). The card is MinigameResult's shared one (env.resultCard): a player duel has
+-- no hub session, so its Again/Leave only fold the card away.
+function TangleView.hud(env: any, duelBar: any)
+	local Framework = ReplicatedStorage.Framework
+	local device = require(Framework.device.Device).read()
+	return TangleDuelHud.mount({
+		rbx = env.rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		Fit = require(Framework.device.Fit),
+		bar = duelBar,
+		layer = env.layers.get("Game"),
+		countSlot = Slots.tangleCount,
+		phone = device.smallScreen,
+		currency = Config.train.currency,
+		card = env.resultCard,
+		intents = { again = function() end, leave = function() end },
+		burst = function(won: boolean, breeze: number)
+			Feedback.play(env.gui, "Tangle", if won then "wow" else "fail", {
+				target = duelBar,
+				amount = if won then breeze else nil,
+				settings = env.settings(),
+				lowEnd = device.lowEnd,
+			})
+		end,
+	})
+end
+
 function TangleView.mount(env: any)
 	if not Config.tangle then
 		return
@@ -48,11 +78,13 @@ function TangleView.mount(env: any)
 	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
 	local text = Rules.TANGLE_TEXT
 	local duelBar, marker = TangleView.bar(env)
+	local hud = TangleView.hud(env, duelBar)
 	local started: number?, tapped, period = nil, false, Config.tangle.period
 	local function tap()
 		if started and not tapped then
 			tapped = true
 			tapRemote:FireServer()
+			hud.tapped()
 		end
 	end
 	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
@@ -76,17 +108,21 @@ function TangleView.mount(env: any)
 	local function close()
 		started, duelBar.Visible = nil, false
 		tapKeys(false)
+		hud.clear()
 		note("tangle", nil)
 	end
 	duelBar.Activated:Connect(tap)
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if started and not tapped then
+		if started then
 			local t = workspace:GetServerTimeNow() - started
-			if t > Config.tangle.window then
-				close()
-				return
+			hud.step(Config.tangle.window - t)
+			if not tapped then
+				if t > Config.tangle.window then
+					close()
+					return
+				end
+				marker.Position = UDim2.fromScale(TangleDuel.marker({ period = period }, t), 0.5) -- device-check: ignore (inside the bar)
 			end
-			marker.Position = UDim2.fromScale(TangleDuel.marker({ period = period }, t), 0.5) -- device-check: ignore (inside the bar)
 		end
 	end)
 	tangleSync.OnClientEvent:Connect(function(state)
@@ -95,6 +131,11 @@ function TangleView.mount(env: any)
 			started, tapped, duelBar.Visible = state.start, false, true
 			period = state.period or Config.tangle.period
 			tapKeys(true)
+			hud.duel({
+				rival = rival and rival.DisplayName,
+				window = Config.tangle.window,
+				guided = state.with == 0, -- the practice coach has no UserId
+			})
 			note(
 				"tangle",
 				string.format(text.start, if rival then rival.DisplayName else "?")
@@ -102,6 +143,10 @@ function TangleView.mount(env: any)
 					.. text.tap
 			)
 		elseif state.state == "over" then
+			hud.result({
+				won = if state.winner == nil then nil else state.winner == player.UserId,
+				breeze = state.breeze,
+			})
 			close()
 			local winner = state.winner and Players:GetPlayerByUserId(state.winner)
 			local line = if state.winner == player.UserId

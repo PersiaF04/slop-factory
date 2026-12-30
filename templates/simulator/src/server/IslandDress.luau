@@ -220,4 +220,19 @@ function IslandDress.dress(
 	return parts
 end
 
+-- The map's own authored emitters (#1569: the zones' wind streaks and petals, the forge's
+-- smoke, the crystals' sparkles) loop forever but were never tagged, so Effects: Lite never
+-- reached them. Tags each untagged one for client/WorldFx; returns how many it tagged.
+IslandDress.FX = { ParticleEmitter = true, Sparkles = true, Smoke = true, Fire = true }
+function IslandDress.tagFx(root: any): number
+	local tagged = 0
+	for _, node in root:GetDescendants() do
+		if IslandDress.FX[node.ClassName] and not node:HasTag("WorldFx") then
+			node:AddTag("WorldFx")
+			tagged += 1
+		end
+	end
+	return tagged
+end
+
 return IslandDress

@@ -435,7 +435,8 @@ function World.build(
 		end
 	end
 	root.Parent = parent
-	return { root = root, pads = pads, afk = pad, chests = chests }
+	-- `dress`: the prop builders, for the generated zones' themed kits (server/ZoneKit).
+	return { root = root, pads = pads, afk = pad, chests = chests, dress = dress }
 end
 
 -- The side-game area's offset (spec world.arcade): the template builds at the origin and the

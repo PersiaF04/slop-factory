@@ -52,6 +52,18 @@ function StorePage.mount(env: Env, o: { list: any, prompt: (entry: any) -> (), o
 		table.insert(shelves, entry)
 	end
 
+	-- One Best Value ribbon (#1756): Store.bestValue's pick wears it, inside the card.
+	local best = Store.bestValue(env.config)
+	if best then
+		for _, shelf in shelves do
+			for _, c in shelf.cards do
+				if c.e.key == best.key then
+					StoreCard.ribbon(env, c.card.frame)
+				end
+			end
+		end
+	end
+
 	local hero: any = nil
 	local function paintHero()
 		local e = Store.hero(env.config, page.owned)

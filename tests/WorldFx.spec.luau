@@ -1,11 +1,14 @@
 -- WorldFx (#1569): the server's tagged world emitters follow the client's Motion gate and the
 -- low-end frame rate, cleared when they go off, and ones that stream in later match.
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local IslandDress = require("../templates/simulator/src/server/IslandDress")
 local WorldFx = require("../templates/simulator/src/client/WorldFx")
 
-local function emitter(): any
+local function emitter(kind: string?): any
 	local e = { Enabled = true, cleared = 0 }
 	function e.IsA(_, class: string)
-		return class == "ParticleEmitter"
+		return class == (kind or "ParticleEmitter")
 	end
 	function e.Clear(self)
 		self.cleared += 1
@@ -14,7 +17,7 @@ local function emitter(): any
 end
 
 local function rig()
-	local tagged, added, steps = { emitter(), emitter() }, {}, {}
+	local tagged, added, steps = { emitter(), emitter(), emitter("Sparkles") }, {}, {}
 	local tags = {
 		GetTagged = function(_, tag: string)
 			assert(tag == WorldFx.TAG, "queried the WorldFx tag")
@@ -65,12 +68,14 @@ return function(t)
 		r.state.motion = false
 		r.run(WorldFx.EVERY + 0.05)
 		t.expect(not r.isOn(), "the gate is read within a check")
-		for _, e in r.tagged do
-			t.expect(not e.Enabled and e.cleared == 1, "off and cleared")
+		for i, e in r.tagged do
+			-- Sparkles, Smoke and Fire have no Clear: off is enough.
+			t.expect(not e.Enabled and e.cleared == (if i < 3 then 1 else 0), "off and cleared")
 		end
 		r.state.motion = true
 		r.run(WorldFx.EVERY + 0.05)
 		t.expect(r.tagged[2].Enabled and r.tagged[2].cleared == 1, "back on, not cleared again")
+		t.expect(r.tagged[3].Enabled, "the map's Sparkles come back too")
 	end)
 
 	t.test("a low frame rate turns it off as well", function()
@@ -91,6 +96,18 @@ return function(t)
 				return false
 			end,
 		}) -- a tagged non-emitter is left alone
+	end)
+
+	t.test("the server tags every one of the map's own emitters for this gate", function()
+		local file = fs.readFile("games/kite-rush/map/KiteRushMap.rbxm")
+		local map = roblox.deserializeModel(file)[1]
+		local fx = 0
+		for _, node in map:GetDescendants() do
+			fx += if IslandDress.FX[node.ClassName] then 1 else 0
+		end
+		t.expect(fx >= 15, `the map's streaks, petals, smoke and sparkles ({fx})`)
+		t.expect(IslandDress.tagFx(map) == fx, "each is tagged")
+		t.expect(IslandDress.tagFx(map) == 0, "a second pass tags none again")
 	end)
 
 	-- #1569: a tagged light, post-effect or cloud layer switches its Enabled with the same

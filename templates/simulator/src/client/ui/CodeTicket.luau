@@ -1,8 +1,10 @@
 --!strict
 -- CodeTicket (#1211): the Codes panel's paper ticket: an accent stub with the codes medallion,
--- a tear line, the code box and Redeem. The reply (CodeDesk.verdict) slams a rubber stamp on
--- it, green Redeemed with confetti into the medallion or red Void with a wobble, and the line
--- says why. One request at a time; the server decides rewards.
+-- a tear line, the code box (a TextBox, so pasted codes land and tidy as they arrive) and
+-- Redeem. The reply (CodeDesk.verdict) slams a rubber stamp on it, green Redeemed with
+-- confetti into the medallion or red Void with a box shake, and the line says why; a paid
+-- code goes to `redeemed` for the stub strip (ui/CodeStubs). One request at a time; the
+-- server decides rewards.
 -- `bind(inst, signal, fn)` connects a signal ("Text" is the box's) and returns a disconnect.
 local IconArt = require("./IconArt")
 local PaperKit = require("./PaperKit")
@@ -11,6 +13,8 @@ local CodeTicket = {}
 
 CodeTicket.CONFETTI = 6 -- paper discs a redeemed code flies in (FxPool caps coins at 8)
 CodeTicket.TILT = -12 -- the stamp's slant in degrees
+-- The fail shake: an 8 px kick on an underdamped spring wobbles the box side to side.
+CodeTicket.SHAKE = table.freeze({ kick = 8, damping = 0.35, hz = 10 })
 
 export type Options = {
 	desk: any, -- shared/CodeDesk
@@ -18,6 +22,7 @@ export type Options = {
 	icons: any, -- shared/Icons
 	bind: (inst: any, signal: string, fn: (...any) -> ()) -> () -> (), -- returns a disconnect
 	redeem: (code: string) -> any, -- RedeemCode:InvokeServer, pcall'd: the reply, or nil
+	redeemed: (code: string) -> (), -- a paid code, for the redeemed stub strip
 	spawn: (fn: () -> ()) -> (),
 }
 
@@ -87,6 +92,18 @@ function CodeTicket.new(env: any, o: Options)
 	k.corner(stamp, theme.radius.small)
 	local ink = rim(stamp, theme.stroke.bold)
 
+	-- A refusal shakes the code box side to side (ComboMeter's spring idiom): under gated
+	-- motion `set` snaps straight back to the box's slot, so it can never rest offset.
+	local at = box.Position
+	local shake = motion.spring(0, function(x: number)
+		box.Position = at + UDim2.fromOffset(x, 0) -- device-check: ignore (the fail shake offsets the slot-placed box)
+	end, CodeTicket.SHAKE.damping, CodeTicket.SHAKE.hz)
+	local function rejected()
+		medal.wobble()
+		shake.snap(CodeTicket.SHAKE.kick)
+		shake.set(0)
+	end
+
 	local busy = false
 	local function slam(v: any) -- the stamp lands on Motion's open (0.85 -> 1; at once if reduced)
 		local tone = k.hex(CodeTicket.ink(theme, v.tone))
@@ -94,7 +111,7 @@ function CodeTicket.new(env: any, o: Options)
 		stamp.TextColor3, ink.Color, stamp.Visible = tone, tone, true
 		motion.open(stamp)
 		if not v.ok then
-			medal.wobble()
+			rejected()
 			return
 		end
 		motion.scale(frame, "pulse")
@@ -111,7 +128,7 @@ function CodeTicket.new(env: any, o: Options)
 			return
 		elseif code == "" then
 			line.Text = T.hint
-			medal.wobble()
+			rejected()
 			return
 		end
 		busy, line.Text, stamp.Visible = true, T.wait, false
@@ -121,6 +138,7 @@ function CodeTicket.new(env: any, o: Options)
 			busy, line.Text = false, if prize then `{v.text} {prize}` else v.text
 			if v.ok then
 				box.Text = ""
+				o.redeemed(code)
 			end
 			slam(v)
 		end)

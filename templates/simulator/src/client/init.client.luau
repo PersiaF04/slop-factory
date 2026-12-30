@@ -208,9 +208,8 @@ local env = {
 	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	openCritters = nil :: any, -- opens the Critters panel: the Defence tray's Equip button (#1893)
-	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
-	effectsRow = nil :: any,
-	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
+	access = nil :: any, -- the Settings card, mounted below (#1146)
+	settingsPanel = nil :: any, -- the Settings card's toggles, sliders and reset (#1567/#1756)
 	raceFlying = nil :: any, -- RaceFly's armed read: sky cards hold while the tube runs (#1902)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
@@ -366,10 +365,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	sfx.sync()
 	applyHints()
 	env.kiteFade.apply(next)
-	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+	if env.settingsPanel then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
-		env.effectsRow.apply(next)
-		env.settingsPanel.apply(next) -- #1567: the sliders echo the saved volumes
+		env.settingsPanel.apply(next) -- #1567/#1756: sliders and toggles echo the save
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
 		env.kiteRows.apply(next)
@@ -377,19 +375,10 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
 	local host = { gui = gui.Parent, cas = ContextActionService, menu = true, cues = true }
+	host.skip = require(script.ui.SettingsToggles).SKIP -- #1756: the toggles draw them
 	env.access = AccessibilityPanel.mount(remotes, nil, host)
 end
 local access = env.access
--- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
-env.effectsRow = require(script.ui.EffectsRow).mount({
-	parent = access.root,
-	remotes = remotes,
-	effects = require(ReplicatedStorage.Simulator.Effects),
-	motion = motion,
-	theme = require(ReplicatedStorage.Simulator.Theme),
-	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
-	quality = UserSettings():GetService("UserGameSettings"),
-})
 -- Text size: every HUD and panel label grows with the setting (#1196).
 env.textSizer = require(script.ui.TextSizer).mount({
 	roots = { gui, layers.get("Panels") },
@@ -416,16 +405,18 @@ env.rarityCue = require(script.ui.RarityCue).new({
 	rarities = Config.collection.rarities,
 })
 access.sync(settings)
-env.effectsRow.apply(settings)
--- Settings controls (#1567): volume sliders and reset camera ride the same
--- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
--- global the rows read; a gamepad lands on the first control when the card opens (below).
+-- Settings controls (#1567): the grouped toggles (#1756), volume sliders and reset
+-- camera ride the same SetAccessibility intent; the sync echo above keeps them honest.
+-- env.rbx carries every global the rows read; a gamepad lands on the first control.
 env.settingsPanel = require(script.ui.SettingsPanel).mount({
 	parent = access.root,
 	rbx = env.rbx,
 	theme = require(ReplicatedStorage.Simulator.Theme),
 	phone = Device.read().smallScreen,
 	uis = game:GetService("UserInputService"),
+	motion = motion, -- #1756: the toggles' press feel and Lite gate (was EffectsRow's)
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	quality = UserSettings():GetService("UserGameSettings"),
 	send = function(key: string, value: any)
 		remotes.SetAccessibility:FireServer(key, value)
 	end,
@@ -1925,10 +1916,9 @@ local function refreshRebirth(balance: number)
 		)
 	end
 end
-local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
-	env.rebirthFold.asked() -- only the player's own rebirth folds the screen (#1145)
-	remotes.Rebirth:FireServer()
-end)
+local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function() end) -- taps only hint
+-- The confirm is a held press (#1756): the hold ring, not a tap — needMore still answers short.
+env.rebirthFold.hold(rebirthItem.buy)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text = sprintf(REBIRTH_TEXT.what, 1 + Config.rebirth.bonusPerRebirth, currency)
 do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
@@ -2158,11 +2148,9 @@ end)
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local petsHeading = heading(petsPanel, 0, HUD_TEXT.equipHint)
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
-local petPreview = section(petsPanel, 1)
-local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
+local petPreview, pets = section(petsPanel, 1), section(petsPanel, 3) -- tools strip: order 2
 grid(pets)
-local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 4)
+local items, trade, seenSync, trading = {}, nil, false, section(petsPanel, 4)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -2188,31 +2176,30 @@ local function refreshPets()
 	end
 	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
 	-- #1141: floating CritterCells — dupes counted per critter id, breath via windSways.pets.
-	-- Function-local require: keeps CritterCell off the chunk's 200-register budget (#1157).
-	local CritterCell = require(script.ui.CritterCell)
+	local CritterCell = require(script.ui.CritterCell) -- function-local: off the register budget (#1157)
 	local cellEnv = {
 		rbx = env.rbx,
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = Device.read().smallScreen,
 		countText = Rules.HUD_TEXT.copies,
 		cue = env.rarityCue,
+		shine = env.idle.shine, -- a soft sweep over each cell's rarity frame (#1756)
+		motion = motion,
 	}
 	local copies: { [string]: number } = {}
 	for _, item in items do
 		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	table.clear(windSways.pets)
-	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
+	-- The tools strip's sort and filters order the grid (#1209).
 	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
 	require(script.ui.CritterShelfBar).refresh(items)
 	require(script.ui.CritterPick).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
-	-- attribute so it survives re-syncs without spending a chunk local. First equipped
-	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
-	-- per cell would blow the single-viewport budget).
+	-- attribute so it survives re-syncs. First equipped (else first owned) is the default
+	-- pick; cells keep the static thumbnail (one ViewportFrame is the whole budget).
 	local petStore = ReplicatedStorage:FindFirstChild("PetMeshes")
-	local orbitSway: ((number, number) -> ())?
-	local previewView: any = nil -- the leased ViewportFrame (env.fx returns it to the pool)
+	local orbitSway: ((number, number) -> ())?, previewView: any -- the fx pool's lease
 	local function renderPreview()
 		if orbitSway then -- the old viewport is gone: stop driving its camera
 			local i = table.find(windSways.pets, orbitSway)
@@ -2294,38 +2281,40 @@ local function refreshPets()
 		}, petPreview)
 	end
 	renderPreview()
+	-- ui/CritterEquip (#1756): a tap sends one remote — Equip, or TradeOffer mid-trade.
+	local equipTap = require(script.ui.CritterEquip).tapper({
+		pick = require(script.ui.CritterPick).tap,
+		trading = function()
+			return trade
+		end,
+		offer = Rules.toggleOffer,
+		fire = function(name: string, ...)
+			(remotes :: any)[name]:FireServer(...)
+		end,
+		select = function(uid: string)
+			pets:SetAttribute("SelectedUid", uid)
+			renderPreview()
+		end,
+	})
 	for uid, item in items do
 		if not shelfOrder[uid] then
 			continue -- filtered out by the tools strip
 		end
-		local offered = trade and table.find(trade.mine, uid)
-		local name = Rules.petName(Config, item.id)
-		local pet = Rules.pet(Config, item.id)
+		local name, pet = Rules.petName(Config, item.id), Rules.pet(Config, item.id)
 		local hex = if pet
 			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
 			else HUE.pets
-		local tag = if offered
+		local tag = if trade and table.find(trade.mine, uid)
 			then "Offered"
 			elseif item.equipped then "Equipped"
 			else (pet and pet.rarity or "")
 		local cell, sway = CritterCell.new(cellEnv, {
 			name = name,
-			tag = { hex = hex, word = tag, rarity = pet and pet.rarity },
+			tag = { hex = hex, word = tag, rarity = pet and pet.rarity, frame = true },
 			equipped = item.equipped,
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
-			onTap = function()
-				if not trade and require(script.ui.CritterPick).tap(uid) then
-					return -- select mode (#1209): the tap picks, it never equips
-				end
-				pets:SetAttribute("SelectedUid", uid)
-				renderPreview()
-				if not trade then
-					remotes.Equip:FireServer(uid, not item.equipped)
-					return
-				end
-				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-			end,
+			onTap = equipTap(uid, item), -- one remote per tap (ui/CritterEquip, #1756)
 		})
 		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
 		require(script.ui.CritterPick).decorate(cell, uid, item)
@@ -3116,12 +3105,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			else button(text.claim, section(journeyList, 3), function()
 				claimRemote:FireServer()
 			end, HUE.goals)
-		local rows = if kiteModule then nil else section(journeyList, 4)
+		local journeyTrack = require(script.ui.JourneyTrack).new(env, {
+			parent = journeyList,
+			order = 5,
+			total = spec.nodes,
+			theme = Theme,
+			title = text.upcoming,
+			fmt = function(k)
+				return string.format(text.later, k, Rules.questReward(SkyJourney.reward(spec, k)))
+			end,
+		})
 		local journeyState: any = { points = 0, claimed = 0 }
 		local nextRow: Instance? = nil
 		local journeyTile: any = nil -- the stack's Journey tile (#1206), made below
 		local renderJourney = function()
 			local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+			journeyTrack.set(node)
 			if journeyTile then -- "!" while a step's prize waits to be claimed
 				journeyTile.dot(node ~= nil and reached)
 			end
@@ -3134,11 +3133,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 			if nextRow then
 				nextRow:Destroy()
-			end
-			for _, child in rows:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
 			end
 			if not node then
 				nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
@@ -3157,11 +3151,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			nextRow = infoRow(journeyList, 2, "🪁", line, HUE.zone, progress)
 			claim.Text = if reached then text.claim else text.locked
 			paint(claim, if reached then HUE.goals else HUE.locked)
-			heading(rows, 1, text.upcoming)
-			for k = node + 1, math.min(spec.nodes, node + 4) do
-				local reward = Rules.questReward(SkyJourney.reward(spec, k))
-				infoRow(rows, k, "🎁", string.format(text.later, k, reward), HUE.zone)
-			end
 		end
 		journeySync.OnClientEvent:Connect(function(state: any)
 			if type(state) == "table" then
@@ -3600,54 +3589,15 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			end)
 		end
-
-		-- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
-		-- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
-		-- winner). The countdown runs on the notice line below.
 	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local rushWon = make("TextLabel", {
-			TextScaled = true,
-			TextWrapped = true,
-			Visible = false,
-		}, gui, Slots.toast)
-		rushWon.BackgroundTransparency = 0
-		rushWon.TextColor3 = Color3.new(1, 1, 1)
-		make("UITextSizeConstraint", { MinTextSize = 14 }, rushWon)
-		make("UICorner", { CornerRadius = UDim.new(0, 20) }, rushWon)
-		make("UIStroke", { Thickness = 4 }, rushWon)
-
-		local function refreshRush(payload: any)
-			local won = payload.won
-			if won then
-				local event = Rules.rushEvent(Config)
-				rushWon.Text = if won.name == player.Name
-					then string.format(
-						Rules.RUSH_TEXT.you,
-						event.perk.name,
-						math.ceil(event.perk.lasts / 60)
-					)
-					else string.format(
-						Rules.RUSH_TEXT.won,
-						won.name,
-						Rules.abbreviate(won.total),
-						Config.train.currency
-					)
-				rushWon.BackgroundColor3 = if won.name == player.Name
-					then Color3.fromHex(env.theme.accent)
-					else shade
-				rushWon.Visible = true
-				task.delay(4, function()
-					rushWon.Visible = false
-				end)
-			end
-		end
-		remotes:WaitForChild("RushSync").OnClientEvent:Connect(refreshRush)
-
-		-- The winner's aura (#846): while a player's RushAura attribute holds, a goofy gold crown
-		-- floats over their head and it wobbles oversized. Every client sees the attribute, so the
-		-- look follows rejoins and respawns; the x2 Breeze itself runs server-side on the save.
-	end
+	-- Breeze Rush (#846, #1756): client/ui/RushBoard draws the crown pill on RushSync and
+	-- plays the shared ResultCard when a `won` payload lands; the round's scores also show
+	-- in Roblox's player list (the Rush column the server adds). The countdown runs on the
+	-- notice line below.
+	require(script.ui.RushBoard).mount(env, remotes)
+	-- The winner's aura (#846): while a player's RushAura attribute holds, a goofy gold crown
+	-- floats over their head and it wobbles oversized. Every client sees the attribute, so the
+	-- look follows rejoins and respawns; the x2 Breeze itself runs server-side on the save.
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local auraWear = {}
 		local function wearAura(target: Player)
@@ -4057,12 +4007,12 @@ do
 	})
 	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
 	streakPanel.watch(calendar.set)
-	-- Playtime gifts shelf (#1564): zero new top-level locals.
+	-- Playtime gifts timeline (#1756): zero new top-level locals.
 	local retLogic = require(ReplicatedStorage.Simulator.RetentionGoals)
 	local theme = require(ReplicatedStorage.Simulator.Theme)
 	local giftSync = remotes:FindFirstChild("GiftSync")
 	local claimGift = remotes:FindFirstChild("ClaimGift")
-	local shelf = require(script.ui.GiftShelf).new(env, {
+	local timeline = require(script.ui.GiftTimeline).new(env, {
 		logic = retLogic,
 		theme = theme,
 		config = Config,
@@ -4080,15 +4030,15 @@ do
 			end
 		end,
 	})
-	shelf.root.LayoutOrder, shelf.root.Parent = 3, body
-	-- The shelf ticks its countdowns; the always-visible goal strip (#1597) is gone: it sat mid-
+	timeline.root.LayoutOrder, timeline.root.Parent = 3, body
+	-- The timeline ticks its countdowns; the always-visible goal strip (#1597) is gone: it sat mid-
 	-- screen with no close, and Spin, Quests and Gifts have their own buttons (Persia, 12-27).
 	if giftSync then
-		giftSync.OnClientEvent:Connect(shelf.sync)
+		giftSync.OnClientEvent:Connect(timeline.sync)
 	end
 	task.spawn(function()
 		while task.wait(1) do
-			shelf.tick()
+			timeline.tick()
 		end
 	end)
 end
@@ -4353,15 +4303,10 @@ if Rules.minigames(Config).race then
 	require(script.RaceMount).mount(env, remotes)
 end
 
--- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
--- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
+-- Patchwork Climb (#1800 O4, #1756): ObbyView owns the ObbySync feed — the Game-layer
+-- HUD, the checkpoint toast and the fall cover — and the first climb's coach marks.
 if Rules.minigames(Config).obby then
-	local obbyHud = require(script.ui.ObbyHud).mount(require(script.ui.ObbyHud).roblox(env))
-	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
-	obbySync.OnClientEvent:Connect(function(state: any)
-		obbyHud.render(if state then state.hud else nil)
-	end)
-	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
+	require(script.ObbyView).mount(env, remotes)
 end
 
 -- Tangle duel duelBar (#852 G): client/TangleView draws the duel bar on TangleSync.
