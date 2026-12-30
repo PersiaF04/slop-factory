@@ -652,9 +652,17 @@ local SPECS = {
 	Teleport = require("./Teleport.spec"),
 }
 
+-- CI timing guard (#1756): report each spec's runtime and fail the run when one
+-- spec exceeds MAX_SPEC_SECONDS, so a hung or runaway spec can't creep in unnoticed.
+-- 90 s ≈ 1.5x the measured slowest spec (Cast ~57 s: a 300-seed property loop over
+-- the IP guard's edit-distance check). Cutting those seeds would weaken the test;
+-- trimming the cap below ~60 s would flake on slower CI machines.
+local MAX_SPEC_SECONDS = 90
+
 local passed, failed = 0, 0
 
 for suite, spec in SPECS do
+	local t0 = os.clock()
 	spec({
 		test = function(name: string, fn: () -> ())
 			local ok, err = pcall(fn)
@@ -671,6 +679,14 @@ for suite, spec in SPECS do
 			end
 		end,
 	})
+	local seconds = os.clock() - t0
+	print(`TIME {suite}: {string.format("%.2f", seconds)}s`)
+	if seconds > MAX_SPEC_SECONDS then
+		failed += 1
+		print(
+			`FAIL {suite}: spec ran {string.format("%.2f", seconds)}s (limit {MAX_SPEC_SECONDS}s)`
+		)
+	end
 end
 
 -- Every spec file runs: a merge that drops a SPECS line must not silently skip its tests.
