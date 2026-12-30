@@ -385,4 +385,97 @@ return function(t)
 		t.expect(tutChip.Count.Text == "×3", `the tutorial's wave 1: {tutChip.Count.Text}`)
 		t.expect(slides == 5, "the row slid in once per break")
 	end)
+	t.test(
+		"the wave banner announces each wave once, BOSS on the accent, then drops (#2034)",
+		function()
+			local DefenceHud = require("../templates/simulator/src/client/ui/DefenceHud")
+			local text = Defence.TEXT
+			t.expect(DefenceHud.banner({ phase = "build", wave = 3 }, Defence.isBoss, text) == nil)
+			t.expect(
+				DefenceHud.banner({ phase = "wave", wave = 3 }, Defence.isBoss, text) == "Wave 3"
+			)
+			local line, boss = DefenceHud.banner({ phase = "wave", wave = 5 }, Defence.isBoss, text)
+			t.expect(line == "Wave 5 · BOSS" and boss, `boss line: {line}`)
+			local hold = DefenceHud.BANNER_HOLD
+			t.expect(
+				DefenceHud.bannerVisible(10, 10) and DefenceHud.bannerVisible(10, 10 + hold - 0.01)
+			)
+			t.expect(
+				not DefenceHud.bannerVisible(10, 10 + hold) and not DefenceHud.bannerVisible(10, 9)
+			)
+			local layer, now, pending = roblox.Instance.new("Frame"), 0, {}
+			local me = { Name = "Tester" }
+			local hud = DefenceHud.mount({
+				rbx = roblox,
+				Theme = Theme,
+				tokens = Theme.base,
+				phone = true,
+				Fit = { apply = function() end },
+				slots = { wave = {}, go = {}, next = {}, pace = {}, boss = {}, banner = {} },
+				topbar = layer,
+				art = Icons.ART,
+				statIcon = function()
+					return roblox.Instance.new("Frame")
+				end,
+				rules = ComboMeter,
+				buildFor = Defence.BUILD_BREAK,
+				bonus = Defence.NEXT_WAVE_BONUS,
+				isBoss = Defence.isBoss,
+				enemies = Defence.ENEMIES,
+				layer = layer,
+				text = text,
+				fmt = tostring,
+				me = me,
+				send = function() end,
+				tap = function() end,
+				joined = function()
+					return true
+				end,
+				clock = function()
+					return now
+				end,
+				after = function(_, fn)
+					table.insert(pending, fn)
+				end,
+			} :: any)
+			local banner = layer:FindFirstChild("DefenceBanner") :: any
+			local label = banner:FindFirstChild("Text", true) :: any
+			local function sync(phase: string, w: number)
+				hud.render({
+					phase = phase,
+					wave = w,
+					cleared = w - 1,
+					lives = 20,
+					breeze = { [me] = 0 },
+				})
+			end
+			sync("build", 0)
+			t.expect(not banner.Visible, "no banner on the build break")
+			sync("wave", 4)
+			local face = label.Parent
+			t.expect(banner.Visible and label.Text == "Wave 4", label.Text)
+			t.expect(
+				face.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.ink)
+					and label.TextColor3 == roblox.Color3.fromHex(Theme.base.chalk),
+				"a normal wave reads chalk on ink"
+			)
+			now = 1
+			sync("wave", 4)
+			t.expect(banner.Visible and #pending == 1, "a repeat sync doesn't re-announce")
+			now = hold + 0.1
+			pending[1]()
+			t.expect(not banner.Visible, "the hold runs out with no sync between")
+			sync("build", 4)
+			sync("wave", 5)
+			t.expect(banner.Visible and label.Text == "Wave 5 · BOSS", label.Text)
+			t.expect(
+				face.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.accent)
+					and label.TextColor3 == roblox.Color3.fromHex(Theme.base.ink),
+				"a boss wave reads ink on the accent"
+			)
+			t.expect(label.TextSize >= 14 and label.TextTruncate == roblox.Enum.TextTruncate.AtEnd)
+			hud.render(nil)
+			t.expect(not banner.Visible, "leaving the run drops it")
+		end
+	)
 end

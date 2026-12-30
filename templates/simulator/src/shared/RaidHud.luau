@@ -32,6 +32,7 @@ RaidHud.TEXT = table.freeze({
 	measure = table.freeze({ taps = "taps", cores = "cores", damage = "damage" }),
 	practice = "Practice",
 	hit = "Hit",
+	share = "%d%%", -- a raider's share of the raid's taps on the end card's bar (#2030)
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
@@ -96,6 +97,12 @@ function RaidHud.party(top: { Member }?, me: Me?): { Row }
 		table.insert(rows, { name = RaidHud.TEXT.you, taps = me.taps, rank = me.rank, me = true })
 	end
 	return rows
+end
+
+-- A raider's share of the whole raid, 0..1: their taps over every shield's `hp` taps.
+function RaidHud.share(taps: number, total: number?, hp: number?): number
+	local all = (total or 0) * (hp or 0)
+	return if all > 0 then math.clamp(taps / all, 0, 1) else 0
 end
 
 -- The end card's MVP rows (#1756 A3): `state.mvps[phase] = { name, stat, me }` from the server

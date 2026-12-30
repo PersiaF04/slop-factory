@@ -160,6 +160,8 @@ defenceGo.tap = true
 local defenceNext = slot(0.36, 0.06, 0.98, 0.475, 1, 0, 28) -- icon "×N" chips + BOSS tab
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+-- The wave banner (#2034): top-centre for a beat as each wave starts, above the boss bar.
+local defenceBanner = slot(0.36, 0.11, 0.5, 0.02, 0.5, 0, 16) -- "Wave 30 · BOSS"
 -- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
 -- centre beside the level chip.
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
@@ -178,6 +180,7 @@ for _, s in
 		defenceNext,
 		defencePace,
 		defenceBoss,
+		defenceBanner,
 		defenceTutor,
 		defencePlace,
 	}
@@ -352,6 +355,7 @@ return {
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
+	defenceBanner = defenceBanner,
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	defencePlace = defencePlace,

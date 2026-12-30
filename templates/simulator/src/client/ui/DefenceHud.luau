@@ -9,6 +9,28 @@ local ComboRing = require("./ComboRing")
 
 local DefenceHud = {}
 
+-- The wave banner (#2034): seconds "Wave N" holds top-centre as a wave starts.
+DefenceHud.BANNER_HOLD = 2.5
+
+-- The banner's line and boss flag for `state`: "Wave N" as a wave starts marching,
+-- "Wave N · BOSS" on boss waves; nil outside the wave phase.
+function DefenceHud.banner(
+	state: any,
+	isBoss: ((number) -> boolean)?,
+	text: any
+): (string?, boolean)
+	if state == nil or state.phase ~= "wave" or (state.wave or 0) < 1 then
+		return nil, false
+	end
+	local boss = isBoss ~= nil and isBoss(state.wave)
+	return string.format(if boss then text.bossWave else text.wave, state.wave), boss
+end
+
+-- Whether a banner shown at `shownAt` is still up at `now`.
+function DefenceHud.bannerVisible(shownAt: number, now: number): boolean
+	return now >= shownAt and now - shownAt < DefenceHud.BANNER_HOLD
+end
+
 function DefenceHud.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
@@ -301,6 +323,17 @@ function DefenceHud.mount(d: any)
 	}, bossTrack)
 	round(bossFill, Theme.radius.small)
 
+	-- Top-centre for a beat as each wave starts (#2034): "Wave N" on an ink card, or
+	-- "Wave N · BOSS" on the accent — above the boss bar, clear of the wave card.
+	local clock = d.clock or os.clock
+	local banner, bannerCard = card(d.layer, "DefenceBanner", d.slots.banner)
+	local bannerText = label({
+		Name = "Text",
+		Size = UDim2.fromScale(0.92, 0.8),
+		Position = UDim2.fromScale(0.04, 0.1), -- device-check: ignore (the line inside the card)
+	}, bannerCard, "heading")
+	local announced, shownAt = 0, -math.huge
+
 	-- The preview's per-break bookkeeping: which wave's chips are laid out (syncs repeat
 	-- per break, so rebuild only when the wave flips), whether the slide-in already ran,
 	-- and the current wave's boss flag for the one shake.
@@ -314,9 +347,9 @@ function DefenceHud.mount(d: any)
 		-- someone else started showed "Wave 1 · Lives 20" across every hub player's screen.
 		local on = state ~= nil and d.joined()
 		stats.Visible, wave.Visible = on, on
-		nextRoot.Visible, pace.Visible, boss.Visible = false, false, false
+		nextRoot.Visible, pace.Visible, boss.Visible, banner.Visible = false, false, false, false
 		if not on then
-			wasBreak = false -- the next break slides the preview in again
+			wasBreak, announced = false, 0 -- the next break slides the preview in again
 			return
 		end
 		statsScale.Scale = if d.scale then math.max(1, d.scale()) else 1 -- the tablet bump
@@ -327,6 +360,19 @@ function DefenceHud.mount(d: any)
 			d.text.wave,
 			if state.phase == "build" then state.cleared + 1 else state.wave
 		)
+		local line, bossWave = DefenceHud.banner(state, d.isBoss, d.text)
+		if line and state.wave ~= announced then -- syncs repeat: announce each wave once
+			announced, shownAt = state.wave, clock()
+			bannerText.Text = line
+			bannerCard.BackgroundColor3 = hex(if bossWave then tokens.accent else tokens.ink)
+			bannerText.TextColor3 = hex(if bossWave then tokens.ink else tokens.chalk)
+			if d.after then -- drop it once the hold runs out, even with no sync between
+				d.after(DefenceHud.BANNER_HOLD, function()
+					banner.Visible = DefenceHud.bannerVisible(shownAt, clock())
+				end)
+			end
+		end
+		banner.Visible = DefenceHud.bannerVisible(shownAt, clock())
 		if state.phase == "done" then
 			go.Visible = false
 			early.Text = if state.lives > 0 then d.text.done else d.text.lost

@@ -1,0 +1,3 @@
+{ "name": "boot", "tree": { "$className": "DataModel",
+  "ReplicatedStorage": { "Lib": { "$path": "src/lib" } },
+  "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client.client.luau" } } } } }

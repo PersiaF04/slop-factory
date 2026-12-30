@@ -54,7 +54,7 @@ function RaceJuice.mount(env: any, remotes: any, pad: BasePart)
 		local c = S.ring(track, k)
 		cps[k] = origin * v(c.x, c.y, c.z)
 	end
-	local player, base = Players.LocalPlayer, env.theme.base
+	local player, base = Players.LocalPlayer, require(Sim.Theme).base -- tokens; env.theme is the flat spec theme
 	local gold = rbx.ColorSequence.new({
 		rbx.ColorSequenceKeypoint.new(0, rbx.Color3.fromHex(base.accent)),
 		rbx.ColorSequenceKeypoint.new(1, rbx.Color3.fromHex(base.premium)),
