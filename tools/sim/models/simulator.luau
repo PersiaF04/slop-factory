@@ -69,12 +69,18 @@ function Model.start(config: any, player: any): any
 		tops[egg.id] = top
 		table.insert(eggs, egg)
 	end
+	local zones = {}
 	return {
 		config = config,
 		balance = 0,
 		rebirths = 0,
 		upgrade = 0,
-		zones = {},
+		zones = zones,
+		-- Scratch views reused every tick; buys mutate zones/pets in place, so they stay
+		-- true. Rules.isUnlocked/stack/eggCost only read them, nothing retains them (#1756).
+		owned = { zones = zones },
+		data = { rebirths = 0, upgrade = 0 },
+		eggData = { hatched = 0 },
 		pets = {}, -- equipped bonuses, best first (players drop the rest, so capacity is ignored)
 		clicks = math.min(player.clicksPerSecond, 1 / config.train.cooldown),
 		rolls = rolls, -- one seeded roll per egg
@@ -86,10 +92,7 @@ end
 local function bestZone(state: any): string
 	local best = state.config.zones[1]
 	for _, zone in state.config.zones do
-		if
-			Rules.isUnlocked(state.config, { zones = state.zones }, zone.id)
-			and zone.bonus > best.bonus
-		then
+		if Rules.isUnlocked(state.config, state.owned, zone.id) and zone.bonus > best.bonus then
 			best = zone
 		end
 	end
@@ -97,14 +100,15 @@ local function bestZone(state: any): string
 end
 
 function Model.income(state: any): number
-	local data = { rebirths = state.rebirths, upgrade = state.upgrade }
+	local data = state.data
+	data.rebirths, data.upgrade = state.rebirths, state.upgrade
 	local stack = Rules.stack(state.config, data, state.pets, 0)
 	return Rules.trainGain(state.config, bestZone(state), Multipliers.total(stack)) * state.clicks
 end
 
 function Model.goals(state: any): { any }
 	local config, goals = state.config, {}
-	local owned = { zones = state.zones }
+	local owned = state.owned
 	for _, zone in config.zones do
 		local gated = state.rebirths < (zone.rebirths or 0) -- not for sale yet: no goal
 		if not gated and not Rules.isUnlocked(config, owned, zone.id) then
@@ -118,6 +122,8 @@ function Model.goals(state: any): { any }
 		end
 	end
 	-- Each egg in an owned zone, while one of its pets could still beat the worst one equipped.
+	local eggData = state.eggData
+	eggData.hatched = #state.pets
 	for _, egg in state.eggs do
 		local room = #state.pets < config.inventory.slots
 			or state.pets[#state.pets] < state.tops[egg.id]
@@ -125,7 +131,7 @@ function Model.goals(state: any): { any }
 			table.insert(goals, {
 				name = egg.name,
 				-- A new save's first hatch is cheap (Rules.eggCost, #888); no pet yet means none.
-				cost = Rules.eggCost(config, egg, { hatched = #state.pets }),
+				cost = Rules.eggCost(config, egg, eggData),
 				buy = function(s)
 					table.insert(s.pets, s.rolls[egg.id]())
 					table.sort(s.pets, function(a, b)
