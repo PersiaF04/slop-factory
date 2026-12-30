@@ -212,6 +212,7 @@ local SPECS = {
 	UiDiveMap = require("./UiDiveMap.spec"),
 	UiDiveReplay = require("./UiDiveReplay.spec"),
 	UiTangleBar = require("./UiTangleBar.spec"),
+	UiTangleDuel = require("./UiTangleDuel.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),

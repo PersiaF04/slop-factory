@@ -31,6 +31,7 @@ function MinigameResult.mount(env: any, remotes: any)
 		phone = phone,
 		landscape = device.preset ~= "phonePortrait",
 	})
+	env.resultCard = card -- other flows replay the shared card (the duel's own "over" phase)
 	local intent = remotes:WaitForChild("MinigameIntent") :: RemoteEvent
 	local function send(what: string)
 		return function()
