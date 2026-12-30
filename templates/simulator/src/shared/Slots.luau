@@ -127,8 +127,8 @@ raceCard.text[2] = 4
 -- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
 local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
 -- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
-local raceLobby = slot(0.6, 0.36, 0.5, 0.035, 0.5, 0, 21) -- "Patchwork Pilot · BOT"
-raceLobby.text[2] = 5
+local raceLobby = slot(0.6, 0.4, 0.5, 0.035, 0.5, 0, 37) -- "Track of the Day · Jelly Canopy Weave"
+raceLobby.text[2] = 6
 -- The progress minimap: one slim full-width strip in the top band — eight racer
 -- dots by progress, the local player in premium gold (ui/RaceMinimap). No text.
 local raceMinimap = slot(0.96, 0.06, 0.5, 0.02, 0.5, 0, 0)
