@@ -15,7 +15,16 @@ export type Env = { rbx: any, tweens: any, motion: any, delay: (number, () -> ()
 
 -- o: button takes the input and mounts the ring; meter is ComboMeter (its ring's angles);
 -- armed is the cost bar's live affordable state; confirm sends the Rebirth intent.
-function RebirthHold.new(env: Env, o: { button: any, theme: any, meter: any, armed: () -> boolean, confirm: () -> () })
+function RebirthHold.new(
+	env: Env,
+	o: {
+		button: any,
+		theme: any,
+		meter: any,
+		armed: () -> boolean,
+		confirm: () -> (),
+	}
+)
 	local ring = ComboRing.new(env, { parent = o.button, theme = o.theme, rules = o.meter })
 	local clock = env.rbx.Instance.new("NumberValue") -- drives the ring's fill 0 -> 1
 	clock.Changed:Connect(function(v: number)
