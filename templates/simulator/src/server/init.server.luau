@@ -290,87 +290,38 @@ local raidLive: any = nil
 local tutorials: any = nil -- first-run guides, built after the product hooks
 local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
-local spinActions = Rules.actions(Config, spinDay, {
-	income = function(player)
-		return incomeOf[player] or Rules.OFFLINE.trainsPerSecond
-	end,
-	raidOn = function()
-		return raidLive ~= nil and raidLive.state(os.time()).phase == "on"
-	end,
-	-- Skip the Wait (#888): true once a storm takes it; false (no storm runs here, as in the
-	-- AFK place) makes the handler refund instead.
-	skipHurricane = function()
-		if storm then
-			storm.skip(os.time())
-		end
-		return storm ~= nil
-	end,
-	pay = function(player, data, currency, amount)
-		local delta = { currency = currency, amount = amount, reason = "IAP" }
-		return (economy:apply(player, data, delta))
-	end,
-})
-local grantRevive = spinActions.raidRevive
-spinActions.raidRevive = function(player: Player?, data: any, product: any)
-	if player and tutorials and not tutorials.done(player, "raid") then
-		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
-	end
-	local ok = grantRevive(player, data, product)
-	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
-		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
-	end
-	return ok
-end
--- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
-local grantSpin = spinActions.extraSpin
-spinActions.extraSpin = function(player: Player?, data: any, _product: any)
-	local ok = grantSpin(player, data, _product)
-	if ok and player then
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
-	end
-	return ok
-end
-local passes = Monetization.start({
+-- Product hooks, passes and the paid-roll gate (#93, #888, #1184, #1566): Rules.actions'
+-- live wrappers, Monetization.start's pass store, the perk/bonus/luck lookups and the
+-- RandomPolicy gate live in ProductsServer (#1756 — the register ceiling); the raid,
+-- tutorial and storm apis are built later, so they reach it through zero-arg getters.
+local products = require(script.ProductsServer).start({
+	Config = Config,
+	rules = Rules,
 	saves = saves,
 	economy = economy,
+	analytics = analytics,
+	monetization = Monetization,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = spinActions,
-	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
-	onPurchase = function(player, entry)
-		analytics.custom(player, "Purchase", entry.price or 0)
-		analytics.onboarding(player, "FirstPurchase")
+	RandomPolicy = RandomPolicy,
+	policyService = PolicyService,
+	dailySpin = DailySpin,
+	spinDay = spinDay,
+	spinNeeds = spinNeeds,
+	incomeOf = incomeOf,
+	raidLive = function()
+		return raidLive
+	end,
+	tutorials = function()
+		return tutorials
+	end,
+	storm = function()
+		return storm
+	end,
+	perkLuck = function(player)
+		return perksOfData(saves.get(player)).eggLuck
+			+ PerkTree.bonus(Config, saves.get(player), "luck")
 	end,
 })
-
--- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
-local function perkOf(player: Player, key: string, value: any?): number
-	return Rules.passPerk(Config, function(passId)
-		return passes.owns(player, passId)
-	end, key, value)
-end
-
-local function passBonus(player: Player): number
-	return Rules.passBonus(Config, function(passId)
-		return passes.owns(player, passId)
-	end)
-end
-
--- Paid random items (#93): restricted players can't hatch a paid egg, and anyone may buy a
--- chosen pet directly at its average cost through hatching. Rolls use the boosted odds that
--- the client's Odds UI shows (Luck attribute).
-local policy = RandomPolicy.new(function(player)
-	return PolicyService:GetPolicyInfoForPlayerAsync(player)
-end)
-local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
-local function luck(player: Player): number
-	return Rules.luck(Config, function(passId)
-		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
-		Config,
-		saves.get(player),
-		"luck"
-	)
-end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
 -- LiveConfig events join Gust Hour and the weekend in the `event` source.
@@ -405,7 +356,8 @@ economy.apply = function(self, player, data, grant)
 		and grant.reason ~= "IAP"
 	then
 		grant = table.clone(grant)
-		grant.amount = Rules.eventEarn(grant.amount, perkOf(player :: any, "eventCurrency"))
+		grant.amount =
+			Rules.eventEarn(grant.amount, products.perkOf(player :: any, "eventCurrency"))
 	end
 	if
 		grant
@@ -453,8 +405,12 @@ local live = LiveOps.start({
 
 -- One Train tap's gain for this player now, with every multiplier source.
 local function gainOf(player: Player, data: any, combo: number?): number
-	local stack =
-		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
+	local stack = Rules.stack(
+		Config,
+		data,
+		Rules.petBonuses(Config, inventory, data),
+		products.passBonus(player)
+	)
 	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
@@ -515,7 +471,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 				Config,
 				data,
 				Rules.petBonuses(Config, inventory, data),
-				passBonus(player)
+				products.passBonus(player)
 			)
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
@@ -597,7 +553,8 @@ if inDune then
 		random = math.random,
 		-- Spice is never sold, so this stays open; the gate is kept for a paid currency.
 		restricted = function(player)
-			return Rules.isPaid(Config, duneConfig.event.currency) and policy.restricted(player)
+			return Rules.isPaid(Config, duneConfig.event.currency)
+				and products.policy.restricted(player)
 		end,
 		remote = remote,
 		-- Reuse a remote the shared setup made (EventQuestSync): one instance per name.
@@ -618,7 +575,8 @@ if inDune then
 		-- Own Breeze income: the AFK island's best-zone stack (Gust Hour and weekend boosts
 		-- included, as the island's) at the offline trickle rate. May yield on a pass lookup.
 		income = function(player, data)
-			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local stack =
+				Rules.stack(Config, data, inventory:bonuses(data), products.passBonus(player))
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			local gain =
 				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
@@ -697,7 +655,7 @@ local welcome = WelcomeHold.start({
 	remote = remote,
 	data = saves.get,
 	economy = economy,
-	owns = passes.owns,
+	owns = products.passes.owns,
 	analytics = analytics,
 	quest = questProgress,
 	delay = task.delay,
@@ -710,7 +668,7 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			player:SetAttribute("Luck", luck(player))
+			player:SetAttribute("Luck", products.luck(player))
 			local saved = saves.get(player)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = if welcome.held(player) then saved.lastSeen else os.time()
@@ -744,7 +702,7 @@ task.spawn(function()
 				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
-				passSlots[saved] = perkOf(player, "slots")
+				passSlots[saved] = products.perkOf(player, "slots")
 				local perTap = gainOf(player, saved)
 				incomeOf[player] = perTap * Rules.OFFLINE.trainsPerSecond
 				player:SetAttribute("PerTap", perTap) -- the Train button's per-tap line
@@ -763,10 +721,13 @@ task.spawn(function()
 						Rules.indexSlots(Config, saved)
 					)
 				)
-				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
-				player:SetAttribute("ZoneWarp", perkOf(player, "warp") > 0)
-				player:SetAttribute("AutoHatch", perkOf(player, "autoHatch") > 0)
-				player:SetAttribute("RainbowTrail", perkOf(player, "cosmetic", "rainbowTrail") > 0)
+				player:SetAttribute("FastHatch", products.perkOf(player, "fastHatch") > 0)
+				player:SetAttribute("ZoneWarp", products.perkOf(player, "warp") > 0)
+				player:SetAttribute("AutoHatch", products.perkOf(player, "autoHatch") > 0)
+				player:SetAttribute(
+					"RainbowTrail",
+					products.perkOf(player, "cosmetic", "rainbowTrail") > 0
+				)
 				autoCarry[player] = (autoCarry[player] or 0) + (held.autoTrain and 0.5 or 0)
 				while autoCarry[player] >= 1 do
 					autoCarry[player] -= 1
@@ -805,7 +766,7 @@ task.spawn(function()
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			local barred = eggIsPaid and policy.restricted(player)
+			local barred = products.eggIsPaid and products.policy.restricted(player)
 			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
 				analytics.custom(player, "PaidRandomRestricted", 1)
 			end
@@ -813,7 +774,7 @@ task.spawn(function()
 			-- The wheel hides its Robux Extra Spin from restricted players (#1566).
 			player:SetAttribute(
 				"SpinRestricted",
-				Rules.spinIsPaid(Config) and policy.restricted(player)
+				Rules.spinIsPaid(Config) and products.policy.restricted(player)
 			)
 			onboarding.tick(player)
 			local data = saves.get(player)
@@ -828,7 +789,7 @@ task.spawn(function()
 			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
 				local taps = pass.perk.autoTrain
-				if data and taps and pass.id ~= 0 and passes.owns(player, pass.id) then
+				if data and taps and pass.id ~= 0 and products.passes.owns(player, pass.id) then
 					for _ = 1, if taps == true then 1 else math.floor(taps) do
 						train(player, data)
 					end
@@ -870,11 +831,11 @@ local hatch = require(script.HatchServer).start({
 		return trades.escrowed(player, uid) -- a pet in an open trade is never let go
 	end,
 	restricted = function(player)
-		return eggIsPaid and policy.restricted(player)
+		return products.eggIsPaid and products.policy.restricted(player)
 	end,
-	luck = luck,
+	luck = products.luck,
 	boostLeft = boostLeft,
-	perkOf = perkOf,
+	perkOf = products.perkOf,
 	progress = questProgress,
 	onboarding = onboarding,
 	analytics = analytics,
@@ -887,7 +848,7 @@ spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
 	-- A bought spin is a paid random item (#1566): restricted players get a fixed prize. The
 	-- lookup may yield, so it runs before the spin is spent.
-	local fixed = Rules.spinIsPaid(Config) and policy.restricted(player)
+	local fixed = Rules.spinIsPaid(Config) and products.policy.restricted(player)
 	local extras = DailySpin.extra(data, spinDay())
 	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
@@ -938,7 +899,7 @@ trades = require(script.TradeServer).start({
 	remotes = remotes,
 	players = Players,
 	policy = PolicyService,
-	eggIsPaid = eggIsPaid,
+	eggIsPaid = products.eggIsPaid,
 	inventory = inventory,
 	inventorySync = inventorySync,
 	saves = saves,
@@ -1204,7 +1165,8 @@ if spec.event and EventEgg.spec(spec) then
 		end,
 		-- Static Pack sells the event currency for Robux, so the egg is a paid random item.
 		restricted = function(player)
-			return Rules.isPaid(Config, Config.event.currency) and policy.restricted(player)
+			return Rules.isPaid(Config, Config.event.currency)
+				and products.policy.restricted(player)
 		end,
 	})
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
@@ -1457,7 +1419,7 @@ remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data
 end)
 -- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
 remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	if perkOf(player, "warp") > 0 then
+	if products.perkOf(player, "warp") > 0 then
 		enterZone(player, data, zoneId)
 	end
 end)
@@ -2416,7 +2378,7 @@ storm = require(script.HurricaneServer).start({
 	economy = economy,
 	gainOf = gainOf,
 	rush = rush,
-	policy = policy,
+	policy = products.policy,
 	progress = questProgress,
 	buy = hatch.buy,
 	rng = rng,
@@ -2555,7 +2517,7 @@ end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
-		data.rebirths += Rules.rebirthExtra(data, perkOf(player, "rebirthGain")) -- Rebirth Rocket
+		data.rebirths += Rules.rebirthExtra(data, products.perkOf(player, "rebirthGain")) -- Rebirth Rocket
 		questProgress(player, data, "rebirth", 1)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
@@ -2809,8 +2771,12 @@ local function onPlayerAdded(player: Player)
 	end)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local stack =
-		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
+	local stack = Rules.stack(
+		Config,
+		data,
+		Rules.petBonuses(Config, inventory, data),
+		products.passBonus(player)
+	)
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout (#888), held for the welcome-back card's claim (#1187).
@@ -2873,7 +2839,7 @@ Players.PlayerRemoving:Connect(function(player)
 	autoCarry[player] = nil
 	analytics.left(player)
 	onboarding.left(player)
-	policy.forget(player)
+	products.policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
 	require(script.Unlocks).forget(player)
