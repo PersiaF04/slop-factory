@@ -1,0 +1,104 @@
+{
+  "currencies": [
+    "Breeze",
+    "Gems",
+    "Static",
+    "Shards",
+    "Spice"
+  ],
+  "days": [
+    {
+      "balances": [
+        23303,
+        36,
+        0,
+        0,
+        0
+      ],
+      "day": 1,
+      "rebirths": 6
+    },
+    {
+      "balances": [
+        41246,
+        72,
+        0,
+        0,
+        0
+      ],
+      "day": 2,
+      "rebirths": 15
+    },
+    {
+      "balances": [
+        84457,
+        108,
+        0,
+        0,
+        0
+      ],
+      "day": 3,
+      "rebirths": 22
+    },
+    {
+      "balances": [
+        51433,
+        144,
+        0,
+        0,
+        0
+      ],
+      "day": 4,
+      "rebirths": 29
+    },
+    {
+      "balances": [
+        36634,
+        180,
+        0,
+        0,
+        0
+      ],
+      "day": 5,
+      "rebirths": 35
+    },
+    {
+      "balances": [
+        72634,
+        216,
+        0,
+        0,
+        0
+      ],
+      "day": 6,
+      "rebirths": 40
+    },
+    {
+      "balances": [
+        243806,
+        252,
+        0,
+        0,
+        0
+      ],
+      "day": 7,
+      "rebirths": 46
+    }
+  ],
+  "rebirths": 46,
+  "streakPet": "sunday_sunkite",
+  "unlocks": [
+    {
+      "day": 1,
+      "zone": "cliffs"
+    },
+    {
+      "day": 1,
+      "zone": "peak"
+    },
+    {
+      "day": 6,
+      "zone": "canopy"
+    }
+  ]
+}
