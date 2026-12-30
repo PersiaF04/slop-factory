@@ -66,7 +66,7 @@ local it mirrors):
 | 2068-2127 | level-up celebration | LevelView |
 | 2128-2204 | `refreshUpgrade` | ShopView |
 | 2205-2293 | zone unlock pop-up, funny fail | ZoneUnlockView |
-| 2294-2510 | Critters panel, trade, inventory tools | PetsView |
+| 2294-2510 | Critters panel, trade, inventory tools | PetsView (ui/CritterEquip exists) |
 | 2511-2567 | toasts (`note`) | NoticeView |
 | 2568-2636 | AFK Cloud banner, friends chip | AfkBannerView |
 | 2637-2754 | hatch reveal | HatchView |

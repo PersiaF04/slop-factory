@@ -22,7 +22,7 @@ Simulation > Incremental Simulator
 ```text
 Tap to catch the wind, fly your paper kite higher and hatch sky critters that help it soar!
 
-Train Breeze to climb a ladder of ridiculous skies: Windy Cliffs, Storm Peak, the Jelly Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension, then out past the Moon Bounce House all the way to The Final Kite.
+Train Breeze to climb a ladder of ridiculous skies: Windy Cliffs, Storm Peak, the Crystal Canopy, Spaghetti Reef, the Toaster Galaxy, Grandma's Attic Dimension, then out past the Moon Bounce House all the way to The Final Kite.
 
 - Hatch critters from a new egg in every zone, then fuse and enchant them
 - Rebirth to multiply every gust
