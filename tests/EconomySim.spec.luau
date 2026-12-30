@@ -1,28 +1,40 @@
--- Economy sanity sim (#1756): a scripted 7-day Kite Rush player on the shipped Config,
+-- Economy sanity sim (#1756): scripted 7-day Kite Rush players on the shipped Config,
 -- driven only through the real rules — Rules.trainGain/isUnlocked/unlockZone/buyUpgrade/
--- giftSession/claimGift, Rebirth.perform, DailyStreak.reward, DailySpin.play/grant/spin —
--- with the framework Economy applying every delta, so a NaN/inf/non-integer in any gain
--- or price is rejected before it can reach a balance.
+-- hatch/afkSecond/afkClaim/offline, giftSession/claimGift, Rebirth.perform,
+-- DailyStreak.reward, DailySpin.play/grant/spin — with the framework Economy applying
+-- every delta, so a NaN/inf/non-integer in any gain or price is rejected before it can
+-- reach a balance.
 --
--- Player policy (deliberately simple, so a policy change diffs the recorded curve):
---   two 30-minute sessions a day (tools/sim/rules.json's player). Each minute: train the
---   whole minute in the best open zone at the plain stacked gain — no pets, combo or
---   friend bonus, the solo floor — claim every playtime gift that opened, spend every
---   spin the wheel has ready, then buy once in priority order: the next zone the
---   rebirth gate allows, else a rebirth, else one Bigger Kite. Each day opens with the
---   streak reward; day 7 also claims the streak pet (pet gifts are outside the policy).
---   `now` is active-play seconds — gift clocks and boosts count play minutes, never
---   offline time.
--- The stall nudge is in the policy (#1756): parked ten minutes at a zone it can't
--- afford with no hatch yet, the server nudges once — modelled as one scripted hatch
--- through the real Rules.hatch, and from then on the player hatches any owned egg
--- that can still improve its equipped set (the pacing model's policy,
--- tools/sim/models/simulator.luau). Before the nudge the player never hatches.
--- Day-end balances and unlock days are golden in tests/fixtures/economy/kite-rush.json;
--- regenerate it with `ECONOMY_CURVE=write lune run tests`. The pace it asserts: Storm
--- Peak inside the first hour (day 1, the spec's documented target), every opened zone
--- in spec order inside the week, the Reef by day 7 (the nudged player makes it; the
--- no-pet floor it fixes never did), and the day-7 streak pet.
+-- Three profiles (POLICIES), each a policy table through the same runProfile driver so a
+-- policy change diffs the recorded curve. All three get two 30-minute sessions a day
+-- (tools/sim/rules.json's player), the day-start streak reward, and the day-7 streak
+-- pet; `now` is active-play seconds — gift clocks and boosts count play minutes.
+--   floor:    taps `train` a second in the best open zone at the plain stacked gain —
+--             no pets, combo or friend bonus, the solo floor — claims every playtime
+--             gift that opened, spends every spin the wheel has ready, then buys once
+--             in priority order: the next zone the rebirth gate allows, else a rebirth,
+--             else one Bigger Kite. It never hatches until the stall nudge (#1756):
+--             ten minutes parked at a gate it can't afford flips data.hatchNudge once,
+--             models one scripted Rules.hatch, and from then on it hatches any owned
+--             egg that can still improve its equipped set (the pacing model's egg-goal
+--             policy, tools/sim/models/simulator.luau).
+--   hatching: the same player, but the egg-goal hatch policy runs from minute 1 — it
+--             never waits for a stall, so the nudge never fires.
+--   idle:     logs in, claims the streak (the login panel is its one proactive tap),
+--             then parks on the AFK Cloud for the session: Rules.afkSecond banks 0.1
+--             trains a second plus the 900-second AFK Gift into data.afk.pot, drained
+--             by Rules.afkClaim at each session's end like the server's OnAfk-off path
+--             (init.server pays floor(pot * perTap)). Between logins it draws the
+--             capped away payout (Rules.offline, OFFLINE.cap = 8h — the game's own
+--             return hook; the active profiles deliberately skip it, staying a floor).
+--             It never taps, claims a playtime gift, spins, buys or hatches, so it
+--             unlocks nothing — whatever it banks stays banked.
+-- Day-end balances and unlock days are golden in tests/fixtures/economy/kite-rush.json
+-- under `profiles`; regenerate it with `ECONOMY_CURVE=write lune run tests`. The pace
+-- the active curves assert: Storm Peak inside the first hour (day 1, the spec's
+-- documented target), every opened zone in spec order inside the week, the Reef by
+-- day 7 (any player who hatches makes it; the no-pet floor never did), and the day-7
+-- streak pet.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -41,8 +53,18 @@ local Config = require("../games/kite-rush/Config")
 
 local FIXTURE = "tests/fixtures/economy/kite-rush.json"
 local DAYS, SESSIONS, MINUTES, CLICKS = 7, 2, 30, 4 -- rules.json's player
+local AWAY = 86400 - SESSIONS * MINUTES * 60 -- real seconds between two daily logins
 
-local function week(t: any): any
+local POLICIES = {
+	-- The solo floor (#1756): active but never hatches until the gate-stall nudge.
+	floor = { train = CLICKS, hatch = "nudge" },
+	-- The hatching player: the pacing model's egg-goal policy on from day 1.
+	hatching = { train = CLICKS, hatch = "always" },
+	-- The idle player: present, parked on the AFK Cloud, never acts.
+	idle = { train = 0, hatch = "never", afk = true },
+}
+
+local function runProfile(t: any, policy: any): any
 	local economy = Economy.new(Config.currencies)
 	local inventory = Inventory.new({
 		collection = Collectibles.new(Config.collection),
@@ -55,7 +77,7 @@ local function week(t: any): any
 	end
 	local data: any = { currencies = {}, zones = {} }
 	local curve = { days = {}, unlocks = {}, rebirths = 0 }
-	local seed, now, stalled = 7, 0, 0
+	local seed, now, wall, stalled = 7, 0, 0, 0
 	local function roll() -- deterministic wheel draw (models/simulator.luau's LCG)
 		seed = (seed * 1103515245 + 12345) % 2147483648
 		return (seed // 65536) / 32768
@@ -139,9 +161,10 @@ local function week(t: any): any
 		elseif not bought then
 			Rules.buyUpgrade(Config, economy, "sim", data)
 		end
-		-- A nudged player keeps hatching (#1756): the cheapest owned-zone egg whose pool
-		-- can still beat the worst equipped pet, like the pacing model's egg goals.
-		if data.hatchNudge then
+		-- A hatching player keeps hatching (#1756): the cheapest owned-zone egg whose
+		-- pool can still beat the worst equipped pet, the pacing model's egg goals —
+		-- on from day 1 for `hatch = "always"`, from the nudge on for `hatch = "nudge"`.
+		if policy.hatch == "always" or data.hatchNudge then
 			local equipped, worst = inventory:equipped(data), math.huge
 			for _, pet in equipped do
 				worst = math.min(worst, pet.bonus or 0)
@@ -171,12 +194,24 @@ local function week(t: any): any
 		if day >= Config.streakGift.day then
 			curve.streakPet = Rules.streakGift(Config, data, day)
 		end
+		if policy.afk and day > 1 then
+			wall += AWAY -- the night between logins pays the capped away rate
+			grant(Config.train.currency, Rules.offline(data, gain(), wall), "Offline")
+		end
 		for _ = 1, SESSIONS do
 			local session = Rules.giftSession(now)
 			for _ = 1, MINUTES do
 				now += 60
+				wall += 60
+				if policy.afk then -- parked on the AFK Cloud, like OnAfk in init.server
+					for _ = 1, 60 do
+						Rules.afkSecond(data)
+					end
+					finite()
+					continue
+				end
 				DailySpin.play(data, day, 60)
-				grant(Config.train.currency, gain() * CLICKS * 60, "Train")
+				grant(Config.train.currency, gain() * policy.train * 60, "Train")
 				for slot in Rules.gifts(Config) do
 					local reward = Rules.claimGift(Config, session, slot, now)
 					if reward then
@@ -213,6 +248,15 @@ local function week(t: any): any
 					hatch(Rules.eggs(Config)[1]) -- the hub's egg, always the nearest
 				end
 			end
+			if policy.afk then -- leaving the cloud drains the pot at the live per-tap
+				local paid = math.floor(Rules.afkClaim(data) * gain())
+				if paid > 0 then
+					grant(Config.train.currency, paid, "Afk")
+				end
+			end
+		end
+		if policy.afk then -- the next login's away payout measures from lastSeen
+			data.lastSeen = wall
 		end
 		local balances = {}
 		for _, c in Config.currencies do
@@ -220,15 +264,18 @@ local function week(t: any): any
 		end
 		table.insert(curve.days, { day = day, rebirths = data.rebirths or 0, balances = balances })
 	end
-	curve.currencies = Config.currencies
 	curve.hatched = data.hatched or 0
 	return curve
 end
 
 return function(t)
-	local curve
+	local curves: any
 	t.test("kite-rush 7-day sim: finite balances, zones on the documented pace", function()
-		curve = week(t)
+		curves = {}
+		for name, policy in POLICIES do
+			curves[name] = runProfile(t, policy)
+		end
+		local curve = curves.floor
 		local day = {}
 		for i, u in curve.unlocks do
 			day[u.zone] = u.day
@@ -242,20 +289,41 @@ return function(t)
 		t.expect(curve.streakPet == Config.streakGift.pet, "day-7 streak pet")
 	end)
 
-	t.test("the gate stall nudges once, and the hatching player reaches the Reef", function()
-		t.expect(curve, "sim did not run")
+	t.test("the gate stall nudges once, and every hatching player reaches the Reef", function()
+		t.expect(curves, "sim did not run")
+		local curve = curves.floor
 		t.expect(curve.nudged ~= nil, "ten priced-out minutes never nudged")
 		t.expect((curve.hatched or 0) >= 1, "the nudged player never hatched")
-		local day = {}
-		for _, u in curve.unlocks do
-			day[u.zone] = u.day
+		for _, name in { "floor", "hatching" } do
+			local day = {}
+			for _, u in curves[name].unlocks do
+				day[u.zone] = u.day
+			end
+			t.expect(
+				day.reef and day.reef <= 7,
+				`{name}: Reef opened day {day.reef or "never"}, not by 7`
+			)
 		end
-		t.expect(day.reef and day.reef <= 7, `Reef opened day {day.reef or "never"}, not by 7`)
+		t.expect((curves.hatching.hatched or 0) >= 1, "the day-1 hatcher never hatched")
+		t.expect(curves.hatching.nudged == nil, "the day-1 hatcher needed the stall nudge")
 	end)
 
-	t.test("the recorded curve matches tests/fixtures/economy/kite-rush.json", function()
-		t.expect(curve, "sim did not run")
-		local json = serde.encode("json", curve, true)
+	t.test("the idle player banks its trickle and unlocks nothing", function()
+		t.expect(curves, "sim did not run")
+		local idle = curves.idle
+		t.expect(#idle.unlocks == 0, "idle unlocked a zone — it never buys")
+		t.expect(idle.rebirths == 0, "idle rebirthed")
+		t.expect((idle.hatched or 0) == 0, "idle hatched")
+		t.expect(#idle.days == DAYS, "idle curve is not a full week")
+		-- Balances are asserted finite and non-negative after every simulated minute
+		-- (finite() in runProfile); the day-7 streak pet is the login claim.
+		t.expect(idle.streakPet == Config.streakGift.pet, "idle missed the day-7 streak pet")
+	end)
+
+	t.test("the recorded curves match tests/fixtures/economy/kite-rush.json", function()
+		t.expect(curves, "sim did not run")
+		local doc = { currencies = Config.currencies, profiles = curves }
+		local json = serde.encode("json", doc, true)
 		if process.env.ECONOMY_CURVE == "write" then
 			fs.writeFile(FIXTURE, json)
 		end
