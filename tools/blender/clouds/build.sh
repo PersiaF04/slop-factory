@@ -6,12 +6,16 @@ set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 abs() { mkdir -p "$1" && (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 out="$(abs "$1")"; renders="$(abs "$2")"; shift 2
+# The checked-in reports (tests/CloudMeshes.spec.luau) move only with the shipped assets; a
+# scratch build reports beside its renders.
+reports="$renders"
+[ "$out" = "$(abs "$here/../../../games/kite-rush/assets/CloudMeshes")" ] && reports="$here/stats"
 blender="${BLENDER:-$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe}"
 fail=0
 for name in "$@"; do
-  stats="$here/stats/$name.json"
+  stats="$reports/$name.json"
   rm -f "$stats" "$out/$name.error.txt"
-  "$blender" --background --factory-startup --python "$here/run.py" -- "$name" "$out" "$renders" >/dev/null 2>&1
+  "$blender" --background --factory-startup --python "$here/run.py" -- "$name" "$out" "$renders" "$reports" >/dev/null 2>&1
   for _ in $(seq 1 120); do # the Store launcher returns before Blender finishes
     { [ -f "$stats" ] || [ -f "$out/$name.error.txt" ]; } && break
     sleep 2
