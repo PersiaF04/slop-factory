@@ -500,13 +500,52 @@ function Rules.eggPool(config: any, eggId: string): any
 end
 
 -- Roll sources and their odds tables, one per egg, for the paid-random-items gate
--- (tests/OddsGate.spec).
+-- (tests/OddsGate.spec). Each event egg rolls on its own percentage table (`percent`);
+-- the wheel's prizes are a source too once extra spins sell for Robux. `ui` names the
+-- client surface that discloses the source's odds before the player pays.
 function Rules.rollSources(config: any): { any }
 	local paid, sources = Rules.isPaid(config, config.egg.currency), {}
 	for _, egg in Rules.eggs(config) do
 		local rarities = Rules.eggPool(config, egg.id).rarities
-		table.insert(sources, { name = egg.name, rarities = rarities, paid = paid })
+		table.insert(
+			sources,
+			{ name = egg.name, rarities = rarities, paid = paid, ui = "OddsShelf" }
+		)
 	end
+	-- Event critter eggs (EventEgg): the hub event's odds are on the OddsShelf; a place
+	-- event's are in that place's own shop (DuneStore).
+	local eventEggs = {}
+	if config.event and config.event.egg then
+		table.insert(eventEggs, { event = config.event, ui = "OddsShelf" })
+	end
+	for _, event in config.events or {} do
+		if event.egg then
+			table.insert(eventEggs, { event = event, ui = "DuneStore" })
+		end
+	end
+	for _, each in eventEggs do
+		local rarities = {}
+		for _, critter in each.event.egg.critters do
+			table.insert(rarities, { name = critter.name, weight = critter.odds })
+		end
+		table.insert(sources, {
+			name = each.event.egg.name,
+			rarities = rarities,
+			paid = Rules.isPaid(config, each.event.currency),
+			percent = true,
+			ui = each.ui,
+		})
+	end
+	local prizes = {}
+	for _, prize in Rules.SPIN.prizes do
+		table.insert(prizes, { name = prize.name, weight = prize.weight })
+	end
+	table.insert(sources, {
+		name = "Daily Spin",
+		rarities = prizes,
+		paid = Rules.spinIsPaid(config),
+		ui = "DailySpin.rows",
+	})
 	return sources
 end
 
@@ -554,6 +593,7 @@ end
 -- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
 Rules.INDEX_TEXT = {
 	milestone = "Index %d/%d: %s",
+	setLine = "%s set %s  ·  %s", -- a collection set's name, count and bonus on the board
 	slot = "+%d critter slot",
 	slots = "+%d critter slots",
 }
@@ -631,9 +671,17 @@ end
 
 -- The rebirth multiplier after `rebirths` (#975): each rebirth multiplies training by
 -- 1 + bonusPerRebirth, so it compounds (x1.1^n at 0.1) and keeps pace with the rebirth cost's
--- growth instead of adding a flat step.
+-- growth instead of adding a flat step. A tampered save's count (1e30 rebirths, #2105) would
+-- overflow the power to inf — crashing Multipliers.total's bonus assert or riding a grant
+-- into a balance — so the exponent clamps at the last count whose result still fits a
+-- double; past it the compounding has simply run out of numbers. Negative counts clamp to
+-- x1, since the stack contract wants bonus >= 0.
 function Rules.rebirthMultiplier(config: any, rebirths: number): number
-	return (1 + config.rebirth.bonusPerRebirth) ^ rebirths
+	local growth = 1 + config.rebirth.bonusPerRebirth
+	local log = math.log(growth)
+	-- ln(1.7976931348623157e308), the largest double: the last `rebirths` whose power is finite.
+	local last = if log > 0 then math.floor(709.782712893384 / log) else math.huge
+	return growth ^ math.clamp(rebirths, 0, last)
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
@@ -1033,6 +1081,7 @@ Rules.MENU_TEXT = {
 	index = "Index",
 	daily = "Spin",
 	play = "Play",
+	atlas = "Sky Atlas", -- the endless level map's card, opened from the top of Play (#1756)
 	codes = "Codes",
 	settings = "Settings",
 }
@@ -1135,6 +1184,36 @@ Rules.HUD_TEXT = {
 	codeHint = "Type a code, then Redeem",
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
+	levelUp = "Level up!", -- the level disc while the next upgrade is affordable
+	levelPct = "Lv %d%s %d%%", -- level, star tag and progress percent (levelLine fills it)
+	equipHint = "Your critters - tap to equip", -- index heading until the first count refresh
+	buyPet = "Buy %s %s", -- the egg card's direct pet purchase
+	fuseReady = "x%d ready", -- a fuse tile's collected sets count
+	devOverlay = "Dev overlay", -- Studio-only tuning panel's title
+}
+-- The price button reads HUD_TEXT.need ("Need <n>") when the balance is short; its tap
+-- tells that from an affordable buy by matching the format's fixed prefix.
+function Rules.needsMore(text: string): boolean
+	local prefix = (string.gsub(Rules.HUD_TEXT.need, "%%s", ""))
+	return text:sub(1, #prefix) == prefix
+end
+
+-- The level disc's "Lv 12 ★3 84%" readout: level, star tag (when rebirthed) and progress.
+function Rules.levelLine(level: number, stars: number, percent: number): string
+	return string.format(
+		Rules.HUD_TEXT.levelPct,
+		level,
+		if stars > 0 then ` ★{stars}` else "",
+		percent
+	)
+end
+
+-- The rebirth card's info rows and footer (shown by refreshRebirth).
+Rules.REBIRTH_TEXT = {
+	now = "%d rebirths: x%s %s",
+	next = "Next: x%s %s",
+	reset = "Resets %s. Keeps critters and zones.",
+	what = "Start over: x%s %s, again each rebirth",
 }
 -- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
 Rules.PERK_TEXT = {
@@ -2012,7 +2091,8 @@ end
 -- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
 -- Kite Workshop's parts and crafted kites (#852); v6 the minigame tutorials done (#1611);
 -- v7 the per-minigame stats (shared/MinigameStats, #1756); v8 the Sky Atlas (server/AtlasServer);
--- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756).
+-- v9 the farthest generated zone bought (`reach`, shared/ZoneGen, #1756); v10 the Sky Race's
+-- per-track best laps on the map-wide courses and the last Track of the Day finished (#1756).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -2045,6 +2125,10 @@ Rules.migrations = {
 	end,
 	[8] = function(data: any): any -- v9: no generated zone bought yet
 		data.reach = data.reach or 0
+		return data
+	end,
+	[9] = function(data: any): any -- v10: no lap on the map-wide courses, no daily raced
+		data.raceLaps, data.raceDaily = data.raceLaps or {}, data.raceDaily or -1
 		return data
 	end,
 }
@@ -2098,6 +2182,8 @@ function Rules.defaults(config: any): { [string]: any }
 		minigames = {}, -- shared/MinigameStats: best, stars, xp and level per minigame (#1756)
 		atlas = { at = 1, stars = {} }, -- server/AtlasServer: the next unplayed level, best stars
 		reach = 0, -- the farthest generated zone bought (shared/ZoneGen, #1756); 0: none
+		raceLaps = {}, -- shared/RaceGhost: best lap seconds per Sky Race track id (#1756)
+		raceDaily = -1, -- the UTC day of the last Track of the Day finished (RaceTrackGen.pick)
 	}
 end
 
@@ -2283,7 +2369,13 @@ function Rules.actions(
 		if hooks.pay then
 			return hooks.pay(player, data, currency, amount)
 		end
-		data.currencies[currency] = (data.currencies[currency] or 0) + amount
+		-- Economy.applyAll's gate for this direct write: a non-finite balance (an inf
+		-- crate priced off an inf income) never lands in the save as JSON null.
+		local balance = (data.currencies[currency] or 0) + amount
+		if balance ~= balance or math.abs(balance) == math.huge then
+			return false
+		end
+		data.currencies[currency] = balance
 		return true
 	end
 	local function crate(player: any, data: any, seconds: number): boolean

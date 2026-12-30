@@ -59,6 +59,12 @@ local function world()
 		broadcast = function()
 			w.boards += 1
 		end,
+		atlas = function()
+			return w.level
+		end,
+		report = function(_, run)
+			w.report = run
+		end,
 		session = { -- shared/MinigameSession's shape, recorded on the world
 			enter = function(player, id)
 				w.attr[player] = id
@@ -155,6 +161,30 @@ return function(t)
 		w.clock += SPEC.cooldown
 		t.expect(w.dive.start("ana"), "again after the cooldown")
 	end)
+
+	t.test(
+		"a Sky Atlas dive drops higher and further off, and reports its score (#1756 E3)",
+		function()
+			local w = world()
+			w.level = { seed = 99, difficulty = 5 }
+			w.where.ana = { x = 2004, y = 238, z = 300 }
+			w.dive.start("ana")
+			local hard = KiteDive.level(SPEC, 5)
+			t.expect(w.last("start").seed == 99 and w.where.ana.y == LAND.y + hard.height, "higher")
+			t.expect(hard.height > SPEC.height and hard.drift > SPEC.drift, "and further off")
+			w.fly("ana", w.where.ana, 1)
+			w.fly("ana", { x = 2, y = 103, z = 301 }, 9)
+			w.fly("ana", { x = 2, y = 103, z = 301 }, 1)
+			local done = w.last("end")
+			local want = { rings = done.rings, grade = done.grade, landed = done.landed }
+			t.expect(w.report and w.report.metrics.score == DiveScore.score(want), "its score")
+			w.clock += SPEC.cooldown
+			w.where.ana = { x = 2004, y = 238, z = 300 }
+			w.dive.start("ana")
+			w.dive.cancel("ana", "test")
+			t.expect(w.report.outcome == "lose", "a cancelled Atlas dive is a loss")
+		end
+	)
 
 	t.test("a teleport ends the dive unpaid; a stop off the pad pays the miss rate", function()
 		local w = world()

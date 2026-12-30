@@ -1,6 +1,8 @@
 -- ZoneMap (#1181): node spots, the curved dotted route, states, tags, zoom and centring.
+local fs = require("@lune/fs")
 local ZoneMap = require("../templates/simulator/src/shared/ZoneMap")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local KiteRush = require("../games/kite-rush/Config")
 
 local ZONES = {
 	{ id = "meadow", cost = 0 },
@@ -75,5 +77,59 @@ return function(t)
 		t.expect(ZoneMap.centre(0.5, 1000, 200) == 400)
 		t.expect(ZoneMap.centre(0.01, 1000, 200) == 0 and ZoneMap.centre(1, 1000, 200) == 800)
 		t.expect(ZoneMap.centre(0.5, 100, 200) == 0, "a canvas smaller than the window")
+	end)
+	t.test("n zones (#1756): the spec's, then two past the farthest, the last WINDOW", function()
+		local spec = #KiteRush.zones
+		local early, from = ZoneMap.zones(KiteRush, 5)
+		t.expect(#early == spec and from == 1 and early[spec].id == "final", "zone 5: the spec")
+		local next2 = ZoneMap.zones(KiteRush, spec)
+		t.expect(#next2 == spec + 2 and next2[spec + 2].id == `z{spec + 2}`, "two ahead")
+		local deep, at = ZoneMap.zones(KiteRush, 5000)
+		t.expect(#deep == ZoneMap.WINDOW and at == 5002 - ZoneMap.WINDOW + 1, "windowed")
+		t.expect(deep[#deep].id == "z5002" and deep[1].n == at, "ends two past 5000")
+		t.expect(ZoneMap.zones(KiteRush, 5000) == deep, "built once per reach")
+		local route = ZoneMap.layout(deep)
+		t.expect(#route == ZoneMap.WINDOW and ZoneMap.aspect(#deep) < 15, "the map stays small")
+	end)
+	t.test("the server's generated Zone_ flags follow the map's window and stay bounded", function()
+		local first, flags = #KiteRush.zones + 1, {}
+		local lo, hi, from, to = ZoneMap.flags(KiteRush, nil, 5000)
+		t.expect(lo == from and hi == to and to == 5002, "a join flags only the window")
+		t.expect(to - from + 1 == ZoneMap.WINDOW, "the window's size")
+		t.expect(select(3, ZoneMap.flags(KiteRush, nil, 3)) == first, "never a spec zone")
+		local player = {
+			GetAttribute = function(self, name: string)
+				return self.attrs[name]
+			end,
+			SetAttribute = function(self, name: string, value: any)
+				self.attrs[name] = value
+			end,
+			attrs = {},
+		}
+		for far = 1, 200 do -- a session climbing 200 zones, flagged by the server's own call
+			ZoneMap.setFlags(KiteRush, player, function(n)
+				return `z{n}`
+			end, far)
+		end
+		for name, value in player.attrs do
+			local n = tonumber(name:match("^Zone_z(%d+)$"))
+			t.expect(n ~= nil or name == "ZoneReach", `only zone flags and ZoneReach: {name}`)
+			flags[n or 0] = if n then value else nil
+		end
+		t.expect(player.attrs.ZoneReach == 200, "ZoneReach records the farthest zone")
+		lo, hi, from, to = ZoneMap.flags(KiteRush, nil, 200)
+		local kept = 0
+		for n in flags do
+			kept += 1
+			t.expect(n >= from and n <= to, `zone {n} left the window and was cleared`)
+		end
+		t.expect(
+			kept == ZoneMap.WINDOW and flags[200] and not flags[201],
+			"owned to 200, two ahead"
+		)
+		lo, hi, from = ZoneMap.flags(KiteRush, 200, 50) -- a lower farthest zone clears the top
+		t.expect(lo == from and hi == 202, "both windows are swept")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(server:find("ZoneMap).setFlags(", 1, true) ~= nil, "the server's call")
 	end)
 end

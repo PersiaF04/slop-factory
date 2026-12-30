@@ -33,7 +33,7 @@ function DuneCards.start(deps: Deps): any
 	gui.Parent = deps.hud.into
 	local dim = rbx.Instance.new("TextButton") -- a tap outside the card shuts it
 	dim.Name, dim.Text, dim.AutoButtonColor, dim.Active = "Backdrop", "", false, true
-	dim.Selectable = false -- a gamepad lands on the card, not the dim
+	dim.Selectable = false -- device-check: ignore (a gamepad lands on the card, not the dim)
 	dim.Size, dim.Position = UDim2.new(1, 240, 1, 240), UDim2.fromOffset(-120, -120) -- device-check: ignore (a full-bleed dim past the insets, not a HUD slot)
 	dim.BackgroundColor3, dim.BackgroundTransparency = rbx.Color3.new(0, 0, 0), 0.45
 	dim.Parent = gui
