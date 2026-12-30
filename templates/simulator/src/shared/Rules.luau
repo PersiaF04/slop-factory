@@ -19,11 +19,24 @@ function Rules.trainGain(config: any, zoneId: string, multiplier: number): numbe
 end
 
 -- A spec zone, or a generated one past the spec (shared/ZoneGen: id `z<n>`, up to its MAX).
+-- The spec lookup is cached per config: it is pure on the (immutable) spec, and the
+-- linear scan ran once per isUnlocked/trainGain call — ~8 times on each of a sim run's
+-- ~27k income ticks (#1756). Generated zones are never cached: each call makes a fresh one.
+local zoneById = setmetatable({}, { __mode = "k" }) -- config -> { [zoneId] = spec zone }
+
 function Rules.zone(config: any, zoneId: string): any
-	for _, zone in config.zones do
-		if zone.id == zoneId then
-			return zone
+	local byId = zoneById[config]
+	if not byId then
+		byId = {}
+		for _, zone in config.zones do
+			-- The old linear scan returned the first zone with a duplicate id.
+			byId[zone.id] = byId[zone.id] or zone
 		end
+		zoneById[config] = byId
+	end
+	local zone = byId[zoneId]
+	if zone then
+		return zone
 	end
 	local n = ZoneGen.number(config, zoneId)
 	return n and ZoneGen.zone(config, n)
@@ -554,8 +567,17 @@ end
 Rules.SET_BONUS = 0.25
 Rules.SET_TEXT = "+%d%% %s"
 
+-- The sets list is pure on the (immutable) spec, so it is built once per config: setBonus
+-- rebuilt it on every stack read — every one of a sim run's ~27k income ticks (#1756).
+-- Callers get the shared table back and must not mutate it.
+local setsByConfig = setmetatable({}, { __mode = "k" })
+
 function Rules.sets(config: any): { any }
-	local sets = {}
+	local sets = setsByConfig[config]
+	if sets then
+		return sets
+	end
+	sets = {}
 	for _, rarity in config.collection.rarities do
 		local items = {}
 		for _, pet in config.collection.collectibles do
@@ -566,6 +588,7 @@ function Rules.sets(config: any): { any }
 		local bonus = string.format(Rules.SET_TEXT, Rules.SET_BONUS * 100, config.train.currency)
 		table.insert(sets, { name = rarity.name, items = items, bonus = bonus })
 	end
+	setsByConfig[config] = sets
 	return sets
 end
 
@@ -582,6 +605,9 @@ end
 -- `collection.milestones` entry hit pays `breeze` to the stack and `slots` to equipSlots.
 function Rules.indexCount(config: any, data: any): number
 	local owned, count = Rules.owned(data.inventory), 0
+	if next(owned) == nil then
+		return 0 -- nothing held: no collectible can count
+	end
 	for _, pet in config.collection.collectibles do
 		if owned[pet.id] then
 			count += 1
@@ -632,11 +658,11 @@ function Rules.indexMilestones(config: any, data: any): { any }
 end
 
 function Rules.indexBreeze(config: any, data: any): number
-	local total = 0
-	for _, m in Rules.indexMilestones(config, data) do
-		if m.hit then
-			total += m.breeze
-		end
+	local count, total = (data and Rules.indexCount(config, data) or 0), 0
+	-- Sum straight off the spec: indexMilestones' per-row tables are the Index card's job,
+	-- and stack() reads this on every income tick (#1756). Same test as its `hit` flag.
+	for _, m in config.collection.milestones or {} do
+		total += if count >= m.at then m.breeze or 0 else 0
 	end
 	return total
 end
@@ -659,6 +685,9 @@ end
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
+	if next(owned) == nil then
+		return 0 -- no set can be complete with nothing held
+	end
 	for _, set in Rules.sets(config) do
 		local full = #set.items > 0
 		for _, item in set.items do
