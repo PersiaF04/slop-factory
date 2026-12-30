@@ -16,6 +16,9 @@ end
 function BenchTiming.run(ticks: number, tick: (number) -> ()): (number, number, { number })
 	local p50s, p95s, i = {}, {}, 0
 	for round = 0, BenchTiming.ROUNDS do
+		-- Lune's Luau runs a full collect; Roblox's std allows only "count", and this file never
+		-- ships to Roblox.
+		-- selene: allow(incorrect_standard_library_use, must_use)
 		collectgarbage("collect")
 		local ms = table.create(ticks)
 		for n = 1, ticks do
