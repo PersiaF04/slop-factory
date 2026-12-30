@@ -1,6 +1,7 @@
 -- The codes panel's redeemed list (#1756): a pasted code tidies in the box and submits once,
--- the stub strip shows one stub per paid code, deduped, newest first, inside the card's
--- list, and keeps 14 pt text and the 44 pt Redeem floor. Under the Lune roblox fake.
+-- a refused attempt shakes the box side to side (a paid one only pulses), the stub strip
+-- shows one stub per paid code, deduped, newest first, inside the card's list, and keeps
+-- 14 pt text and the 44 pt Redeem floor. Under the Lune roblox fake.
 local roblox = require("@lune/roblox")
 local CodeDesk = require("../templates/simulator/src/shared/CodeDesk")
 local CodeStubs = require("../templates/simulator/src/client/ui/CodeStubs")
@@ -10,11 +11,23 @@ local Icons = require("../templates/simulator/src/shared/Icons")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig(reply: any)
-	local s = { sent = {}, on = {} }
+	local s = { sent = {}, kicks = {}, on = {} }
 	local function nop() end
 	local motion = { enabled = nop, scale = nop, tween = nop, open = nop }
 	function motion.press()
 		return nop
+	end
+	function motion.spring(_, onValue: (number) -> ())
+		return {
+			snap = function(x: number)
+				if x ~= 0 then
+					table.insert(s.kicks, x)
+				end
+				onValue(x)
+			end,
+			set = onValue,
+			stop = nop,
+		}
 	end
 	local fx = {
 		centre = nop,
@@ -62,6 +75,18 @@ return function(t)
 		t.expect(s.ticket.box.Text == "KITE-DAY2025", "the box tidies pasted text")
 		s.on.Activated()
 		t.expect(#s.sent == 1 and s.sent[1] == "KITE-DAY2025", "the tidy code, once")
+	end)
+
+	t.test("a refused attempt shakes the box; a paid one never does", function()
+		local no = rig({ ok = false, kind = "unknown" })
+		no.ticket.box.Text = "NOPE"
+		no.on.Activated()
+		t.expect(#no.kicks == 1 and no.kicks[1] == CodeTicket.SHAKE.kick, "the fail shake")
+		t.expect(no.ticket.box.Position.X.Offset == 0, "and the spring rests it back")
+		local yes = rig({ ok = true, kind = "ok", code = "YAY" })
+		yes.ticket.box.Text = "YAY"
+		yes.on.Activated()
+		t.expect(#yes.kicks == 0, "success pulses instead")
 	end)
 
 	t.test("the stub strip shows and dedupes paid codes, newest first", function()
