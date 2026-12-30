@@ -1,0 +1,1 @@
+{"className": "Model", "children": [{"name": "PuffMedium", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [16.63, 6.83, 10.77], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}

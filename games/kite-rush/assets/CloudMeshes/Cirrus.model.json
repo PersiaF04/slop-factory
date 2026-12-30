@@ -1,0 +1,1 @@
+{"className": "Model", "children": [{"name": "Cirrus", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [43.6, 3.7, 6.81], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}
