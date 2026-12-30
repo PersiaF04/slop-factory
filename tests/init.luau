@@ -648,6 +648,7 @@ local SPECS = {
 	Idempotency = require("./Idempotency.spec"),
 	TickBench = require("./TickBench.spec"),
 	DataStoreBudget = require("./DataStoreBudget.spec"),
+	Teleport = require("./Teleport.spec"),
 }
 
 local passed, failed = 0, 0
