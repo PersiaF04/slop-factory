@@ -79,7 +79,6 @@ local Patchwork = require(script.Patchwork)
 local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
-local Hurricane = require(script.Hurricane)
 local WelcomeHold = require(script.WelcomeHold)
 local ObbySession = require(script.ObbySession)
 
@@ -2463,89 +2462,26 @@ task.spawn(function()
 	end
 end)
 
--- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
--- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
--- a free hatch of the player's best open egg at extra luck; a Robux product can start the
--- storm, so it is a paid random item: a restricted player gets Breeze instead.
-local hurricane: any = Rules.hurricane(Config)
-if hurricane then
-	local folder = Instance.new("Folder")
-	folder.Name, folder.Parent = "Hurricane", world.root
-	local over: CFrame = spawnAt or CFrame.new()
-	local floating, held = {}, {}
-	local eggDeps = {
-		restricted = function(player)
-			return policy.restricted(player)
-		end,
-		breeze = function(player, data)
-			local gain = gainOf(player, data) * Rules.STORM_EGG_TRAINS
-			local grant = { currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-			if not economy:apply(player, data, grant) then
-				return false
-			end
-			rush.earned(player, gain, os.time())
-			questProgress(player, data, "earn", gain)
-			return true
-		end,
-		hatch = function(player, data)
-			local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
-				return Rules.isUnlocked(Config, data, zoneId)
-			end)
-			return hatch.buy(player, data, false, nil, egg.id, hurricane.luck)
-		end,
-		near = function(player, egg) -- the server's own check, never the touch alone
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			return root ~= nil and (root.Position - egg.Position).Magnitude <= 12
-		end,
-	}
-	storm = Hurricane.new(Config, Rules, {
-		roll = function()
-			return rng:NextNumber()
-		end,
-		publish = function(at, ends)
-			workspace:SetAttribute("HurricaneAt", at)
-			workspace:SetAttribute("HurricaneEnds", ends)
-		end,
-		start = function()
-			for _, player in Players:GetPlayers() do
-				local character = player.Character
-				if character and character:FindFirstChild("HumanoidRootPart") then
-					character:PivotTo(character:GetPivot() + Vector3.new(0, hurricane.lift, 0))
-				end
-			end
-			floating, held = Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift), {}
-			for _, egg in floating do
-				egg.Touched:Connect(function(hit)
-					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-					local data = player and saves.get(player)
-					if data then
-						Hurricane.collect(egg, player, data, eggDeps, held)
-					end
-				end)
-			end
-		end,
-		finish = function()
-			folder:ClearAllChildren()
-			floating = {}
-		end,
-	}, os.time())
-	task.spawn(function()
-		while true do
-			storm.tick(os.time())
-			if storm.on then -- the eggs sink toward the pad over the storm
-				Hurricane.drift(
-					rbx,
-					floating,
-					over,
-					hurricane.lift,
-					hurricane.lasts,
-					os.time() - storm.at()
-				)
-			end
-			task.wait(1)
-		end
-	end)
-end
+-- MEGA HURRICANE (#888): the storm clock, the lift and the floating storm eggs live in
+-- HurricaneServer (#1756 — the register ceiling); `storm` is its api for gainOf's bonus
+-- and the Skip the Wait product.
+storm = require(script.HurricaneServer).start({
+	Config = Config,
+	rules = Rules,
+	rbx = rbx,
+	root = world.root,
+	over = spawnAt or CFrame.new(),
+	players = Players,
+	workspace = workspace,
+	saves = saves,
+	economy = economy,
+	gainOf = gainOf,
+	rush = rush,
+	policy = policy,
+	progress = questProgress,
+	buy = hatch.buy,
+	rng = rng,
+})
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
