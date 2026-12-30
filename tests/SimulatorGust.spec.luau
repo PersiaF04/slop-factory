@@ -223,7 +223,8 @@ return function(t)
 		has("Gust.hold(pulls[player], workspace:GetServerTimeNow())")
 		has("Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)")
 		has("tapTrain(player, data, pull.mult)")
-		has("local gain = gainOf(player, data, combo) * (taps or 1)")
+		-- EconomyServer (#1756): the tap's gain moved with the economy plumbing.
+		has("local gain = eco.gainOf(player, data, combo) * (taps or 1)")
 		has("pulls[player] = nil")
 	end)
 

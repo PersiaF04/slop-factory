@@ -322,10 +322,6 @@ local products = require(script.ProductsServer).start({
 	end,
 })
 
--- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
--- LiveConfig events join Gust Hour and the weekend in the `event` source.
-local multipliers: { [string]: { number } } = {}
-
 -- Daily/weekly quests, the Sky Journey and the Tempest questline (#849, #852, #981): the
 -- three sync remotes, the dirty flags the tick flushes and the join pushes live in
 -- QuestServer (#1756 — the 200-local-register ceiling); questProgress fans each confirmed
@@ -340,95 +336,33 @@ local quests = require(script.QuestServer).start({
 })
 local questProgress = quests.progress
 
--- Static earned through the economy also feeds the questline's earnEvent steps —
--- earned currency only: questline, daily and journey payouts don't re-count as earnings.
-local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true, IAP = true }
-local applyEconomy = economy.apply
-economy.apply = function(self, player, data, grant)
-	local currency = Config.event and Config.event.currency
-	-- Double Static (`eventCurrency`): every earned event-currency grant, never a purchase.
-	if
-		grant
-		and typeof(player) == "Instance"
-		and grant.currency == currency
-		and (grant.amount or 0) > 0
-		and grant.reason ~= "IAP"
-	then
-		grant = table.clone(grant)
-		grant.amount =
-			Rules.eventEarn(grant.amount, products.perkOf(player :: any, "eventCurrency"))
-	end
-	if
-		grant
-		and grant.currency == currency
-		and (grant.amount or 0) > 0
-		and not EARN_EVENT_PAYOUT[grant.reason]
-	then
-		if EventQuests.progress(Config, data, "earnEvent", grant.amount) > 0 then
-			quests.flag(player, "event")
-		end
-	end
-	return applyEconomy(self, player, data, grant)
-end
-
--- A claimed boost's seconds left; the spec names what it speeds up ("breeze" train gain,
--- "luck" hatch odds), worth the template's standard event +1 while it lasts.
-local function boostLeft(data: any, name: string): number
-	local at = data.questBoosts and data.questBoosts[name]
-	return if at then math.max(0, at - os.time()) else 0
-end
-
-local live = LiveOps.start({
-	config = Config.liveops,
+-- The economy plumbing (#849, #846, #888, #981): the apply override (Double Static +
+-- earnEvent), the LiveOps streak, gainOf's multiplier stack and the flat Static pay live
+-- in EconomyServer (#1756 — the register ceiling).
+local eco = require(script.EconomyServer).start({
+	Config = Config,
+	rules = Rules,
 	saves = saves,
 	economy = economy,
-	multipliers = multipliers,
-	store = store(function()
-		return DataStoreService:GetDataStore(LiveOps.STORE)
-	end),
 	analytics = analytics,
-	-- The streak gift (#888): day 7 adds the gift-only Mythic kite critter, once a save; a full
-	-- inventory unmarks it, so the next claim tries again.
-	claimed = function(player, data, streak)
-		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
-		if pet then -- the remotes are made further down, so look them up by name
-			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
-			require(script.RarePulls).announce({
-				remote = remotes:FindFirstChild("RewardToast"),
-				rarities = Config.collection.rarities,
-				analytics = analytics,
-			}, player, Rules.hatchToast(Config, player.DisplayName, pet))
-		end
+	inventory = inventory,
+	remotes = remotes,
+	eventQuests = EventQuests,
+	LiveOps = LiveOps,
+	liveEvents = LiveEvents,
+	multipliersKit = Multipliers,
+	store = store,
+	dataStoreService = DataStoreService,
+	social = social,
+	perkOf = products.perkOf,
+	passBonus = products.passBonus,
+	questFlag = quests.flag,
+	rushPerkBoost = rushPerkBoost,
+	zoneOf = zoneOf,
+	storm = function()
+		return storm
 	end,
-}, remotes)
-
--- One Train tap's gain for this player now, with every multiplier source.
-local function gainOf(player: Player, data: any, combo: number?): number
-	local stack = Rules.stack(
-		Config,
-		data,
-		Rules.petBonuses(Config, inventory, data),
-		products.passBonus(player)
-	)
-	stack.combo = { Rules.comboBonus(combo) }
-	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
-	local liveBonuses: { number } = multipliers.event or {}
-	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
-	if Rules.rushPerk(data, os.time()) then
-		table.insert(stack.event, rushPerkBoost) -- the Breeze Rush winner's aura (#846)
-	end
-	if boostLeft(data, "breeze") > 0 then
-		table.insert(stack.event, 1) -- a claimed quest boost (#849)
-	end
-	if Rules.boostLeft(data, "breeze", os.time()) > 0 then
-		table.insert(stack.event, 1) -- the 2× Breeze 15m product
-	end
-	stack.friend = { social.bonus(player) }
-	if storm and storm.bonus() > 0 then
-		table.insert(stack.event, storm.bonus()) -- x5 Breeze while a MEGA HURRICANE runs (#888)
-	end
-	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
-end
+})
 
 -- A hop to another place in the experience. TeleportAsync takes a list of players, and a
 -- refused or failed hop must never break the remote or prompt that asked for it.
@@ -501,16 +435,6 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		end
 	end)
 	return
-end
-
--- Cosmic Static (#981): flat, never Breeze-scaled, and only while the event runs; the economy
--- wrapper above adds Double Static and feeds the questline's earnEvent steps.
-local function payStatic(player: Player, data: any, kind: string, times: number)
-	local amount = Rules.eventStatic(Config, kind, os.time(), game.PlaceId) * times
-	if amount > 0 then
-		local currency = (Config :: any).event.currency
-		economy:apply(player, data, { currency = currency, amount = amount, reason = "Gameplay" })
-	end
 end
 
 -- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
@@ -597,14 +521,14 @@ if inDune then
 end
 
 function train(player: Player, data: any, combo: number?, taps: number?)
-	local gain = gainOf(player, data, combo) * (taps or 1)
+	local gain = eco.gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
 		player,
 		data,
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	rush.earned(player, gain, os.time())
-	payStatic(player, data, "perTap", taps or 1)
+	eco.payStatic(player, data, "perTap", taps or 1)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
@@ -697,7 +621,7 @@ task.spawn(function()
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
 				passSlots[saved] = products.perkOf(player, "slots")
-				local perTap = gainOf(player, saved)
+				local perTap = eco.gainOf(player, saved)
 				incomeOf[player] = perTap * Rules.OFFLINE.trainsPerSecond
 				player:SetAttribute("PerTap", perTap) -- the Train button's per-tap line
 				player:SetAttribute("BoostBreeze", Rules.boostLeft(saved, "breeze", os.time()))
@@ -734,15 +658,18 @@ task.spawn(function()
 				local rootPart = char and char:FindFirstChild("HumanoidRootPart")
 				if afkPad and rootPart and Rules.onAfk((rootPart :: any).Position, afkPad) then
 					if Rules.afkSecond(saved) then
-						local gift = math.floor(Rules.AFK.gift * gainOf(player, saved))
+						local gift = math.floor(Rules.AFK.gift * eco.gainOf(player, saved))
 						hooks:FireClient(player, "gift", gift)
 					end
 					player:SetAttribute("OnAfk", true)
 					player:SetAttribute("AfkGift", math.ceil(saved.afk.giftIn))
-					player:SetAttribute("AfkPot", math.floor(saved.afk.pot * gainOf(player, saved)))
+					player:SetAttribute(
+						"AfkPot",
+						math.floor(saved.afk.pot * eco.gainOf(player, saved))
+					)
 				elseif player:GetAttribute("OnAfk") then
 					player:SetAttribute("OnAfk", false)
-					local paid = math.floor(Rules.afkClaim(saved) * gainOf(player, saved))
+					local paid = math.floor(Rules.afkClaim(saved) * eco.gainOf(player, saved))
 					if
 						paid > 0
 						and economy:apply(
@@ -828,7 +755,7 @@ local hatch = require(script.HatchServer).start({
 		return products.eggIsPaid and products.policy.restricted(player)
 	end,
 	luck = products.luck,
-	boostLeft = boostLeft,
+	boostLeft = eco.boostLeft,
 	perkOf = products.perkOf,
 	progress = questProgress,
 	onboarding = onboarding,
@@ -851,7 +778,7 @@ remote("Spin", {}, function(player, data)
 		analytics.custom(player, "SpinFixed", 1) -- a bought spin paid out without a roll
 	end
 	if prize then
-		local amount = prize.amount * gainOf(player, data, nil)
+		local amount = prize.amount * eco.gainOf(player, data, nil)
 		economy:apply(
 			player,
 			data,
@@ -1230,7 +1157,7 @@ local function rootAt(player: Player): { x: number, y: number, z: number }?
 end
 local function trainNow(player: Player): number
 	local data = saves.get(player)
-	return if data then gainOf(player, data) else 0
+	return if data then eco.gainOf(player, data) else 0
 end
 
 -- Sky Rings (#852 lane D, spec rings): a ring trail opens above the train pad on the shared
@@ -1475,7 +1402,7 @@ if Rules.minigames(Config).pinata then
 					local data = player and saves.get(player)
 					if data and orb.Parent then
 						orb:Destroy()
-						local gain = gainOf(player, data)
+						local gain = eco.gainOf(player, data)
 							* Rules.pinataOrb(Config)
 							* (perksOfData(data).goldenBreeze and 2 or 1) -- #976 Golden Breeze
 						economy:apply(
@@ -1493,12 +1420,12 @@ if Rules.minigames(Config).pinata then
 	remote("PinataClick", {}, function(player, data)
 		local hit, burst = pinata.click(player, os.time())
 		if hit then
-			payStatic(player, data, "pinataHit", 1)
+			eco.payStatic(player, data, "pinataHit", 1)
 		end
 		for _, hitter in if burst then pinata.hitters() else {} do
 			local saved = saves.get(hitter)
 			if saved then
-				payStatic(hitter, saved, "pinataBreak", 1)
+				eco.payStatic(hitter, saved, "pinataBreak", 1)
 			end
 		end
 	end)
@@ -1709,7 +1636,7 @@ if spec.event and spec.event.raid then
 		remote = remote,
 		saves = saves,
 		economy = economy,
-		gainOf = gainOf,
+		gainOf = eco.gainOf,
 		progress = questProgress,
 		analytics = analytics,
 		tutorials = tutorials,
@@ -1728,7 +1655,7 @@ for zoneId, chest in world.chests do
 		if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
 			data.obby = data.obby or {}
 			data.obby[zoneId] = os.time()
-			local gain = gainOf(player, data) * Rules.obbyReward(Config)
+			local gain = eco.gainOf(player, data) * Rules.obbyReward(Config)
 			economy:apply(
 				player,
 				data,
@@ -2071,7 +1998,7 @@ if Rules.minigames(Config).gust then
 		pay = function(player)
 			local data = saves.get(player)
 			if data then
-				local gain = gainOf(player, data) * Rules.starPay(Config)
+				local gain = eco.gainOf(player, data) * Rules.starPay(Config)
 				economy:apply(
 					player,
 					data,
@@ -2173,7 +2100,7 @@ storm = require(script.HurricaneServer).start({
 	workspace = workspace,
 	saves = saves,
 	economy = economy,
-	gainOf = gainOf,
+	gainOf = eco.gainOf,
 	rush = rush,
 	policy = products.policy,
 	progress = questProgress,
@@ -2484,7 +2411,7 @@ if #Rules.gifts(Config) > 0 then
 		currency = Config.train.currency,
 		now = os.time,
 		gain = function(player, data)
-			return gainOf(player, data)
+			return eco.gainOf(player, data)
 		end,
 		progress = questProgress,
 		spin = function(player, data) -- today's day, not the day this server started
@@ -2514,103 +2441,42 @@ if #Rules.gifts(Config) > 0 then
 	end)
 end
 
-local function onPlayerAdded(player: Player)
-	local data = saves.load(player)
-	if not data then
-		return
-	end
-	trades.recover(data) -- a trade a crash cut short finishes the same on both sides
-	analytics.joined(player)
-	local now = os.time()
-	local returning = data.rebirths > 0
-		or (data.upgrade or 0) > 0
-		or (data.lastSeen or 0) > 0
-		or inventory:count(data) > 0
-		or economy:balance(data, Config.train.currency) > 0
-	local awayGap = (data.lastSeen or 0) > 0 and (now - data.lastSeen) >= Rules.OFFLINE.min
-	local tour = if returning
-			and awayGap
-			and type(data.tour) == "number"
-			and data.tour <= #Tour.steps(Config)
-		then nil
-		else data.tour
-	onboarding.start(player, returning, tour)
-	require(script.Cutscenes).publish(player, data, returning)
-	tutorials.publish(player)
-	player:SetAttribute("RingPractice", Config.rings and not tutorials.done(player, "rings") or nil)
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	for _, currency in Config.currencies do
-		local value = Instance.new("IntValue")
-		value.Name = currency
-		value.Value = economy:balance(data, currency)
-		value.Parent = stats
-	end
-	stats.Parent = player
-	inventorySync:FireClient(player, data.inventory)
-	accessibility.push(player)
-	player.CharacterAdded:Connect(function(character)
-		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
-		zoneOf[player] = nil
-		player:SetAttribute("Zone", nil)
-		character:WaitForChild("HumanoidRootPart", 10)
-		dress.showPets(player, data)
-	end)
-	dress.showPets(player, data)
-	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local stack = Rules.stack(
-		Config,
-		data,
-		Rules.petBonuses(Config, inventory, data),
-		products.passBonus(player)
-	)
-	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
-	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout (#888), held for the welcome-back card's claim (#1187).
-	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	if not welcome.join(player, data, away, now, live.view(player)) then
-		data.lastSeen = now
-	end
-	workshop.sync(player, data)
-	quests.join(player, data)
-	if Config.event then
-		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
-		player:SetAttribute("EventHat", data.eventHat)
-		player:SetAttribute("EventKite", data.eventKite)
-		player:SetAttribute("EventKites", EventKites.owned(Config, data))
-	end
-	live.push(player)
-	social.join(player, data, returning)
-	codes.join(player, data) -- the group card's member reward, when a group is set
-	task.spawn(hubBoards.join, player) -- the friends list yields
-	do -- party members already here (#1212); PartyId is "" outside a party
-		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
-		local function partyOf(p: Player): any
-			local ok, id = pcall(function()
-				return (p :: any).PartyId
-			end)
-			return ok and id
-		end
-		local ids = {}
-		for _, other in Players:GetPlayers() do
-			if other ~= player then
-				table.insert(ids, partyOf(other))
-			end
-		end
-		local mates = FriendParty.partySize(partyOf(player), ids)
-		if mates > 0 then
-			analytics.custom(player, "PartyInServer", mates)
-		end
-	end
-	if gifts then
-		gifts.join(player)
-	end
-end
-
-Players.PlayerAdded:Connect(onPlayerAdded)
-for _, player in Players:GetPlayers() do
-	task.spawn(onPlayerAdded, player)
-end
+-- Join wiring (#1187, #1209, #1212): the whole onPlayerAdded flow — save load, trade
+-- recovery, onboarding, leaderstats, welcome pay, workshop/quest/event/social joins and
+-- the friend-party funnel — lives in JoinServer (#1756 — the register ceiling); the
+-- lazily-built tutorials, hub boards and gifts reach it through zero-arg getters.
+require(script.JoinServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	economy = economy,
+	inventory = inventory,
+	analytics = analytics,
+	players = Players,
+	trades = trades,
+	onboarding = onboarding,
+	accessibility = accessibility,
+	tutorials = function()
+		return tutorials
+	end,
+	dress = dress,
+	inventorySync = inventorySync,
+	welcome = welcome,
+	eco = eco,
+	workshop = workshop,
+	quests = quests,
+	social = social,
+	codes = codes,
+	hubBoards = function()
+		return hubBoards
+	end,
+	gifts = function()
+		return gifts
+	end,
+	zoneOf = zoneOf,
+	multipliersKit = Multipliers,
+	products = products,
+})
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
