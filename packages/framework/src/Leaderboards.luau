@@ -20,6 +20,9 @@ export type ServeOptions = {
 	-- userId strings to names for the reply's rows (may yield; a remote keeps string keys)
 	names: ((userIds: { number }) -> { [string]: string })?,
 	onRequest: ((player: any, boardId: string) -> ())?, -- e.g. analytics, per served request
+	-- Specs inject the Players service; in-game its PlayerRemoving frees a leaving
+	-- player's request bucket so the limiter table stays bounded.
+	players: any?,
 }
 
 local RateLimit = require("./RateLimit")
@@ -127,8 +130,9 @@ function Leaderboards.serve(remotes: any, boards: { [string]: any }, options: Se
 	local opts: ServeOptions = options or {}
 	local maxPages: number = opts.maxPages or 10
 	local friendsOf = opts.friendsOf
+	local limiter = opts.limiter or RateLimit.new(4, 0.5)
 	remotes.LeaderboardRequest.OnServerEvent:Connect(Remote.guard({
-		limiter = opts.limiter or RateLimit.new(4, 0.5),
+		limiter = limiter,
 		checks = { Validate.string(40), Validate.integer(1, maxPages) },
 		handler = function(player: any, boardId: string, page: number)
 			local board = boards[boardId]
@@ -171,6 +175,7 @@ function Leaderboards.serve(remotes: any, boards: { [string]: any }, options: Se
 			})
 		end,
 	}))
+	Remote.forgetOnLeave(limiter, opts.players)
 end
 
 return Leaderboards
