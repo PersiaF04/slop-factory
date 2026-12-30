@@ -2155,18 +2155,25 @@ local petsHeading = heading(petsPanel, 0, HUD_TEXT.equipHint)
 local petPreview, pets = section(petsPanel, 1), section(petsPanel, 3) -- tools strip: order 2
 grid(pets)
 local items, trade, seenSync, trading = {}, nil, false, section(petsPanel, 4)
-local theirs = make("TextLabel", {
-	Size = UDim2.new(1, 0, 0, 44),
-	TextScaled = true,
-	Visible = false,
-}, trading)
-local confirm = button("Confirm", trading, function()
-	remotes.TradeConfirm:FireServer()
-end, HUE.shop)
-local idle = confirm.BackgroundColor3
-local cancel = button("Cancel", trading, function()
-	remotes.TradeCancel:FireServer()
-end, HUE.rebirth)
+-- The trade board (#1756): ui/TradePanel's Mine/Theirs columns with the ready->confirm lock.
+local tradeBoard = require(script.ui.TradePanel).mount({
+	rbx = env.rbx,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	parent = trading,
+	phone = Device.read().smallScreen,
+	size = Rules.TRADE.size,
+	delay = task.delay,
+	nameOf = function(uid: string): string
+		local item = items[uid]
+		return if item then Rules.petName(Config, item.id) else uid
+	end,
+	confirm = function()
+		remotes.TradeConfirm:FireServer()
+	end,
+	cancel = function()
+		remotes.TradeCancel:FireServer()
+	end,
+})
 local function refreshPets()
 	for _, child in pets:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -2325,14 +2332,7 @@ local function refreshPets()
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
-	theirs.Visible, confirm.Parent.Visible, cancel.Parent.Visible =
-		trade ~= nil, trade ~= nil, trade ~= nil
-	if trade then
-		local mark = if trade.confirmed[2] then "✓ " else ""
-		theirs.Text = mark
-			.. (if #trade.theirs > 0 then table.concat(trade.theirs, ", ") else "…")
-		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
-	end
+	tradeBoard.render(trade)
 end
 -- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
 -- bar, and ui/CritterPick's select mode with lock and a confirmed release.
