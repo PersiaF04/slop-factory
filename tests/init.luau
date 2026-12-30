@@ -302,6 +302,7 @@ local SPECS = {
 	EventQuests = require("./EventQuests.spec"),
 	DailyTrio = require("./DailyTrio.spec"),
 	Trio = require("./Trio.spec"),
+	UiTrioCard = require("./UiTrioCard.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	QuestCard = require("./QuestCard.spec"),
 	ActionStack = require("./ActionStack.spec"),

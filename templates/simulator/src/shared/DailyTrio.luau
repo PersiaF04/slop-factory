@@ -23,10 +23,16 @@ DailyTrio.LADDER = table.freeze({
 })
 -- stylua: ignore
 DailyTrio.TEXT = table.freeze({
-	title = "Daily Trio", play = "Play %d×", star = "Earn a star or win", claim = "Claim",
+	title = "Daily Trio", play = "Play %d×", star = "1 star or a win", claim = "Claim",
 	rung = "%d done", tomorrow = "Tomorrow: %s", done = "Trio complete! Back tomorrow",
-	reset = "New trio in %s",
+	reset = "New trio in %s", got = "%d/%d", check = "Done", reward = "+%d %s",
 })
+
+-- "07:04:09" to the reset, hours first (the card's countdown).
+function DailyTrio.clock(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%02d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60)
+end
 
 export type Row = { id: string, kind: string, n: number, got: number, done: boolean }
 export type View = {
