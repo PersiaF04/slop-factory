@@ -5,7 +5,7 @@
 -- the piece is hidden, and stops it back at rest under reduced motion or Effects: Lite. Display only: nothing here touches what the server grants.
 --
 --   local idle = IdleMotion.new(deps)
---   idle.sway(questLine); idle.bob(giftIcon); idle.shine(trainButton)
+--   idle.sway(questLine); idle.bob(giftIcon); idle.shine(rarityFrame)
 
 local IdleMotion = {}
 

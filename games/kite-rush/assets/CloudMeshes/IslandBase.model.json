@@ -1,1 +1,1 @@
-{"className": "Model", "children": [{"name": "IslandBase", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [41.73, 14.04, 33.38], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}
+{"className": "Model", "children": [{"name": "IslandBase", "className": "MeshPart", "properties": {"MeshId": "", "TextureID": "", "Size": [41.73, 13.96, 33.38], "Anchored": true, "CanCollide": false, "CanQuery": false, "CanTouch": false, "CastShadow": false, "CollisionFidelity": "Box"}}]}

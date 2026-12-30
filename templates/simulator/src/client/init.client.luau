@@ -1138,7 +1138,6 @@ local trainButton = button("Train", Slots.train, function()
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
-env.idle.shine(trainButton) -- Train is the one primary call to action
 -- Every tap shows what it earned (#1137): the rising "+N Breeze" and the counter pulse;
 -- client-only. No sound and no camera wobble (Persia, 12-29: "horrible sound, only just
 -- show the number increasing"); TapWind stays silent without an sfx.
