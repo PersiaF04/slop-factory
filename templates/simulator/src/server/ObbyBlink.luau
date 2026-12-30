@@ -16,10 +16,11 @@ export type State = "on" | "warn" | "off"
 
 -- Step{k}'s state at server time `t`: an untimed step is always "on".
 function ObbyBlink.state(k: number, t: number): State
-	local i = table.find(ObbyBlink.STEPS, k)
-	if not i then
+	local found = table.find(ObbyBlink.STEPS, k)
+	if not found then
 		return "on"
 	end
+	local i = found :: number
 	local p = (t + i * ObbyBlink.CYCLE / #ObbyBlink.STEPS) % ObbyBlink.CYCLE
 	if p < ObbyBlink.ON - ObbyBlink.WARN then
 		return "on"
