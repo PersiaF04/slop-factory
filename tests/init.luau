@@ -549,6 +549,7 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalBoard = require("./GoalBoard.spec"),
+	GoalIndex = require("./GoalIndex.spec"),
 	Achievements = require("./Achievements.spec"),
 	UiAchievementCard = require("./UiAchievementCard.spec"),
 	UiAchievementToast = require("./UiAchievementToast.spec"),
