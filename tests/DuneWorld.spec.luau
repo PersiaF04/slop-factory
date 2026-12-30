@@ -86,6 +86,10 @@ return function(t)
 			)
 			t.expect(parts < 200, `{parts} parts`)
 			t.expect(world.island.Parent == "workspace" and world.npc.Parent.Name == "DesertChosen")
+			t.expect(
+				world.npc.Name == "ChosenRoot" and count.Robe == 1,
+				"the fallback block figure"
+			)
 			local ridges = #DuneWorld.RIDGES * DuneWorld.RIDGE_SEGMENTS * 2
 			t.expect(
 				count.Ridge == ridges and count.Ledge == 2 * #DuneWorld.MESAS,
@@ -285,6 +289,74 @@ return function(t)
 			end
 		end
 	)
+
+	t.test("the Blender DesertChosen clones onto the root, facing the spawn", function()
+		local roblox = require("@lune/roblox")
+		local game = roblox.Instance.new("DataModel")
+		local source = roblox.Instance.new("Model")
+		source.Name = "DesertChosen"
+		local parts = {}
+		for _, row in
+			{
+				{ "Head", 0, 6.514, -0.051 },
+				{ "Eyes", 0, 6.554, -1.26 },
+				{ "Staff", 1.89, 4.412, 0 },
+			}
+		do
+			local piece = roblox.Instance.new("MeshPart")
+			piece.Name, piece.Anchored, piece.CanCollide = row[1], false, true
+			piece.Size = roblox.Vector3.new(1, 1, 1)
+			piece.CFrame = roblox.CFrame.new(row[2], row[3], row[4])
+			piece.Parent = source
+			parts[row[1]] = piece
+		end
+		local world = DuneWorld.build(
+			roblox,
+			game:GetService("Workspace"),
+			game:GetService("Lighting"),
+			nil,
+			source
+		)
+		local holder = world.npc.Parent
+		local rig = holder and holder:FindFirstChild("BlenderChosen")
+		t.expect(rig ~= nil and rig ~= source, "the shipped model cloned")
+		t.expect(holder:FindFirstChild("Robe") == nil, "no block figure beside the rig")
+		t.expect(world.npc.Name == "ChosenRoot" and world.npc.CanCollide, "the prompt root")
+		local head, eyes = rig:FindFirstChild("Head"), rig:FindFirstChild("Eyes")
+		t.expect(head and eyes and rig:FindFirstChild("Staff"), "the rig's parts")
+		for _, piece in rig:GetDescendants() do
+			if piece:IsA("BasePart") then
+				t.expect(piece.Anchored and not piece.CanCollide, `{piece.Name} static`)
+			end
+		end
+		t.expect(parts.Head.Anchored == false and parts.Head.CanCollide, "the source is unchanged")
+		t.expect(
+			eyes:HasTag("Pulse") and eyes:GetAttribute("speed") == 1.3,
+			"the eyes wear the slow client pulse"
+		)
+		t.expect(parts.Eyes:HasTag("Pulse") == false, "the source wears no tag")
+		t.expect(math.abs(head.CFrame.Position.Y - 6.514) < 0.01, "standing on the ground")
+		local function planar(pos)
+			return math.sqrt(pos.X ^ 2 + pos.Z ^ 2)
+		end
+		t.expect(
+			planar(eyes.CFrame.Position) < planar(head.CFrame.Position),
+			"the eyes look toward the spawn"
+		)
+	end)
+	t.test("the block DesertChosen remains the fallback without ChosenMeshes", function()
+		local roblox = require("@lune/roblox")
+		local game = roblox.Instance.new("DataModel")
+		local world =
+			DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"))
+		local holder = world.npc.Parent
+		t.expect(world.npc.Name == "ChosenRoot" and world.npc.Transparency == 1, "the prompt root")
+		t.expect(holder:FindFirstChild("BlenderChosen") == nil, "no mesh without the source")
+		t.expect(
+			holder:FindFirstChild("Robe") ~= nil and #holder:GetChildren() >= 4,
+			"block fallback"
+		)
+	end)
 	t.test("thermal glide routes reach every region from the spawn's mesa range", function()
 		local reached = {}
 		for i = 1, 6 do -- the mesa range's columns: a walk from the spawn

@@ -22,6 +22,7 @@ export type Deps = {
 	workspace: any,
 	terrain: any?, -- workspace.Terrain: the desert's ground (nil in specs: no Terrain fills)
 	lighting: any,
+	chosen: any?, -- ReplicatedStorage.ChosenMeshes.DesertChosen when the game ships it
 	players: any, -- the Players service
 	saves: any,
 	economy: any,
@@ -54,7 +55,7 @@ export type Deps = {
 function Dune.start(deps: Deps): any
 	local config, rbx = deps.config, deps.rbx
 	local event = config.event
-	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting, deps.terrain)
+	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting, deps.terrain, deps.chosen)
 	local quests = DuneQuests.start({
 		config = config,
 		rules = deps.rules,

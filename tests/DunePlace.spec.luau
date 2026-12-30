@@ -342,6 +342,11 @@ return function(t)
 			string.find(init, "terrain = workspace.Terrain,", from, true),
 			"the desert's Terrain"
 		)
+		t.expect(
+			string.find(init, 'FindFirstChild("ChosenMeshes")', from, true)
+				and string.find(init, 'FindFirstChild("DesertChosen")', from, true),
+			"the Blender DesertChosen"
+		)
 		for _, file in { "Dune", "DuneWorld", "DuneLoot", "DuneGround", "DuneQuests", "Wurm" } do
 			local source = fs.readFile(`templates/simulator/src/server/{file}.luau`)
 			for name in string.gmatch(source, "rbx%.([%u][%w]*)") do

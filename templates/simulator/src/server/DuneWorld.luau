@@ -91,7 +91,7 @@ local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata
 local WOOD, CLOTH, LEAF = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }
 
 -- `terrain` is workspace.Terrain (nil skips the Terrain, as under Lune, which has no Fill*).
-function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
+function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chosen: any?): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
 	local island = rbx.Instance.new("Model")
 	island.Name = "DuneCloud" -- streams by distance; only its Thermals model is Persistent
@@ -422,14 +422,47 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 		storm.CanCollide, storm.CanQuery, storm.Transparency = false, false, 0.55
 		CloudMeshes.swap(storm, "storm", 390, true) -- the storm heap in the dust's own colour
 	end
-	-- The Desert Chosen: a robed figure in a futuristic desert mask with glowing blue eyes.
+	-- The Desert Chosen: the Blender rig when the game ships it, else the robed block figure.
 	local camp = group("Camp")
 	group("DesertChosen", "Model", camp)
 	local n = DuneWorld.NPC
-	local npc = part("Robe", v(3, 6, 3), at(n[1], 3, n[3]), DUST, mat.Fabric)
-	part("Mask", v(2.4, 2.4, 2.4), at(n[1], 7.2, n[3]), MASK, mat.Metal)
-	for side = -1, 1, 2 do
-		ball("Eye", 0.6, at(n[1] + side * 0.5, 7.4, n[3] - 1.2), EYES, mat.Neon)
+	local npc = part("ChosenRoot", v(2.4, 6.7, 1.8), at(n[1], 3.35, n[3]), DUST, mat.Fabric)
+	npc.Transparency, npc.CanCollide = 1, true -- the one solid root the prompt and marker ride
+	local rig = nil
+	if chosen then
+		local ok, clone = pcall(function()
+			return chosen:Clone()
+		end)
+		rig = if ok then clone else nil
+	end
+	if rig then
+		rig.Name = "BlenderChosen"
+		local yaw = math.atan2(n[1], n[3]) -- the eyes' -Z front looks back at the spawn
+		local facing = at(n[1], 0, n[3]) * rbx.CFrame.Angles(0, yaw, 0)
+		local home = {}
+		for _, piece in rig:GetDescendants() do
+			if piece:IsA("BasePart") then
+				home[piece] = piece.CFrame
+			end
+		end
+		for piece, cf in home do
+			piece.Anchored, piece.CanCollide = true, false
+			piece.CFrame = facing * cf
+		end
+		rig.Parent = here -- placed before it enters the named tree
+		local eyes = rig:FindFirstChild("Eyes", true)
+		if eyes then -- the game's Ambience animator pulses the neon client-side (#1168)
+			eyes:AddTag("Pulse")
+			eyes:SetAttribute("low", 0.05)
+			eyes:SetAttribute("high", 0.35)
+			eyes:SetAttribute("speed", 1.3)
+		end
+	else
+		part("Robe", v(3, 6, 3), at(n[1], 3, n[3]), DUST, mat.Fabric)
+		part("Mask", v(2.4, 2.4, 2.4), at(n[1], 7.2, n[3]), MASK, mat.Metal)
+		for side = -1, 1, 2 do
+			ball("Eye", 0.6, at(n[1] + side * 0.5, 7.4, n[3] - 1.2), EYES, mat.Neon)
+		end
 	end
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame =
