@@ -139,7 +139,15 @@ function JourneyTrack.new(
 			end
 		end
 	end
-	local delay = d.delay or (if task then task.delay else nil)
+	-- Wrapped so the type is one function, not a union with task.delay's thread-returning overloads.
+	local delay: ((number, () -> ()) -> ())? = d.delay
+		or (
+			if task
+				then function(t: number, f: () -> ())
+					task.delay(t, f)
+				end
+				else nil
+		)
 	-- What the CanvasPosition signal does; the spec calls it directly like AtlasMap's.
 	local function sync()
 		paint()
