@@ -1,13 +1,11 @@
 --!strict
--- HatchStage (#1140): the hatch reveal's paper stage, built once on the FX layer and dressed
--- per hatch (`paint`); client/ui/HatchReveal plays shared/HatchReveal's beats on it. A turning
--- two-tint sunburst in the rarity colour, soft glow rings for rare tiers, a cut-paper egg in two
--- clipped halves with a torn zig-zag rim, then the critter (CritterView's model in `art`, or
--- its initial). A tap on the scrim or Skip skips. About 45 instances, built once and reused.
+-- HatchStage (#1140): the hatch reveal's minimal stage, built once on the FX layer and dressed
+-- per hatch (`paint`); client/ui/HatchReveal plays shared/HatchReveal's beats on it. Only a
+-- light dim sits behind the paper egg; the reveal is the bare critter large in the centre
+-- (CritterView's model in `art`, or its initial), its rarity and name beneath, and Nice centred
+-- below. A tap on the scrim or Skip skips. Built once and reused.
 local HatchStage = {}
 
-HatchStage.RAYS = 6 -- bars; each is two spokes of the sunburst
-HatchStage.RINGS = { { 0.62, 0.55 }, { 0.82, 0.72 }, { 1.02, 0.86 } } -- size, transparency
 HatchStage.TEETH = 6 -- zig-zag points along the torn rim
 
 function HatchStage.new(env: any)
@@ -39,30 +37,14 @@ function HatchStage.new(env: any)
 	-- The scrim is the skip target: a full-slot button under everything (44 pt and up).
 	local root = new("TextButton", { Name = "HatchReveal", Text = "", Visible = false }, env.layer)
 	root.AutoButtonColor, root.BackgroundColor3, root.BackgroundTransparency =
-		false, hex(base.ink), 0.35
+		false, hex(base.ink), 0.55
 	env.place(root)
-	local stage = at(root, 0.9, 0.9, 0.5, 0.46)
+	local stage = at(root, 0.96, 0.9, 0.5, 0.44)
 	new("UIAspectRatioConstraint", { AspectRatio = 1 }, stage)
-	new("UISizeConstraint", { MaxSize = r.Vector2.new(380, 380) }, stage) -- a card, not a wall
-
-	local glow, rings = at(stage, 1, 1), {}
-	for i, ring in HatchStage.RINGS do
-		rings[i] = at(glow, ring[1], ring[1])
-		rings[i].BackgroundTransparency = ring[2]
-		round(rings[i])
-	end
-	-- GuiObjects turn about their centre: each ray is a bar of two spokes, clear at both tips.
-	local burst, rays = at(stage, 1.3, 1.3), {}
-	local K = r.NumberSequenceKeypoint
-	local fade = r.NumberSequence.new({ K.new(0, 1), K.new(0.5, 0.15), K.new(1, 1) })
-	for i = 1, HatchStage.RAYS do
-		rays[i] = at(burst, 0.16, 1)
-		rays[i].Rotation, rays[i].BackgroundTransparency = (i - 1) * 180 / HatchStage.RAYS, 0
-		new("UIGradient", { Transparency = fade, Rotation = 90 }, rays[i])
-	end
+	new("UISizeConstraint", { MaxSize = r.Vector2.new(380, 380) }, stage) -- capped on desktop
 
 	-- The egg: two halves of one paper ellipse, each clipped to its side of the seam.
-	local egg = at(stage, 0.42, 0.54)
+	local egg = at(stage, 0.42, 0.54, 0.5, 0.4)
 	local function half(y: number): any
 		local holder = at(egg, 1, 0.5, 0.5, y)
 		local clip = at(holder, 1, 1)
@@ -89,7 +71,7 @@ function HatchStage.new(env: any)
 		tooth.BackgroundColor3 = hex(base.paper)
 		new("UIStroke", { Color = hex(base.ink), Thickness = Theme.stroke.regular }, tooth)
 	end
-	local art = at(stage, 0.5, 0.5, 0.5, 0.44)
+	local art = at(stage, 0.6, 0.6, 0.5, 0.33)
 	local glyph =
 		new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, art)
 	glyph.FontFace, glyph.TextSize =
@@ -106,38 +88,31 @@ function HatchStage.new(env: any)
 		new("UIStroke", { ApplyStrokeMode = edge.ApplyStrokeMode, Color = edge.Color }, label)
 		return label
 	end
-	local word, name = line("heading", 0.78), line("label", 0.9)
+	local word, name = line("heading", 0.68), line("label", 0.79)
 	name.TextColor3 = hex(base.chalk)
-	local grid = at(stage, 1, 0.62, 0.5, 0.42) -- the multi-hatch cells (HatchReveal fills it)
+	local grid = at(stage, 1, 0.6, 0.5, 0.33) -- the multi-hatch cells (HatchReveal fills it)
 	grid.Visible = false
 	local skip = new("TextButton", {
 		Name = "Skip",
-		AnchorPoint = r.Vector2.new(1, 0), -- top right, clear of the stage on 390 px phones
-		Size = UDim2.new(0.24, 0, 0, 48), -- a 44 pt touch target at least
-		Position = UDim2.new(1, -8, 0, 8), -- device-check: ignore (the scrim's corner)
+		AnchorPoint = r.Vector2.new(0.5, 1), -- centred beneath the critter
+		Size = UDim2.new(0.42, 0, 0, 44), -- the 44 pt touch floor
+		Position = UDim2.fromScale(0.5, 0.97), -- device-check: ignore (inside the slot-placed stage)
 		BackgroundColor3 = hex("#ff4d5e"), -- red, white letters (Persia, 12-27: the old Skip was too heavy)
 		FontFace = r.Font.new(Theme.font("label", r.Font, r.Enum).Family, r.Enum.FontWeight.Medium),
 		TextSize = Theme.size("label", env.phone),
 		TextColor3 = r.Color3.new(1, 1, 1),
 		Text = env.skipText, -- from the string table
-	}, root)
+	}, stage)
 	new("UICorner", { CornerRadius = r.UDim.new(0, Theme.radius.small) }, skip)
 	new("UIStroke", { Color = hex(base.ink), Thickness = Theme.stroke.regular }, skip)
 
-	local s = { root = root, stage = stage, burst = burst, glow = glow, egg = egg, top = top }
+	local s = { root = root, stage = stage, egg = egg, top = top }
 	s.bottom, s.art, s.word, s.name, s.grid, s.skip, s.glyph =
 		bottom, art, word, name, grid, skip, glyph
 
 	-- Dresses the stage for one card; the egg is whole again and the critter hidden.
 	function s.paint(card: { hex: string, word: string, name: string, rare: boolean? })
-		local tint, soft = hex(card.hex), hex(Theme.mix(card.hex, base.paper, 0.55))
-		for i, ray in rays do
-			ray.BackgroundColor3 = if i % 2 == 0 then soft else tint
-		end
-		for _, ring in rings do
-			ring.BackgroundColor3 = tint
-		end
-		glow.Visible = card.rare == true
+		local tint = hex(card.hex)
 		word.Text, word.TextColor3, name.Text = card.word, tint, card.name
 		top.Position, top.Rotation = UDim2.fromScale(0.5, 0.25), 0 -- device-check: ignore (the shell's home)
 		bottom.Position, bottom.Rotation = UDim2.fromScale(0.5, 0.75), 0 -- device-check: ignore (the shell's home)

@@ -29,6 +29,7 @@ return function(t)
 		t.expect(view.show(parent, "gale_moth"), "shown")
 		local camera = frame:FindFirstChildOfClass("Camera") :: any
 		t.expect(frame.Parent == parent and frame:FindFirstChildOfClass("WorldModel"), "model")
+		t.expect(frame.BackgroundTransparency == 1, "no square backing")
 		local front = camera.CFrame
 		view.turn(math.pi / 2)
 		t.expect(camera.CFrame ~= front, "turn orbits the camera")

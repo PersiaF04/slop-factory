@@ -9,14 +9,18 @@ local function yes()
 	return true
 end
 local function rig(enabled: boolean?)
-	local log, layer = { punch = 0, sfx = {}, turns = 0, dropped = 0 }, roblox.Instance.new("Frame")
+	local log, layer =
+		{ punch = 0, sfx = {}, turns = 0, dropped = 0, scales = {} }, roblox.Instance.new("Frame")
 	local function bump(key: string)
 		return function()
 			log[key] += 1
 		end
 	end
 	local stage = HatchStage.new({ rbx = roblox, theme = Theme, layer = layer, place = yes })
-	local motion = { scale = yes }
+	local motion = {}
+	function motion.scale(inst, preset)
+		table.insert(log.scales, { inst = inst, preset = preset })
+	end
 	function motion.enabled()
 		return enabled ~= false
 	end
@@ -75,7 +79,9 @@ return function(t)
 		moves.beat.reveal()
 		moves.frame("hold", 0, 1, 0.5)
 		t.expect(stage.art.Visible and not stage.glyph.Visible and not stage.egg.Visible, "art")
-		t.expect(log.turns == 1 and stage.burst.Rotation > 0 and stage.skip.Text == "Nice!")
+		local pop = log.scales[#log.scales]
+		t.expect(pop.inst == stage.art and pop.preset == "burst", "the pop is on the bare critter")
+		t.expect(log.turns == 1 and stage.skip.Text == "Nice!", "turning, with Nice centred below")
 		local trio = { critter(3), critter(2), critter(1) }
 		moves.set(trio, trio[1], {})
 		moves.beat.reveal()
@@ -84,11 +90,11 @@ return function(t)
 		t.expect(#stage.grid:GetChildren() == 1 and log.dropped == 1, "cells gone, view back")
 	end)
 
-	t.test("gated motion holds the egg and the sunburst still", function()
+	t.test("gated motion holds the egg and critter still", function()
 		local moves, stage, log = rig(false)
 		moves.set({ critter(2) }, critter(2), { 0.2 })
 		moves.frame("wobble", 0.1, 0, 0.1)
 		moves.frame("hold", 0, 1, 0.1)
-		t.expect(stage.egg.Rotation == 0 and stage.burst.Rotation == 0 and log.turns == 0)
+		t.expect(stage.egg.Rotation == 0 and log.turns == 0)
 	end)
 end
