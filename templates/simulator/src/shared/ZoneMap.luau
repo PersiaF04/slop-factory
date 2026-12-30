@@ -57,6 +57,16 @@ function ZoneMap.flags(config: any, was: number?, far: number): (number, number,
 	return math.min(lo, from), math.max(hi, to), from, to
 end
 
+-- The server's loop: sets `player`'s generated Zone_ flags for the window around `far` (owned
+-- up to it) and clears those that left it, then records ZoneReach. `id(n)` names zone n.
+function ZoneMap.setFlags(config: any, player: any, id: (number) -> string, far: number)
+	local lo, hi, from, to = ZoneMap.flags(config, player:GetAttribute("ZoneReach"), far)
+	for n = lo, hi do
+		player:SetAttribute(`Zone_{id(n)}`, if n >= from and n <= to then n <= far else nil)
+	end
+	player:SetAttribute("ZoneReach", far)
+end
+
 export type Point = { x: number, y: number } -- fractions of the canvas, y down
 export type State = "here" | "open" | "ready" | "short" | "gated"
 export type View = { owned: boolean, here: boolean, have: number, rebirths: number }
