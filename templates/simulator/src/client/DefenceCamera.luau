@@ -139,47 +139,4 @@ function DefenceCamera.new(deps: Deps)
 	check() -- a session already live when the client mounted
 end
 
--- The live dep set, so the view mounts it in one line.
-function DefenceCamera.roblox(player: Player, root: Instance): Deps
-	return {
-		rbx = { Enum = Enum, CFrame = CFrame, Vector3 = Vector3 },
-		camera = function()
-			return workspace.CurrentCamera
-		end,
-		arena = function()
-			return root:FindFirstChild("DefenceArena", true)
-		end,
-		fov = function()
-			local cam = workspace.CurrentCamera
-			return if cam then cam.FieldOfView else 70
-		end,
-		viewport = function()
-			local cam = workspace.CurrentCamera
-			local v = if cam then cam.ViewportSize else Vector2.new(800, 360)
-			return v.X, v.Y
-		end,
-		active = function()
-			return player:GetAttribute(DefenceCamera.ATTR) :: string?
-		end,
-		watch = function(fn)
-			player:GetAttributeChangedSignal(DefenceCamera.ATTR):Connect(fn)
-		end,
-		respawn = function(fn)
-			player.CharacterAdded:Connect(fn)
-		end,
-		bind = function(name, fn)
-			game:GetService("RunService")
-				:BindToRenderStep(name, Enum.RenderPriority.Camera.Value, fn)
-		end,
-		unbind = function(name)
-			game:GetService("RunService"):UnbindFromRenderStep(name)
-		end,
-	}
-end
-
--- The one-line mount DefenceView calls.
-function DefenceCamera.mount(player: Player, root: Instance)
-	return DefenceCamera.new(DefenceCamera.roblox(player, root))
-end
-
 return DefenceCamera

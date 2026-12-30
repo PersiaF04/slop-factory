@@ -25,9 +25,6 @@ local SITES: { [string]: { string } } = {
 	["templates/simulator/src/client/Cutscenes.luau"] = {
 		"RunService:BindToRenderStep(Cutscenes.NAME, Enum.RenderPriority.Camera.Value, step)\tthe cutscene camera step, bound only while a beat plays",
 	},
-	["templates/simulator/src/client/DefenceCamera.luau"] = {
-		":BindToRenderStep(name, Enum.RenderPriority.Camera.Value, fn)\tthe env bind the defence camera uses while a session runs",
-	},
 	["templates/simulator/src/client/DefencePlacement.luau"] = {
 		'game:GetService("RunService").Heartbeat:Connect(function(dt: number)\tthe pad-proximity tray poll, throttled to STEP_EVERY',
 	},
