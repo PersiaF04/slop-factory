@@ -44,7 +44,9 @@ return function(t)
 		local tutor = fs.readFile("templates/simulator/src/client/RaidTutor.luau")
 		t.expect(server:find("PracticeShield") and server:find("tut.done"), "practice lock")
 		t.expect(server:find("Config.train.currency", 1, true), "practice pays Breeze")
-		t.expect(server:find("current") and init:find("REVIVE_REFUND"), "practice guards")
+		-- ProductsServer (#1756): the revive refund wrapper moved with the product block.
+		local products = fs.readFile("templates/simulator/src/server/ProductsServer.luau")
+		t.expect(server:find("current") and products:find("REVIVE_REFUND"), "practice guards")
 		t.expect(init:find("tutorials =") and tutor:find("ResultCard"), "tutorial deps")
 	end)
 end

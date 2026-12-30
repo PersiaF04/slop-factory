@@ -34,7 +34,9 @@ return function(t)
 
 	for _, template in fs.readDir("templates") do
 		local root = `templates/{template}/src`
+		-- ProductsServer (#1756): the simulator's RandomPolicy gate moved with the pass block.
 		local server = read(`{root}/server/init.server.luau`)
+			.. read(`{root}/server/ProductsServer.luau`)
 		local rolls = string.find(server, "Collectibles.roll", 1, true)
 			or string.find(server, "Odds.roll", 1, true)
 		local Rules = require(`../{root}/shared/Rules`)
