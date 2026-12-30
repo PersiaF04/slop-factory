@@ -589,6 +589,7 @@ local SPECS = {
 	PhoneLandscape = require("./PhoneLandscape.spec"),
 	WorldFx = require("./WorldFx.spec"),
 	StreamWaits = require("./StreamWaits.spec"),
+	StreamData = require("./StreamData.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	Sheet = require("./Sheet.spec"),
 	PanelFold = require("./PanelFold.spec"),
