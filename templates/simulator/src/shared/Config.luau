@@ -7,7 +7,7 @@ return {
 	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
-	saveVersion = 10,
+	saveVersion = 11,
 	currencies = { "Breeze", "Gems", "Shards" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {

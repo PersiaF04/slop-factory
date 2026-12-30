@@ -65,7 +65,7 @@ return function(t)
 		t.expect(Rules.times(6.6e34 + 1) == "66.0Dc")
 	end)
 
-	t.test("zone rules: v8 saves migrate to v9 with no generated zone and nothing lost", function()
+	t.test("zone rules: v8 saves migrate on with no generated zone and nothing lost", function()
 		local schema = SaveSchema.new({
 			version = Config.saveVersion,
 			defaults = Rules.defaults(Config),
