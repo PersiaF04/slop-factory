@@ -90,6 +90,23 @@ local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 
 local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata, its dark root
 local WOOD, CLOTH, LEAF = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }
 
+-- The Terrain sand's height at x/z, or 0 where Lune and the boot harness have no physics.
+function DuneWorld.sandHeight(rbx: any, into: any, terrain: any?, x: number, z: number): number
+	if not terrain then
+		return 0
+	end
+	local params = nil
+	if rbx.RaycastParams then
+		params = rbx.RaycastParams.new()
+		params.FilterType = rbx.Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { terrain }
+	end
+	local ok, hit = pcall(function()
+		return into:Raycast(rbx.Vector3.new(x, 120, z), rbx.Vector3.new(0, -240, 0), params)
+	end)
+	return if ok and hit then hit.Position.Y else 0
+end
+
 -- `terrain` is workspace.Terrain (nil skips the Terrain, as under Lune, which has no Fill*).
 function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chosen: any?): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
@@ -426,6 +443,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chos
 	local camp = group("Camp")
 	group("DesertChosen", "Model", camp)
 	local n = DuneWorld.NPC
+	local ground = DuneWorld.sandHeight(rbx, into, terrain, n[1], n[3])
 	local npc = part("ChosenRoot", v(2.4, 6.7, 1.8), at(n[1], 3.35, n[3]), DUST, mat.Fabric)
 	npc.Transparency, npc.CanCollide = 1, true -- the one solid root the prompt and marker ride
 	local rig = nil
@@ -438,17 +456,23 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chos
 	if rig then
 		rig.Name = "BlenderChosen"
 		local yaw = math.atan2(n[1], n[3]) -- the eyes' -Z front looks back at the spawn
-		local facing = at(n[1], 0, n[3]) * rbx.CFrame.Angles(0, yaw, 0)
-		local home = {}
+		local home, sole = {}, math.huge
 		for _, piece in rig:GetDescendants() do
 			if piece:IsA("BasePart") then
 				home[piece] = piece.CFrame
+				sole = math.min(sole, piece.CFrame.Position.Y - piece.Size.Y / 2)
 			end
 		end
+		if sole == math.huge then
+			sole = 0
+		end
+		local lift = ground - sole -- the bounding-box bottom sits on the sand
+		local facing = at(n[1], lift, n[3]) * rbx.CFrame.Angles(0, yaw, 0)
 		for piece, cf in home do
 			piece.Anchored, piece.CanCollide = true, false
 			piece.CFrame = facing * cf
 		end
+		npc.CFrame = at(n[1], 3.35 + lift, n[3]) -- the prompt root rides the same lift
 		rig.Parent = here -- placed before it enters the named tree
 		local eyes = rig:FindFirstChild("Eyes", true)
 		if eyes then -- the game's Ambience animator pulses the neon client-side (#1168)

@@ -290,6 +290,36 @@ return function(t)
 		end
 	)
 
+	t.test(
+		"the Terrain raycast seats the Chosen, with flat ground where physics is absent",
+		function()
+			local terrain = {}
+			local paramsSeen = nil
+			local rbx = {
+				Vector3 = {
+					new = function(x, y, z)
+						return { X = x, Y = y, Z = z }
+					end,
+				},
+				RaycastParams = {
+					new = function()
+						return {}
+					end,
+				},
+				Enum = { RaycastFilterType = { Include = {} } },
+			}
+			local into = {}
+			function into.Raycast(_, origin, direction, params)
+				paramsSeen = params
+				t.expect(origin.Y == 120 and direction.Y == -240, "a downward ray")
+				return { Position = { Y = 2 } }
+			end
+			t.expect(DuneWorld.sandHeight(rbx, into, terrain, 14, 14) == 2, "the sand's height")
+			t.expect(paramsSeen.FilterDescendantsInstances[1] == terrain, "terrain only")
+			t.expect(DuneWorld.sandHeight(rbx, into, nil, 14, 14) == 0, "flat under Lune")
+		end
+	)
+
 	t.test("the Blender DesertChosen clones onto the root, facing the spawn", function()
 		local roblox = require("@lune/roblox")
 		local game = roblox.Instance.new("DataModel")
@@ -298,14 +328,15 @@ return function(t)
 		local parts = {}
 		for _, row in
 			{
-				{ "Head", 0, 6.514, -0.051 },
-				{ "Eyes", 0, 6.554, -1.26 },
-				{ "Staff", 1.89, 4.412, 0 },
+				{ "Head", 0, 6.514, -0.051, 2.366 },
+				{ "Eyes", 0, 6.554, -1.45, 0.368 },
+				{ "Staff", 1.89, 4.412, -0.35, 8.265 },
+				{ "RightFoot", 0.56, 0.21, -0.14, 0.402 },
 			}
 		do
 			local piece = roblox.Instance.new("MeshPart")
 			piece.Name, piece.Anchored, piece.CanCollide = row[1], false, true
-			piece.Size = roblox.Vector3.new(1, 1, 1)
+			piece.Size = roblox.Vector3.new(1, row[5], 1)
 			piece.CFrame = roblox.CFrame.new(row[2], row[3], row[4])
 			piece.Parent = source
 			parts[row[1]] = piece
@@ -335,7 +366,13 @@ return function(t)
 			"the eyes wear the slow client pulse"
 		)
 		t.expect(parts.Eyes:HasTag("Pulse") == false, "the source wears no tag")
-		t.expect(math.abs(head.CFrame.Position.Y - 6.514) < 0.01, "standing on the ground")
+		local foot = rig:FindFirstChild("RightFoot")
+		local sole = foot.CFrame.Position.Y - foot.Size.Y / 2
+		t.expect(math.abs(sole) < 0.01, "the bounding-box bottom stands on the ground")
+		t.expect(
+			math.abs(world.npc.CFrame.Position.Y - (3.35 - 0.009)) < 0.01,
+			"the prompt root rides the same lift"
+		)
 		local function planar(pos)
 			return math.sqrt(pos.X ^ 2 + pos.Z ^ 2)
 		end
