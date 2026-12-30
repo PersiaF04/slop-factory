@@ -3,7 +3,8 @@
 -- kraft board of pinned QuestNotes pooled by slot. A tapped Claim waits as pending (reopening
 -- after PENDING s); the stamp plays only once the server's sync shows the claim.
 -- Phone-first (#1756): notes pin under "Ready to claim" / "In progress" / "Done" headers
--- (shared/QuestBoard.sections keeps slate order inside each).
+-- (shared/QuestBoard.sections keeps slate order inside each), and the ready header's
+-- Claim all asks once per claimable note through the same per-note claim callback.
 -- o: parent, order, tabs, onTab, claim, claimed, goal, badge, timer; show(tab, rows, counts).
 local PaperKit = require("./PaperKit")
 local QuestNote = require("./QuestNote")
@@ -71,18 +72,31 @@ function QuestBoard.new(deps: any, o: any)
 	pad.PaddingTop, pad.PaddingBottom = r.UDim.new(0, 18), r.UDim.new(0, 14)
 	pad.PaddingLeft, pad.PaddingRight, pad.Parent = r.UDim.new(0, 12), r.UDim.new(0, 12), cork
 	stack(cork, false, 18)
-	-- Section headers on the cork (#1756), labelled with each group's count.
+	-- Section headers on the cork (#1756); the ready one is a 44 pt row carrying Claim all.
 	local words, heads = deps.text, {}
 	local LABEL = { ready = words.secReady, active = words.secActive, done = words.claimed }
 	for _, id in Notes.SECTIONS do
 		local h = k.box(cork)
 		h.Name, h.Visible = "QuestSection", false
-		h.Size = UDim2.new(1, 0, 0, 30)
+		h.Size = UDim2.new(1, 0, 0, if id == "ready" then 44 else 30)
 		local l = k.label(h, "label", T.textOn(K, "kraft"))
-		l.Size, l.TextXAlignment = UDim2.new(1, 0, 1, 0), r.Enum.TextXAlignment.Left
+		l.Size, l.TextXAlignment = UDim2.new(0.6, 0, 1, 0), r.Enum.TextXAlignment.Left
 		k.at(l, 0, 0.5, 0, 0, 0.5, 0)
 		heads[id] = { row = h, label = l, text = LABEL[id] }
 	end
+	local all = k.label(heads.ready.row, "label", K.chalk, "TextButton")
+	all.Name = "ClaimAll"
+	all.Text = words.claimAll
+	all.Size = UDim2.new(0.36, 0, 1, 0) -- the 44 pt header row is the touch target's height
+	k.at(all, 1, 0.5, 1, 0, 0.5, 0)
+	all.BackgroundTransparency, all.AutoButtonColor, all.BackgroundColor3 = 0, false, k.hex(K.buy)
+	k.corner(all, T.radius.small)
+	local allEdge = r.Instance.new("UIStroke") -- the same ink edge the paper tabs wear
+	allEdge.ApplyStrokeMode, allEdge.Thickness, allEdge.Color, allEdge.Parent =
+		r.Enum.ApplyStrokeMode.Border, T.stroke.regular, k.hex(K.ink), all
+	local floor = r.Instance.new("UISizeConstraint")
+	floor.MinSize, floor.Parent = r.Vector2.new(88, 44), all -- a full touch target
+	deps.motion.press(all)
 	local pool: { any } = {}
 	local function ask(n: any)
 		pending[n.id] = true
@@ -92,6 +106,17 @@ function QuestBoard.new(deps: any, o: any)
 			if pending[n.id] then
 				pending[n.id] = nil
 				show(current, lastRows, lastCounts)
+			end
+		end)
+	end
+	if deps.activated then
+		-- Claim all (#1756): one claim call per claimable note on the open tab; each goes
+		-- through ask() so it waits as pending and reopens if the server stays silent.
+		deps.activated(all, function()
+			for _, n in shown do
+				if n.state == "ready" then
+					ask(n)
+				end
 			end
 		end)
 	end
