@@ -1021,10 +1021,9 @@ do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
 	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
 	roots.play = card
 	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body }) -- + the Daily card
-end
-do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
+	-- The Sky Atlas (#1756 E2): the endless level map's card, opened from the top of Play.
+	local kit = { roots = roots, list = list, button = button, hue = HUE.goals }
+	require(script.ui.AtlasMount).card(env, kit, section(body, -1))
 end
 button("Perks", Slots.perksButton, function()
 	Panels.toggle(roots, "perks")
