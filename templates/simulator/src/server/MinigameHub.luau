@@ -9,6 +9,7 @@ local MinigameHub = {}
 
 export type Spec = {
 	stars: { number }?, -- the score thresholds for 1, 2, 3 stars
+	card: boolean?, -- true plays the shared ResultCard (a game with its own card leaves it off)
 	again: ((player: any) -> ())?, -- start another run (the card's Again)
 	leave: ((player: any) -> ())?, -- the game's own cleanup when a player leaves its session
 }
@@ -21,13 +22,16 @@ export type Deps = {
 	board: ((id: string, week: number) -> any?)?, -- the weekly board (framework Leaderboards)
 	defer: ((fn: () -> ()) -> ())?, -- task.spawn: board writes yield
 	now: () -> number, -- os.time
+	exit: ((player: any, id: string) -> ())?, -- any session exit (tutorial cleanup)
+	trio: any?, -- server/Trio: every result moves the Daily Trio; rides the hub as api.trio
 }
 
 function MinigameHub.new(deps: Deps)
 	local S = deps.session
 	local specs: { [string]: Spec } = {}
 	local at: { [any]: { id: string, phase: string } } = {}
-	local api = {}
+	local listener: ((player: any, id: string, run: any) -> any?)? = nil
+	local api = { trio = deps.trio }
 
 	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
 		local payload: { [string]: any } = { id = id, phase = phase }
@@ -41,6 +45,21 @@ function MinigameHub.new(deps: Deps)
 	-- A game lists itself once, with its stars and its Again / Leave handlers.
 	function api.register(id: string, spec: Spec)
 		specs[id] = spec
+	end
+
+	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
+	-- `params` (AtlasServer.params) lets a game outside the hub read its pending level's knobs.
+	local paramsOf: ((player: any, id: string) -> any?)? = nil
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?, params: any?)
+		listener, paramsOf = fn, params
+	end
+
+	-- For a game that ends its runs itself (the obby): its level's params, and its report.
+	function api.params(player: any, id: string): any?
+		return if paramsOf then paramsOf(player, id) else nil
+	end
+	function api.report(player: any, id: string, run: any): any?
+		return if listener then listener(player, id, run) else nil
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.
@@ -68,19 +87,27 @@ function MinigameHub.new(deps: Deps)
 	function api.finish(
 		player: any,
 		id: string,
-		run: { score: number, outcome: string?, rewards: { any }? }
+		run: {
+			score: number,
+			outcome: string?,
+			rewards: { any }?,
+			metrics: { [string]: number }?,
+		}
 	): any?
 		local cur, data = at[player], deps.data(player)
 		if not (cur and cur.id == id and data) then
 			return nil
+		elseif cur.phase == "result" then -- already carded: a re-fired finish must not re-pay
+			return nil
 		end
-		local spec = specs[id] or {}
+		local spec: Spec = specs[id] or {}
 		local result = deps.stats.record(
 			data,
 			{ id = id, score = run.score, outcome = run.outcome, spec = spec },
 			deps.now()
 		)
 		result.rewards = run.rewards or {}
+		result.card = spec.card == true
 		for _, reward in result.rewards do
 			if deps.pay then
 				deps.pay(player, data, reward)
@@ -97,6 +124,12 @@ function MinigameHub.new(deps: Deps)
 				write()
 			end
 		end
+		if deps.trio then
+			deps.trio.run(player, result)
+		end
+		if listener then -- the Sky Atlas checks its level's goal and rides the result card
+			result.atlas = listener(player, id, run)
+		end
 		cur.phase = "result"
 		sync(player, id, "result")
 		deps.push(player, "result", result)
@@ -112,6 +145,9 @@ function MinigameHub.new(deps: Deps)
 			local spec = specs[cur.id]
 			if spec and spec.leave then
 				spec.leave(player)
+			end
+			if deps.exit then
+				deps.exit(player, cur.id)
 			end
 			sync(player, cur.id, "closed")
 		end

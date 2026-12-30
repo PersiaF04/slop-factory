@@ -2,8 +2,14 @@
 -- pads, the Iron Sovereign himself and the gust rings. `rbx` is Roblox (or Lune's roblox).
 local RaidWorld = {}
 
-RaidWorld.SITE = { x = 0, y = 260, z = 300, size = 160 } -- fallback platform, no fortress
-RaidWorld.GUST = { every = 4, grow = 3, reach = 70, band = 4, height = 12, push = 90 }
+-- #1756: the raid deck is the fortress's 110-stud deck grown SCALE times (Patchwork grows the
+-- keep by it): 198 studs, 3.2x the floor. The fallback platform is that same deck, so the deck
+-- watch (SITE.size) matches either; wider would hit the hub's lookout tower (x 108, top y 259).
+RaidWorld.SCALE = 1.8
+RaidWorld.SITE = { x = 0, y = 260, z = 300, size = 198 } -- fallback platform, no fortress
+-- Rings reach the grown deck's edge (70 -> 126) as fast as before (grow 3 -> 5 a step); the
+-- push rises by sqrt(SCALE) (90 -> 120): an edge gust still throws you about as far, for its size.
+RaidWorld.GUST = { every = 4, grow = 5, reach = 126, band = 4, height = 12, push = 120 }
 
 local function part(rbx: any, parent: any, name: string, size: any, cf: any, rgb: { number })
 	local p = rbx.Instance.new("Part")
@@ -27,15 +33,16 @@ function RaidWorld.site(rbx: any, parent: any, fortress: any?): any
 	return rbx.CFrame.new(s.x, s.y + 2, s.z)
 end
 
--- Shield rings stay on the fortress's 110-stud deck: the outer ring's pads end inside its walls,
--- a pad needs `gap` studs of arc, and each further ring sits `step` studs in.
-RaidWorld.RING = { least = 30, outer = 44, step = 16, gap = 14, inner = 20 }
+-- Shield rings stay on the grown 198-stud deck: the outer ring's pads end inside its walls
+-- (93.6 out), a pad needs `gap` studs of arc, and each further ring sits `step` studs in, down
+-- to `inner` (the 36-stud clearing round the Sovereign, grown). Up to three rings now.
+RaidWorld.RING = { least = 54, outer = 80, step = 20, gap = 25, inner = 36, per = 6 }
 
--- The rings for `count` shields, outermost first: { radius, n }. One ring at 3 studs a shield
--- (30 at least) while it fits; past that the outer ring fills and the rest move inward.
+-- The rings for `count` shields, outermost first: { radius, n }. One ring at `per` studs a
+-- shield (`least` at least) while it fits; past that the outer ring fills and the rest move in.
 function RaidWorld.rings(count: number): { { radius: number, n: number } }
 	local ring, rings, left = RaidWorld.RING, {}, count
-	local radius = math.clamp(count * 3, ring.least, ring.outer)
+	local radius = math.clamp(count * ring.per, ring.least, ring.outer)
 	while left > 0 do
 		local last = radius - ring.step < ring.inner -- the innermost ring takes what is left
 		local n = if last then left else math.min(left, math.floor(2 * math.pi * radius / ring.gap))
@@ -95,6 +102,16 @@ function RaidWorld.sovereign(rbx: any, parent: any, centre: any): any
 	part(rbx, model, "Cape", v(4, 4, 0.3), centre * at(0, 13, 2.8), { 120, 40, 170 })
 	model.PrimaryPart = body
 	return model
+end
+
+-- Grows every part in `model` `k` times about `pivot`, like Model:ScaleTo (which Lune lacks).
+function RaidWorld.grow(model: any, pivot: any, k: number)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			local rel = pivot:ToObjectSpace(p.CFrame)
+			p.Size, p.CFrame = p.Size * k, pivot * (rel - rel.Position + rel.Position * k)
+		end
+	end
 end
 
 -- One cartoon gust ring, flat on the deck; the wiring grows it each step and pushes players.

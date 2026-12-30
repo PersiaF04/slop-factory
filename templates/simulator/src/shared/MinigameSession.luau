@@ -27,6 +27,9 @@ export type Result = {
 	xp: number,
 	level: number,
 	rank: number?,
+	card: boolean?,
+	go: string?, -- a windowed event's MinigameList id: the card's Again travels via GoMinigame
+	grade: string?, -- a game's own grade line (the dive's flare grade), already rendered
 }
 
 MinigameSession.PHASES = table.freeze({ "closed", "lobby", "intro", "tutorial", "play", "result" })
@@ -80,6 +83,7 @@ MinigameSession.TEXT = table.freeze({
 	par = "par %s",
 	star = "★",
 	starDim = "☆", -- the same outline star the lobby and result cards use
+	counter = "Stage %d/%d", -- the checkpoint toast: taken of the course's count (#1756)
 	lockedZone = "Unlock %s first", -- `locked` + unlock: the zone name from Config
 	notify = "Notify", -- the closed toast's RSVP chip (the update board's NotifyMe)
 })

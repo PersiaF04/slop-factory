@@ -39,6 +39,7 @@ return function(env: any, host: Host)
 		fx = env.fx,
 		cameraFx = env.camera,
 		Theme = Tokens,
+		theme = Tokens, -- the V3 dive modules (DiveBand) read d.theme
 		tokens = Tokens.base,
 		slots = require(Simulator.Slots),
 		fit = (require(Framework.device.Fit) :: any).apply,
@@ -81,6 +82,7 @@ return function(env: any, host: Host)
 		return (require(script.Parent:WaitForChild(name) :: ModuleScript) :: any).new(deps)
 	end
 	deps.feel, deps.rings, deps.button = make("DiveFeel"), make("DiveRings"), make("DiveFlare")
-	deps.flight = make("DiveFlight")
+	deps.flight, deps.band = make("DiveFlight"), make("DiveBand")
+	require(script.Parent.DiveTutor).mount(deps)
 	return (require(script.Parent.DiveHud) :: any).start(deps)
 end

@@ -3,6 +3,7 @@
 -- Islands on a sky sheet are joined by a curved dotted kite route, inked where you've flown; a
 -- kite marks where you are and clouds cover locked zones with their price. Mounted on first
 -- open, repainted only while it shows. Fly and Unlock are intents the server checks.
+local ZoneSource = require("./ZoneSource")
 local JourneyMap = {}
 
 export type Deps = {
@@ -76,9 +77,12 @@ function JourneyMap.mount(deps: Deps)
 	sky.Parent = card
 
 	-- The map, drawn once: route legs, islands with name tags, clouds and a kite marker.
-	local points = ZoneMap.layout(zones)
-	local aspect = ZoneMap.aspect(#zones)
-	local nodes, legs = {}, {}
+	local total, points = math.max(#zones, ZoneSource.MAX), ZoneMap.layout(zones)
+	local aspect = ZoneMap.aspect(total)
+	for i, p in points do
+		p.y = (ZoneMap.PAD + (total - i) * ZoneMap.ROW) / aspect
+	end
+	local nodes, legs, pool, bands = {}, {}, {}, {}
 	local function at(gui: GuiObject, p: { x: number, y: number }, size: number)
 		gui.AnchorPoint, gui.SizeConstraint = Vector2.new(0.5, 0.5), Enum.SizeConstraint.RelativeXX
 		gui.Position = UDim2.fromScale(p.x, p.y) -- device-check: ignore (ZoneMap.layout spot on the map canvas)
@@ -111,8 +115,10 @@ function JourneyMap.mount(deps: Deps)
 		local cliff = disc(island, hex("kraft"), { x = 0.5, y = 0.62 }, 0.9) -- the underside
 		stroke(cliff, hex("ink"), Theme.stroke.regular)
 		local top = disc(island, hex("buy"), centre, 0.9)
+		top.Name = "Top"
 		stroke(top, hex("ink"), Theme.stroke.regular)
 		local number = Instance.new("TextLabel")
+		number.Name = "Num"
 		number.Size, number.Text = UDim2.fromScale(1, 1), tostring((deps.from or 1) + i - 1)
 		text(number, "heading", "chalk")
 		stroke(number, hex("ink"), Theme.stroke.regular)
@@ -127,13 +133,32 @@ function JourneyMap.mount(deps: Deps)
 		end
 		cloud.Parent = island
 		local tag = Instance.new("TextLabel")
+		tag.Name = "Tag"
 		tag.AnchorPoint, tag.AutomaticSize = Vector2.new(0.5, 0), Enum.AutomaticSize.Y
 		tag.Position = UDim2.fromScale(0.5, 1.05) -- device-check: ignore (under its island)
 		tag.Size, tag.ZIndex = UDim2.fromScale(2, 0), 7 -- two islands wide; long names wrap
 		text(tag, "label", "chalk")
 		stroke(tag, hex("ink"), Theme.stroke.regular)
 		tag.Parent = island
+		local bg = Instance.new("TextLabel") -- episode-band landmark badge on first zone
+		bg.Name, bg.ZIndex, bg.Visible, bg.BackgroundTransparency = "Badge", 7, false, 0
+		bg.AnchorPoint, bg.AutomaticSize = Vector2.new(0.5, 1), Enum.AutomaticSize.XY
+		bg.Position = UDim2.fromScale(0.5, -0.06) -- device-check: ignore (above its island)
+		text(bg, "label", "ink")
+		bg.BackgroundColor3, bg.Parent = hex("premium"), island
+		round(bg, UDim.new(0, Theme.radius.small))
 		nodes[i] = { island = island, top = top, cloud = cloud, tag = tag, zone = zone }
+	end
+	for k = 1, 5 do -- episode bands (5 zones each)
+		local b = Instance.new("Frame")
+		b.BorderSizePixel, b.BackgroundTransparency, b.ZIndex = 0, 0.72, 0
+		b.Size = UDim2.fromScale(1, 5 * ZoneMap.ROW / aspect) -- device-check: ignore (episode band)
+		b.Visible, b.Parent, bands[k] = false, sky, b
+	end
+	for k = 1, 17 do -- virtualised pool (±8 of scroll centre) for generated zones
+		local g = nodes[1].island:Clone()
+		g.Name, g.Visible, g.Parent = `Gen{k}`, false, sky
+		pool[k] = { island = g, top = g:FindFirstChild("Top") :: Frame, n = 0 }
 	end
 	local kite = Instance.new("Frame") -- the "you are here" kite, over the current island
 	kite.Name, kite.Rotation, kite.ZIndex = "Marker", 45, 8
@@ -143,7 +168,46 @@ function JourneyMap.mount(deps: Deps)
 	kite.Parent = sky
 
 	local self = { card = card, sky = sky, nodes = nodes }
-	local states = {}
+	local states, row, pad, cfg = {}, ZoneMap.ROW, ZoneMap.PAD, deps.config
+	local function paintWindow(force: boolean?)
+		if not force and not card.Visible then
+			return
+		end
+		local cy, p = sky.CanvasSize.Y.Offset, deps.player
+		local f = if cy > 0 then (sky.CanvasPosition.Y + sky.AbsoluteWindowSize.Y / 2) / cy else 1
+		local c = ZoneSource.centreZone(f, total, row, pad)
+		local bLo, bHi = ZoneSource.band(c - 8), ZoneSource.band(math.min(total, c + 8))
+		for k, band in bands do
+			local b = bLo + k - 1
+			band.Visible = b <= bHi
+			if b <= bHi then
+				band.Position = UDim2.fromScale(0, ZoneSource.bandY(b, total, aspect, row, pad)) -- device-check: ignore (band)
+				band.BackgroundColor3 = mix(ZoneSource.TINTS[(b - 1) % 5 + 1], "paper", 0.55)
+			end
+		end
+		local here, lo, hi =
+			p:GetAttribute("Zone") or zones[1].id, ZoneSource.window(c, #zones + 1, total)
+		local view = { have = deps.have(), rebirths = p:GetAttribute("Rebirths") or 0 }
+		for k, node in pool do
+			local n, g: any = lo + k - 1, node.island
+			g.Visible = n <= hi
+			if n <= hi then
+				local z, pt = ZoneSource.zone(n, cfg), ZoneSource.point(n, total, aspect, row, pad)
+				view.owned, view.here = p:GetAttribute(`Zone_{z.id}`) == true, z.id == here
+				local st, lm = ZoneMap.state(z, view), ZoneSource.landmark(n, cfg)
+				local open = st == "here" or st == "open"
+				node.n, states[n], g.Name, g.Top.Num.Text = n, st, z.id, tostring(n)
+				g.Position = UDim2.fromScale(pt.x, pt.y) -- device-check: ignore (virtualised zone)
+				g.Cloud.Visible, g.Badge.Visible, g.Badge.Text = not open, lm ~= nil, lm or ""
+				g.Top.BackgroundColor3 = if open then hex("buy") else mix("buy", "chalk", 0.55)
+				g.Tag.Text = table.concat({ z.name, ZoneMap.tag(z, st, Rules.abbreviate) }, "\n")
+				g.Tag.TextColor3 = if st == "ready" then hex("premium") else hex("chalk")
+				if st == "here" then
+					kite.Position = UDim2.fromScale(pt.x, pt.y - 0.11 / aspect) -- device-check: ignore (marker)
+				end
+			end
+		end
+	end
 	-- Repaint every node from the save's attributes; only property writes, no new instances.
 	function self.paint()
 		local player = deps.player
@@ -174,6 +238,7 @@ function JourneyMap.mount(deps: Deps)
 				dot.BackgroundTransparency = if flown then 0 else 0.6
 			end
 		end
+		paintWindow(true)
 	end
 	local motion = deps.env.motion
 	local function fire(name: string, ...: any)
@@ -231,7 +296,12 @@ function JourneyMap.mount(deps: Deps)
 			ring.Color = if k == i then hex("accent") else hex("ink")
 			ring.Thickness = if k == i then Theme.stroke.bold else Theme.stroke.regular
 		end
-		local zone, state = zones[i], states[i]
+		for _, node in pool do
+			local r = node.top:FindFirstChildOfClass("UIStroke") :: UIStroke
+			r.Color = if node.n == i then hex("accent") else hex("ink")
+			r.Thickness = if node.n == i then Theme.stroke.bold else Theme.stroke.regular
+		end
+		local zone, state = zones[i] or ZoneSource.zone(i, deps.config), states[i] or "short"
 		local bonus = Rules.times(1 + (zone.bonus or 0))
 		local what = string.format(Rules.HUD_TEXT.perTap, bonus, deps.config.train.currency)
 		info.Text = table.concat({ zone.name, what }, "\n")
@@ -270,9 +340,15 @@ function JourneyMap.mount(deps: Deps)
 		zoomBy(scale, true)
 	end)
 	sky:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	sky:GetPropertyChangedSignal("CanvasPosition"):Connect(paintWindow)
 	for i, node in nodes do
 		node.island.Activated:Connect(function()
 			pick(i)
+		end)
+	end
+	for _, node in pool do
+		node.island.Activated:Connect(function()
+			pick(node.n)
 		end)
 	end
 	local function shut()
@@ -281,7 +357,8 @@ function JourneyMap.mount(deps: Deps)
 		end)
 	end
 	act.Activated:Connect(function()
-		local action, zone = ZoneMap.action(states[picked]), zones[picked]
+		local action = ZoneMap.action(states[picked])
+		local zone = zones[picked] or ZoneSource.zone(picked, cfg)
 		if action == "fly" then
 			fire("MapFly", zone.id)
 			shut()
@@ -298,13 +375,24 @@ function JourneyMap.mount(deps: Deps)
 		end
 	end
 	local stats = deps.player:WaitForChild("leaderstats") -- mounted on first open: it's there
-	stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh)
-	deps.player.AttributeChanged:Connect(function(name: string)
-		if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
-			refresh()
-		end
-	end)
+	local links = { -- on the player, so they outlive the card: destroy() drops them (#1756)
+		stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh),
+		deps.player.AttributeChanged:Connect(function(name: string)
+			if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
+				refresh()
+			end
+		end),
+	}
 	local bob: Tween? = nil
+	function self.destroy() -- a rebuild for a new farthest zone (client/MapView)
+		for _, link in links do
+			link:Disconnect()
+		end
+		if bob then
+			bob:Cancel()
+		end
+		card:Destroy()
+	end
 	card:GetPropertyChangedSignal("Visible"):Connect(function()
 		if bob then
 			bob:Cancel()
@@ -317,11 +405,12 @@ function JourneyMap.mount(deps: Deps)
 		local here = table.find(states, "here") or 1
 		pick(ZoneMap.frontier(states) or here) -- the next zone to work toward, else here
 		fit()
-		task.defer(look, points[here].x, points[here].y) -- once the canvas has its new size
+		local hp = points[here] or ZoneSource.point(here, total, aspect, row, pad)
+		task.defer(look, hp.x, hp.y) -- once the canvas has its new size
 		motion.open(card)
 		fire("MapOpen")
 		if deps.pad then
-			game:GetService("GuiService").SelectedObject = nodes[here].island
+			game:GetService("GuiService").SelectedObject = (nodes[here] or pool[1]).island
 		end
 		if motion.enabled() then -- optional juice: the marker kite rocks on its string
 			local rise = motion.info("rise")

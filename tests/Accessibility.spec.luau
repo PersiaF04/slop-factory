@@ -241,12 +241,29 @@ return function(t)
 			)
 			t.expect(not Accessibility.set(data, "rarityCues", "on") and data.settings.rarityCues)
 			local settings = Accessibility.defaults()
-			t.expect(#AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS) == 5)
+			t.expect(#AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS) == 6)
 			local rows = AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS, true)
-			t.expect(#rows == 6 and rows[6].key == "rarityCues" and rows[6].next == true)
-			t.expect(rows[6].text == "Colour-blind cues: Off")
+			t.expect(#rows == 7 and rows[7].key == "rarityCues" and rows[7].next == true)
+			t.expect(rows[7].text == "Colour-blind cues: Off")
+			t.expect(rows[6].key == "invertY" and rows[6].text == "Invert up/down: Off")
 		end
 	)
+
+	t.test("rows skip the keys a host draws as its own controls (#1756)", function()
+		local skip = { soundEffects = true, reducedMotion = true, invertY = true }
+		local rows = AccessibilityPanel.rows(
+			Accessibility.defaults(),
+			AccessibilityPanel.STRINGS,
+			true,
+			skip
+		)
+		t.expect(#rows == 4 and rows[4].key == "rarityCues", "toggles moved to the card")
+		local keys = {}
+		for _, row in rows do
+			keys[row.key] = true
+		end
+		t.expect(not keys.soundEffects and not keys.invertY and keys.goalHints, "keeps the rest")
+	end)
 
 	t.test(
 		"kite views: show by default, only their own modes, never another key's (#1170)",
@@ -266,7 +283,7 @@ return function(t)
 			t.expect(not Accessibility.set(data, "otherKites", true))
 			t.expect(not Accessibility.set(data, "effects", "hide"), "no kite mode for effects")
 			t.expect(data.settings.otherKites == "hide" and data.settings.myKite == "faded")
-			t.expect(#AccessibilityPanel.rows(d, AccessibilityPanel.STRINGS) == 5, "no panel rows")
+			t.expect(#AccessibilityPanel.rows(d, AccessibilityPanel.STRINGS) == 6, "no panel rows")
 		end
 	)
 
@@ -302,7 +319,7 @@ return function(t)
 			{ textScale = 1.5, reducedMotion = true, cameraShake = false, soundEffects = true },
 			AccessibilityPanel.STRINGS
 		)
-		t.expect(#rows == 5 and rows[1].text == "Text size: 150%") -- + Goal hints
+		t.expect(#rows == 6 and rows[1].text == "Text size: 150%") -- + Goal hints + invertY
 		t.expect(rows[4].text == "Sound effects: On" and rows[4].next == false)
 		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
 		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
@@ -332,7 +349,7 @@ return function(t)
 		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
 		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
 		t.expect(
-			#mounted.buttons == 5 and mounted.buttons[1].Text == "Text size: 100%",
+			#mounted.buttons == 6 and mounted.buttons[1].Text == "Text size: 100%",
 			"rows shown from defaults before the first sync"
 		)
 

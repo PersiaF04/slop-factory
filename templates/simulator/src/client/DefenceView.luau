@@ -194,6 +194,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			end, cue)
 		end,
 		adornee = drones.body,
+		towerAdornee = function(uid: string)
+			local a = arenaModel()
+			return a and a:FindFirstChild(`DefenceTower_{uid}`)
+		end,
 	})
 	-- The upgrade sheet (#1812): a `DefenceTower_<uid>` tap opens the bottom sheet for that
 	-- stand; every DefenceSync re-renders it while the tower row lives (a sell slides away).

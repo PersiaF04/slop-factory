@@ -99,6 +99,23 @@ local function body(
 	}, frame)
 	k.make("UISizeConstraint", { MaxSize = env.rbx.Vector2.new(160, 52) }, buy)
 	k.skin(buy, "buy", Theme.radius.small, Theme.stroke.regular)
+	-- The price chip's Robux icon placeholder (#1756): a tilted gold token drawn from a
+	-- frame — no real asset — and padding so the text clears it.
+	local robux = k.make("Frame", {
+		Name = "RobuxIcon",
+		AnchorPoint = env.rbx.Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0), -- device-check: ignore (inside the price chip)
+		Size = UDim2.fromOffset(20, 20), -- device-check: ignore (an icon, not a touch target)
+		Rotation = 45,
+		BackgroundColor3 = env.rbx.Color3.fromHex(k.tokens.premium),
+		BorderSizePixel = 0,
+	}, buy)
+	k.make("UICorner", { CornerRadius = env.rbx.UDim.new(0, 5) }, robux)
+	k.make("UIStroke", {
+		Color = env.rbx.Color3.fromHex(k.tokens.ink),
+		Thickness = Theme.stroke.hairline,
+	}, robux)
+	k.make("UIPadding", { PaddingLeft = env.rbx.UDim.new(0, 36) }, buy)
 	env.motion.press(buy)
 	local badge = k.text(frame, "label", "premium", env.store.TEXT.owned, 26)
 	badge.Name, badge.Visible, badge.ZIndex, badge.Rotation = "Owned", false, 5, 6
@@ -116,6 +133,7 @@ local function body(
 			elseif e.live then "buy"
 			else "kraft"
 		buy.Text = env.store.priceText(e, owned)
+		robux.Visible = e.live and not (e.kind == "pass" and owned == true) -- only next to a price
 		buy.BackgroundColor3 = env.rbx.Color3.fromHex(k.tokens[fill])
 		buy.TextColor3 = env.rbx.Color3.fromHex(Theme.textOn(k.tokens, fill))
 		badge.Visible = e.kind == "pass" and owned == true
@@ -147,6 +165,21 @@ function StoreCard.heading(env: Env, title: string): any
 	k.skin(h, "kraft", env.theme.radius.small)
 	k.make("UIPadding", { PaddingLeft = env.rbx.UDim.new(0, 12) }, h)
 	return h
+end
+
+-- The "Best Value" ribbon (#1756), pinned to a pack card's top-right corner: the spot the
+-- Owned badge takes on passes, which packs never show. Pure decoration; Store.bestValue
+-- picks the card and StorePage pins it.
+function StoreCard.ribbon(env: Env, frame: any): any
+	local k = kit(env)
+	local UDim2 = k.UDim2
+	local tag = k.text(frame, "label", "premium", env.store.TEXT.bestValue, 24)
+	tag.Name, tag.ZIndex, tag.Rotation = "BestValue", 6, -6
+	tag.AnchorPoint, tag.Size = env.rbx.Vector2.new(1, 0.5), UDim2.new(0.34, 0, 0, 24)
+	tag.Position = UDim2.new(1, -8, 0, 14) -- device-check: ignore (a corner ribbon on its card)
+	tag.TextXAlignment, tag.BackgroundTransparency = env.rbx.Enum.TextXAlignment.Center, 0
+	k.skin(tag, "premium", env.theme.radius.small, env.theme.stroke.hairline)
+	return tag
 end
 
 -- The hero banner: the featured pass on a deep-sky sheet fading to sky, with its ribbon.

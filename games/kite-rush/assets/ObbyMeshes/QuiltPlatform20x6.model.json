@@ -1,0 +1,47 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "QuiltPlatform20x6",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "",
+    "TextureID": "",
+    "Size": [
+     20.0,
+     4.07,
+     6.404
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.0,
+       -1.965,
+       -0.07
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Anchored": true,
+    "CanCollide": true,
+    "CollisionFidelity": "Hull"
+   }
+  }
+ ]
+}

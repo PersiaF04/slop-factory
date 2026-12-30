@@ -1,0 +1,7 @@
+{
+	"title": "Sky Rings entry",
+	"setup": [
+		{"name": "Go rings", "datamodel": "Client", "luau": "return go(\"rings\")"}
+	],
+	"wait": 3
+}

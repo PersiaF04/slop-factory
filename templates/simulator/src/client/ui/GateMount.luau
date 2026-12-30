@@ -7,6 +7,7 @@
 -- Motion (confetti, a pulse, the "Unlocked!" pop), so reduced motion and Lite gate it.
 -- `d.rules`, `d.hues` and `d.theme` are ZoneGates, ZoneTheme and Theme; `env.rbx` the engine.
 local GateCard = require("./GateCard")
+local ZoneSource = require("./ZoneSource")
 
 local GateMount = {}
 
@@ -45,7 +46,7 @@ function GateMount.mount(env: any, d: any)
 		local c = rules.card(zone, state, v, config.train.currency, d.abbreviate)
 		if set.drawn ~= `{state}|{c.needs}` then -- the balance moves every tap: redraw on change
 			set.drawn = `{state}|{c.needs}`
-			GateCard.show(rbx, theme, set, c, state, hues.hue(config, zone.id))
+			GateCard.show(rbx, theme, set, c, state, hues.hue(config, zone.biome or zone.id))
 			set.prompt.Enabled = state == "open" or state == "ready"
 		end
 		return state
@@ -62,8 +63,9 @@ function GateMount.mount(env: any, d: any)
 		end
 	end
 	local function attach(gate: any)
-		local id, keystone = gate:GetAttribute("Zone"), gate:FindFirstChild("Keystone")
-		local zone = zones[id] or (d.zone and d.zone(id)) -- a generated island's gate (#1756)
+		local id = gate:GetAttribute("Zone")
+		local zone, keystone =
+			zones[id] or ZoneSource.byId(id, config), gate:FindFirstChild("Keystone")
 		if not zone or live[zone.id] or not keystone then
 			return
 		end

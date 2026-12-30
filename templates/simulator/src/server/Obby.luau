@@ -12,7 +12,10 @@ local ObbySession = require("./ObbySession") -- the box test the session poll sh
 local Obby = {}
 
 Obby.ID = "obby" -- the MinigameSession attribute's value (MinigameList's row)
-Obby.PAR_STEP = 7 -- a clean step is ~7 s: par for the live course
+-- A clean step is ~7 s. Par is per checkpoint, so the 21-step course (#1756 O3, was 7) is
+-- 147 s, 3x the old 49 s; its ~9-stud hops (plus the detour) are no slower than the old ones.
+Obby.PAR_STEP = 7
+Obby.TUTORIAL_PAR = 1.5 -- the guided first climb's easier clock: half as much again
 
 export type Run = {
 	zone: string,
@@ -22,6 +25,8 @@ export type Run = {
 	deaths: number,
 	t0: number,
 	par: number,
+	guided: boolean?,
+	level: any?, -- a Sky Atlas level's params (#1756 E3): its goal's time is the par
 }
 export type Deps = {
 	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
@@ -31,9 +36,16 @@ export type Deps = {
 	course: (zone: string) -> any?, -- the zone's SkyObby model (its bounds are the course)
 	stage: (zone: string) -> number, -- the zone's 1-based stage number
 	steps: (zone: string) -> number, -- the course's checkpoint count
+	tutorial: any?, -- shared Tutorials server API: enter/advance
+	record: ((player: Player, result: any) -> any?)?, -- MinigameStats.record for the card
+	-- The Sky Atlas (#1756 E3): a pending level's params for this climb, and its report
+	-- (AtlasServer.finished) when the climb ends: the chest's time, or a loss.
+	atlas: ((player: any) -> any?)?,
+	report: ((player: any, run: any) -> ())?,
 }
 
 function Obby.new(deps: Deps)
+	local tut = deps.tutorial
 	local runs: { [Player]: Run } = {}
 	local self = {}
 
@@ -48,12 +60,24 @@ function Obby.new(deps: Deps)
 		}
 	end
 
-	local function finish(player: Player, _run: Run, why: string, result: any?)
+	local function finish(player: Player, run: Run, why: string, result: any?, card: any, done: any)
 		runs[player] = nil
+		if run.guided and not done and tut then -- an unfinished guided run hides until re-entry
+			tut.leave(player)
+			tut.publish(player)
+		end
+		if run.level and deps.report then
+			local won = why == "chest"
+			local time = if result then result.time else nil
+			deps.report(
+				player,
+				{ score = 0, outcome = if won then "win" else "lose", metrics = { time = time } }
+			)
+		end
 		if deps.session then
 			deps.session.leave(player, "obby")
 		end
-		deps.send(player, { hud = nil, ended = why, result = result })
+		deps.send(player, { hud = nil, ended = why, result = result, card = card })
 	end
 
 	-- A step or chest touch starts the run if none is live (the first step or the chest).
@@ -63,6 +87,8 @@ function Obby.new(deps: Deps)
 			return run
 		end
 		local of = deps.steps(zone)
+		local guided = tut ~= nil and tut.enter(player, Obby.ID)
+		local level = deps.atlas and deps.atlas(player)
 		run = {
 			zone = zone,
 			stage = deps.stage(zone),
@@ -70,7 +96,11 @@ function Obby.new(deps: Deps)
 			of = of,
 			deaths = 0,
 			t0 = deps.now(),
-			par = of * Obby.PAR_STEP,
+			par = if level
+				then level.goal.target
+				else of * Obby.PAR_STEP * (if guided then Obby.TUTORIAL_PAR else 1),
+			guided = guided,
+			level = level,
 		}
 		runs[player] = run
 		if deps.session then
@@ -87,6 +117,10 @@ function Obby.new(deps: Deps)
 		end
 		if ObbyStage.reach(run.cp, k) then
 			run.cp = k
+			local event = if k == 1 then "step" elseif k == 2 then "checkpoint" else nil
+			if run.guided and event then
+				tut.advance(player, Obby.ID, event)
+			end
 			deps.send(player, { hud = hudOf(run, deps.now()) })
 		end
 	end
@@ -94,16 +128,24 @@ function Obby.new(deps: Deps)
 	-- The chest touch: the run is over — the result rides the sync, the session clears.
 	function self.chest(player: Player, zone: string)
 		local run = begin(player, zone)
+		if run.zone ~= zone then
+			return -- another course's chest cannot finish this run
+		end
 		local time, stars = deps.now() - run.t0, 0
 		stars = ObbyStage.stars({ par = run.par } :: any, time, run.deaths)
-		finish(player, run, "chest", {
+		local finished = run.guided and tut ~= nil and tut.advance(player, Obby.ID, "finish")
+		local result = {
 			stage = run.stage,
 			time = time,
 			deaths = run.deaths,
 			checkpoint = run.cp,
 			of = run.of,
 			stars = stars,
-		})
+		}
+		result.id, result.outcome, result.score = Obby.ID, "done", stars
+		result.spec = { stars = { 1, 2, 3 } }
+		local card = if finished and deps.record then deps.record(player, result) else nil
+		finish(player, run, "chest", result, card, finished)
 	end
 
 	function self.leave(player: Player) -- the player dropped (PlayerRemoving)

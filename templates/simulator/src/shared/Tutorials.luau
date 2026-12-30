@@ -11,9 +11,9 @@ local TutorialScript = require("./TutorialScript")
 
 local Tutorials = {}
 
-local IDS = {}
-for _, row in MinigameList.TEXT.rows do
-	IDS[row[1]] = true
+local IDS, INDEX = {}, {} -- INDEX[id] is the game's MinigameList row: the funnel event's value
+for index, row in MinigameList.TEXT.rows do
+	IDS[row[1]], INDEX[row[1]] = true, index
 end
 function Tutorials.known(id: any): boolean
 	return IDS[id] == true
@@ -33,8 +33,14 @@ function Tutorials.finish(data: any, id: string): boolean
 	return true
 end
 
--- The server API. save: the live save or nil; push: TutorialSync:FireClient.
-function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
+-- The server API. save: the live save or nil; push: TutorialSync:FireClient; tutor (optional):
+-- the tutorial funnel's hook (#1756), called (player, data, id, kind, rowIndex) at a guided
+-- run's start, finish and skip (leaving mid-tutorial) — wired to server/Funnel by init.server.
+function Tutorials.new(deps: {
+	save: (any) -> any?,
+	push: (any, any) -> (),
+	tutor: ((any, any, string, string, number) -> ())?,
+})
 	local active: { [any]: string } = {}
 	local at: { [any]: number } = {} -- the scripted step index of the active run
 	local self = {}
@@ -47,7 +53,8 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		local list = steps :: { TutorialScript.Step }
 		local index = at[player] or 1
 		local s = list[index]
-		return s and { id = s.id, text = s.text, aim = s.aim, index = index, of = #list }
+		return s
+			and { id = s.id, text = s.text, aim = s.aim, input = s.input, index = index, of = #list }
 	end
 	function self.publish(player: any)
 		local data = deps.save(player)
@@ -57,6 +64,11 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 	function self.done(player: any, id: string): boolean
 		return Tutorials.done(deps.save(player), id)
 	end
+	local function tutor(player: any, data: any, id: string, kind: string)
+		if deps.tutor then
+			deps.tutor(player, data, id, kind, INDEX[id] or 0)
+		end
+	end
 
 	-- A player entered minigame `id` (its pad or GoMinigame): true when it's their tutorial.
 	function self.enter(player: any, id: string): boolean
@@ -65,6 +77,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 			return false
 		end
 		active[player], at[player] = id, 1
+		tutor(player, data, id, "start")
 		self.publish(player)
 		return true
 	end
@@ -91,7 +104,13 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		return active[player] == id
 	end
 	function self.leave(player: any)
+		local id = active[player] -- leaving mid-tutorial is the run's skip leg
 		active[player], at[player] = nil, nil
+		local data = id and deps.save(player)
+		if id and data then
+			tutor(player, data, id, "skip")
+		end
+		self.publish(player)
 	end
 
 	-- Finished: saved once, the active flag cleared, the client told. Repeats change nothing.
@@ -100,6 +119,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		if not data or not Tutorials.finish(data, id) then
 			return false
 		end
+		tutor(player, data, id, "finish")
 		if active[player] == id then
 			active[player], at[player] = nil, nil
 		end

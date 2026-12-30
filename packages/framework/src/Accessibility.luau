@@ -18,6 +18,7 @@ export type Settings = {
 	critters: string, -- one of CRITTERS: every critter, drawn locally only (Persia, 12-27)
 	music: number, -- music channel volume 0..100 (#1567)
 	sfx: number, -- sound-effect volume 0..100 (#1567)
+	invertY: boolean, -- invert up/down steering (#1902 R12: the race's pitch)
 }
 
 local RateLimit = require("./RateLimit")
@@ -46,6 +47,7 @@ Accessibility.KEYS = {
 	"critters",
 	"music",
 	"sfx",
+	"invertY",
 }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
@@ -63,6 +65,7 @@ function Accessibility.defaults(): Settings
 		critters = "show",
 		music = 80,
 		sfx = 100, -- cues stay at today's mix until a player turns them down
+		invertY = false,
 	}
 end
 
@@ -118,10 +121,13 @@ end
 -- AccessibilitySync sends the player's settings back after each change and on `push`.
 -- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
 -- `onSet(player, key, value)`, when given, runs after each accepted change (analytics, #1196).
+-- `options.players` (specs inject it; the Players service in-game) frees the intent's rate
+-- bucket when a player leaves; `options.limiter` overrides the bucket (specs).
 function Accessibility.serve(
 	saves: any,
 	event: (name: string) -> any,
-	onSet: ((player: any, key: string, value: any) -> ())?
+	onSet: ((player: any, key: string, value: any) -> ())?,
+	options: { players: any?, limiter: RateLimit.RateLimit? }?
 )
 	local sync = event("AccessibilitySync")
 	local function push(player: any)
@@ -130,6 +136,7 @@ function Accessibility.serve(
 			sync:FireClient(player, Accessibility.get(data))
 		end
 	end
+	local limiter = (options and options.limiter) or RateLimit.new(5, 1)
 	event("SetAccessibility").OnServerEvent:Connect(Remote.guard({
 		checks = {
 			Validate.oneOf(Accessibility.KEYS),
@@ -138,7 +145,7 @@ function Accessibility.serve(
 				return kind == "number" or kind == "boolean" or kind == "string" and #value <= 8
 			end,
 		},
-		limiter = RateLimit.new(5, 1),
+		limiter = limiter,
 		handler = function(player, key, value)
 			local data = saves.get(player)
 			if data and Accessibility.set(data, key, value) then
@@ -149,6 +156,7 @@ function Accessibility.serve(
 			end
 		end,
 	}))
+	Remote.forgetOnLeave(limiter, options and options.players)
 	return { push = push }
 end
 

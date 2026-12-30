@@ -1,19 +1,26 @@
 --!strict
--- Critter Index book (#1177, laid out again for #1562): a page per zone inside a menu card.
--- On top, under the card's title, a header: the whole collection's found/total over its bar.
--- Below it, the filters: a sideways strip of zone tabs (gold-edged once complete) and the
--- page's completion reward chip (the server pays it, shared/CritterIndex), then a grid of
--- CritterSlot cards. White text wears a thin ink outline (shared/TextInk), ink only on paper.
--- Tabs and slots are built once; a refresh or a page turn only repaints them. Mount it on a
--- list() card and connect InventorySync to book.refresh.
+-- Critter Index book (#1177, laid out again for #1562; virtualised grid for #1756): a page per
+-- zone inside a menu card. On top, under the card's title, a header: the whole collection's
+-- found/total over its bar. Below it, the filters: a sideways strip of zone tabs (gold-edged
+-- once complete) and the page's completion reward chip (the server pays it, shared/CritterIndex),
+-- then a rarity-sorted grid of CritterSlot cards. The grid is virtualised: a pool of slots
+-- covers only the rows inside the body's scroll window (one row buffered each side) and repaints
+-- on scroll, so a long page scrolls as cheaply as a short one. White text wears a thin ink
+-- outline (shared/TextInk), ink only on paper. Tabs are built once; a refresh or a page turn
+-- only repaints them. Mount it on a list() card and connect InventorySync to book.refresh.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CritterIndex = require(ReplicatedStorage.Simulator.CritterIndex)
-local CritterSlot = require(script.Parent.CritterSlot)
-local TextInk = require(ReplicatedStorage.Simulator.TextInk)
-local Tokens = require(ReplicatedStorage.Simulator.Theme)
+local CritterSlot = require("./CritterSlot")
 
 local CritterBook = {}
+
+-- Grid geometry: the cell's px height per device, the px gap, and the fallback viewport height
+-- spec fakes use (AbsoluteSize exists only in a real place).
+CritterBook.CELL = table.freeze({ phone = 124, wide = 148 })
+CritterBook.GAP = 8
+CritterBook.VIEW = 480
+-- The grid's canvas offset under fakes: the body's 6 px top pad, the 48/14/56/36 px strips and
+-- four 8 px layout gaps; AbsolutePosition corrects it in a real place.
+CritterBook.TOP = 6 + 48 + 14 + 56 + 36 + 4 * CritterBook.GAP
 
 export type Deps = {
 	card: GuiObject, -- the menu card: the book opens with Motion's open
@@ -22,7 +29,17 @@ export type Deps = {
 	phone: boolean,
 	colour: (rarity: string) -> string, -- the rarity's "#rrggbb"
 	pick: ((entry: any, page: any) -> ())?, -- a tapped slot (the detail page)
+	tap: ((button: any, fn: () -> ()) -> ())?, -- binds Activated; Lune fakes record it
+	index: any?, -- shared/CritterIndex, or a spec's injected copy
+	tokens: any?, -- shared/Theme
+	ink: any?, -- shared/TextInk
+	slot: any?, -- ui/CritterSlot, or a spec's recording fake
 }
+
+-- The engine datatypes (env.rbx; specs pass @lune/roblox) and the shared modules land here when
+-- mount runs, so the helpers below keep one name for both hosts.
+local Instance: any, UDim2: any, UDim: any, Vector2: any, Color3: any, Enum: any, Font: any
+local Tokens: any, TextInk: any, CritterIndex: any
 
 local function new(class: string, props: { [string]: any }, parent: Instance?): any
 	local inst: any = Instance.new(class)
@@ -87,9 +104,23 @@ local function strip(parent: Instance, order: number, height: number, scrolls: b
 end
 
 function CritterBook.mount(env: any, deps: Deps)
+	local rbx = env.rbx -- spec fakes pass @lune/roblox; play passes the real globals
+	Instance, UDim2, UDim, Vector2, Color3, Enum, Font =
+		rbx.Instance, rbx.UDim2, rbx.UDim, rbx.Vector2, rbx.Color3, rbx.Enum, rbx.Font
+	-- ReplicatedStorage.Simulator's modules load in play; specs inject every one through deps
+	-- and never touch `game` (Luau's `or` short-circuits the require).
+	CritterIndex = deps.index
+		or require(game:GetService("ReplicatedStorage").Simulator.CritterIndex)
+	Tokens = deps.tokens or require(game:GetService("ReplicatedStorage").Simulator.Theme)
+	TextInk = deps.ink or require(game:GetService("ReplicatedStorage").Simulator.TextInk)
+	local Slot = deps.slot or CritterSlot
 	local slotEnv = { theme = Tokens, motion = env.motion, cue = env.rarityCue } -- cues: #1196
+	local tap = deps.tap or function(b: any, fn: () -> ())
+		b.Activated:Connect(fn)
+	end
 	local base, phone, TEXT = Tokens.base, deps.phone, CritterIndex.TEXT
-	local pages, shown, slots, tabs = CritterIndex.pages(deps.config, {}), 1, {}, {}
+	local pages, shown, tabs = CritterIndex.pages(deps.config, {}), 1, {}
+	local pool = {} :: { any }
 	local draw: (turned: boolean?) -> ()
 
 	local head = strip(deps.body, 1, 48, false) -- the header: the collection count
@@ -109,7 +140,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		hit.BackgroundTransparency = 1
 		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, hit) -- the touch floor
 		env.motion.press(hit, tab)
-		hit.Activated:Connect(function()
+		tap(hit, function()
 			if shown ~= i then
 				shown = i
 				draw(true)
@@ -118,24 +149,72 @@ function CritterBook.mount(env: any, deps: Deps)
 		tabs[i] = tab
 	end
 	local reward = chip(strip(deps.body, 4, 36, false), 1, phone, 0.9)
+
+	-- The grid is a canvas-tall frame the pooled slots sit on at row offsets (no layout object).
 	local grid = new("Frame", {
 		LayoutOrder = 5,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 0),
 		BackgroundTransparency = 1,
 	}, deps.body)
-	local cell = UDim2.new(0.31, 0, 0, 124) -- three across on a 390 px phone
-	if not phone then
-		cell = UDim2.new(0.23, 0, 0, 148) -- four on a tablet or desktop
+	local cols, cellW = if phone then 3 else 4, if phone then 0.31 else 0.23
+	local rowH = (if phone then CritterBook.CELL.phone else CritterBook.CELL.wide) + CritterBook.GAP
+	local x0 = (1 - (cols * cellW + (cols - 1) * 0.02)) / 2 -- the centred row's left edge
+	local cell = UDim2.new(cellW, 0, 0, rowH - CritterBook.GAP)
+
+	local function scrollY(): number -- the body's canvas y; fakes leave it unset
+		local pos = deps.body.CanvasPosition
+		return if pos then pos.Y else 0
 	end
-	new("UIGridLayout", {
-		CellSize = cell,
-		CellPadding = UDim2.new(0.02, 0, 0, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	}, grid)
+	local function viewH(): number -- the viewport's px height; fakes use VIEW
+		local ok, size = pcall(function(): any
+			return deps.body.AbsoluteSize
+		end)
+		return if ok and size and size.Y > 0 then size.Y else CritterBook.VIEW
+	end
+	local function gridTop(): number -- the grid's canvas offset
+		local ok, top = pcall(function(): any
+			return grid.AbsolutePosition.Y - deps.body.AbsolutePosition.Y
+		end)
+		return if ok and type(top) == "number" then top + scrollY() else CritterBook.TOP
+	end
+
 	local function tapped(entry: any)
 		return deps.pick and deps.pick(entry, pages[shown])
+	end
+
+	-- The pool covers the rows in the scroll window plus one buffered above and below; scrolls
+	-- and page turns repaint it, never rebuild it.
+	local function repaint()
+		local entries = pages[shown].entries
+		local rows = math.ceil(#entries / cols)
+		grid.Size = UDim2.new(1, 0, 0, rows * rowH)
+		local y = scrollY() - gridTop()
+		local first = math.max(0, y // rowH - 1)
+		local last = math.min(rows - 1, (y + viewH()) // rowH + 1)
+		local want = math.max(0, (last - first + 1) * cols)
+		while #pool < want do
+			pool[#pool + 1] = Slot.new(slotEnv, grid, #pool + 1, phone, tapped)
+		end
+		for i = 1, want do
+			local idx, slot = first * cols + i, pool[i]
+			local entry = entries[idx]
+			if entry then
+				slot.button.Size = cell
+				slot.button.Position =
+					UDim2.new( -- device-check: ignore (canvas px rows; the cell's width is scale)
+						x0 + ((idx - 1) % cols) * (cellW + 0.02),
+						0,
+						0,
+						(idx - 1) // cols * rowH
+					)
+				slot.paint(entry, deps.colour(entry.rarity), TEXT.unknown)
+			else
+				slot.hide()
+			end
+		end
+		for i = want + 1, #pool do
+			pool[i].hide()
+		end
 	end
 
 	function draw(turned: boolean?)
@@ -162,13 +241,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		fill.BackgroundColor3 = hex(if header.done then base.buy else base.accent)
 		local goal = UDim2.fromScale(header.fill, 1)
 		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
-		for i, entry in page.entries do
-			slots[i] = slots[i] or CritterSlot.new(slotEnv, grid, i, phone, tapped)
-			slots[i].paint(entry, deps.colour(entry.rarity), TEXT.unknown)
-		end
-		for i = #page.entries + 1, #slots do
-			slots[i].hide()
-		end
+		repaint()
 	end
 
 	local book = {}
@@ -177,10 +250,22 @@ function CritterBook.mount(env: any, deps: Deps)
 		pages = CritterIndex.pages(deps.config, inventory)
 		draw()
 	end
-	deps.card:GetPropertyChangedSignal("Visible"):Connect(function()
-		if deps.card.Visible then
-			env.motion.open(deps.card)
-		end
+	-- A scroll repaints the pool's window; specs (no property signals) drive book.pan instead.
+	pcall(function()
+		deps.body:GetPropertyChangedSignal("CanvasPosition"):Connect(repaint)
+	end)
+	function book.pan(y: number)
+		pcall(function()
+			deps.body.CanvasPosition = Vector2.new(0, y)
+		end)
+		repaint()
+	end
+	pcall(function()
+		deps.card:GetPropertyChangedSignal("Visible"):Connect(function()
+			if deps.card.Visible then
+				env.motion.open(deps.card)
+			end
+		end)
 	end)
 	draw()
 	return book

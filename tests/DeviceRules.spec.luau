@@ -57,6 +57,16 @@ return function(t)
 		t.expect(rules("b.MouseEnter:Connect(show)")["hover-only"])
 	end)
 
+	t.test("an element that can never take the pad selection names its reason", function()
+		t.expect(rules("b.Selectable = false")["gamepad-select"])
+		t.expect(rules("Selectable = false,")["gamepad-select"])
+		t.expect(
+			not rules("b.Selectable = false -- device-check: ignore (a scrim)")["gamepad-select"]
+		)
+		t.expect(not rules("b.Selectable = canInvite")["gamepad-select"], "a runtime toggle")
+		t.expect(not rules("Selectable = true,")["gamepad-select"])
+	end)
+
 	t.test("part counts cover code and Rojo json", function()
 		local src =
 			'Instance.new("Part")\nInstance.new("Part", f)\n"$className": "Part"\nInstance.new("Model")'

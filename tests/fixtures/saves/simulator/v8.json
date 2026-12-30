@@ -1,7 +1,7 @@
 {
   "_version": 8,
   "currencies": {"Breeze": 61000, "Gems": 15, "Shards": 0},
-  "zones": {"meadow": true, "cliffs": true, "peak": true, "canopy": true, "reef": true, "aurora": true, "forge": true, "starfall": true, "moon": true, "ringroad": true, "nebula": true, "blackhole": true, "grandma": true, "final": true},
+  "zones": {"cliffs": true},
   "rebirths": 2,
   "inventory": {"1": {"id": "gale_moth", "equipped": true}},
   "nextUid": 1,
@@ -13,5 +13,5 @@
   "kites": [{"parts": {"sail": "patch_sail", "frame": "reed_frame", "tail": "bow_tail", "charm": "bell_charm"}, "bonus": 0.25}],
   "tutorials": {"defence": true},
   "minigames": {"defence": {"best": 1840, "stars": 2, "plays": 3, "wins": 1, "xp": 95, "level": 2, "week": 2930, "weekBest": 1840}},
-  "reach": 17
+  "atlas": {"at": 4, "stars": {"1": 3, "2": 1, "3": 2}}
 }

@@ -12,6 +12,10 @@ RaceHud.TEXT = table.freeze({
 	go = "GO!",
 	up = "▲ Overtake!",
 	down = "▼ Overtaken!",
+	missed = "Missed ring ↺",
+	wrongWay = "Wrong way",
+	returnTo = "Return to course %d",
+	arrow = "▲",
 })
 local SUFFIX = table.freeze({ "st", "nd", "rd" })
 
@@ -120,14 +124,85 @@ function RaceHud.new(d: any)
 	end
 	d.fit(go, d.slots.raceCount)
 
-	local lastPlace, toastGen, goGen = 0, 0, 0
+	-- Sky Race overlay on Game (never HUD): off-course alerts. The progress strip
+	-- is ui/RaceMinimap's own top-band bar — this HUD draws no second dot row.
+	local UDim = rbx.UDim
+	local overlay = new("Frame", {
+		Name = "RaceOverlay",
+		Visible = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, d.layer("Game"))
+	-- One small banner at a time in the top band — never the centre of the view
+	-- (#1902 R11: missed + wrong-way stacked mid-screen before).
+	local alerts = new("Frame", {
+		Name = "RaceAlerts",
+		BackgroundTransparency = 1,
+	}, overlay)
+	d.fit(alerts, d.slots.raceAlerts) -- the top band (Slots.raceAlerts)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Vertical,
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0.04, 0),
+	}, alerts)
+	local function alert(name: string, w: number, bg: string, fg: string, txt: string): any
+		local b = label(alerts, {
+			Name = name,
+			Visible = false,
+			Size = UDim2.fromScale(w, 0.24),
+			BackgroundColor3 = hex(bg),
+			BackgroundTransparency = 0,
+			TextColor3 = hex(fg),
+			Text = txt,
+		})
+		local c = b:FindFirstChildOfClass("UITextSizeConstraint")
+		if c then
+			c.MinTextSize = 14
+		end
+		plate(b, Theme.stroke.hairline)
+		return b
+	end
+	local missedB = alert("MissedBanner", 0.84, "accent", "chalk", text.missed)
+	local wrongB = alert("WrongWayBanner", 0.7, "close", "chalk", text.wrongWay)
+	local retB = alert("ReturnCountdown", 0.94, "ink", "premium", "")
+	local arrow = label(alerts, {
+		Name = "RingArrow",
+		Visible = false,
+		Size = UDim2.fromScale(0.18, 0.24),
+		TextColor3 = hex("accent"),
+		Text = text.arrow,
+	}, "heading")
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, arrow)
+
+	local lastPlace, toastGen, goGen, live, nextCp = 0, 0, 0, false, 1
 	local api = {}
 	function api.hide()
 		row.Visible, go.Visible, toast.Visible, lobby.Visible, lastPlace =
 			false, false, false, false, 0
+		live, overlay.Visible = false, false
+		missedB.Visible, wrongB.Visible, retB.Visible, arrow.Visible = false, false, false, false
 	end
 	function api.step(clock: number)
 		pips.step(clock) -- the next checkpoint's dot pulses
+		local read = if live then d.attr else nil
+		-- The tutorial teaches steering into the same frame the flags fire on —
+		-- hush them while it runs; wrong way outranks a miss (#1902 R11).
+		local tut = read ~= nil and read("RaceTutorial") == true
+		local missed = read ~= nil and read("RaceMissed") == true and not tut
+		local wrong = read ~= nil and read("RaceWrongWay") == true and not tut
+		local ret = if read then read("RaceReturn") else nil
+		local hasRet = type(ret) == "number"
+		wrongB.Visible = wrong
+		missedB.Visible = missed and not wrong
+		retB.Visible = hasRet
+		if hasRet then
+			retB.Text = string.format(text.returnTo, math.max(1, math.ceil(ret)))
+		end
+		local guide = missed or wrong or hasRet
+		arrow.Visible = guide
+		if guide and d.ringAngle then
+			arrow.Rotation = d.ringAngle(nextCp)
+		end
 	end
 	function api.render(state: any)
 		if d.scale then -- the device scale can change on a rotate mid-race (#1902 R7)
@@ -138,6 +213,8 @@ function RaceHud.new(d: any)
 			return api.hide()
 		end
 		local racing = state.phase == "racing"
+		local active = state.phase == "count" or racing
+		live, overlay.Visible = racing, active
 		row.Visible = racing
 		lobby.Visible, badge.Visible, lap.Visible, pips.row.Visible =
 			state.phase == "lobby", racing, racing, racing
@@ -160,6 +237,7 @@ function RaceHud.new(d: any)
 		elseif not racing then
 			return
 		end
+		nextCp = math.clamp(state.next or 1, 1, S.CHECKPOINTS)
 		-- Racing can land between the last count tick and GO, stranding a digit (#1902):
 		-- flip it to GO and let the same pop-off clear it.
 		if go.Visible and go.Text ~= text.go then
