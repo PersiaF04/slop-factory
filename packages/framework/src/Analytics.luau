@@ -87,6 +87,11 @@ Analytics.CUSTOM = {
 	"MiniMapShown",
 	"ZoneGateUnlock", -- the hub's zone gates (#1193): a buy, or a flight, asked at a gate
 	"ZoneGateTravel",
+	"FunnelJoined", -- the first-session funnel (#1756): each once ever per save (server/Funnel)
+	"FunnelTrained",
+	"FunnelHatched",
+	"FunnelMinigame",
+	"FunnelRebirth",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.

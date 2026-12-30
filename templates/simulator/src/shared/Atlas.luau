@@ -36,8 +36,8 @@ local GOALS: { [string]: (d: number) -> Goal } = {
 		local s = math.max(20, math.floor(60 - 3.5 * d))
 		return { metric = "time", better = "low", target = s, text = `Clear every ring in {s}s` }
 	end,
-	dive = function(d)
-		local p = math.floor(600 + 250 * d)
+	dive = function(d) -- a dive scores at most 1150 (DiveScore): 3 stars stay within reach
+		local p = math.min(760, math.floor(450 + 40 * d))
 		return { metric = "score", better = "high", target = p, text = `Score {p} on the dive` }
 	end,
 	race = function(d)
