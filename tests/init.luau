@@ -517,6 +517,7 @@ local SPECS = {
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 	AnalyticsExport = require("./AnalyticsExport.spec"),
 	Errors = require("./Errors.spec"),
+	ErrorTelemetry = require("./ErrorTelemetry.spec"),
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtPrompts = require("./ArtPrompts.spec"),
