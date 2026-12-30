@@ -30,6 +30,7 @@ function MinigameResult.mount(env: any, remotes: any)
 		text = Session.RESULT_TEXT,
 		phone = phone,
 		landscape = device.preset ~= "phonePortrait",
+		focus = require(script.Parent.PadFocus), -- a pad lands on Again
 	})
 	local intent = remotes:WaitForChild("MinigameIntent") :: RemoteEvent
 	local function send(what: string)
