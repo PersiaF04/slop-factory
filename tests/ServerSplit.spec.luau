@@ -4,7 +4,7 @@
 -- it — new server code goes in a module (200 locals is Luau's register ceiling).
 local fs = require("@lune/fs")
 
-local CAP = 171
+local CAP = 169
 
 return function(t)
 	t.test("init.server.luau's top-level locals stay under the register cap", function()
@@ -18,7 +18,7 @@ return function(t)
 	end)
 
 	t.test("moved blocks live in <Area>Server modules exposing start(ctx)", function()
-		for _, name in { "QuestServer", "TradeServer", "CodeServer", "HatchServer" } do
+		for _, name in { "QuestServer", "TradeServer", "CodeServer", "HatchServer", "HurricaneServer" } do
 			t.expect(
 				type(require(`../templates/simulator/src/server/{name}`).start) == "function",
 				`{name}.start`
