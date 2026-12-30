@@ -37,7 +37,46 @@ function ObbyTutor.mount(env: any, remotes: Instance)
 	overlayDeps.onFrame = function(fn: () -> ())
 		return game:GetService("RunService").RenderStepped:Connect(fn)
 	end
-	local overlay = require(script.Parent.ui.TutorOverlay).mount(overlayDeps);
+	local overlay = require(script.Parent.ui.TutorOverlay).mount(overlayDeps)
+	-- ObbyHint: a few seconds or to the first checkpoint of the first run, then a fade.
+	local ObbyHint = require(script.Parent.ObbyHint)
+	local gate, last = ObbyHint.new(os.clock), nil
+	local function fade()
+		local TweenService, info = game:GetService("TweenService"), TweenInfo.new(ObbyHint.FADE)
+		for _, gui in overlay.root:GetDescendants() do
+			local goal: { [string]: number } = {}
+			if gui:IsA("GuiObject") then
+				goal.BackgroundTransparency = 1
+			end
+			if gui:IsA("TextLabel") then
+				goal.TextTransparency, goal.TextStrokeTransparency = 1, 1
+			elseif gui:IsA("ImageLabel") then
+				goal.ImageTransparency = 1
+			elseif gui:IsA("UIStroke") then
+				goal.Transparency = 1
+			end
+			if next(goal) then
+				TweenService:Create(gui, info, goal):Play()
+			end
+		end
+		task.delay(ObbyHint.FADE, overlay.render, nil)
+	end
+	local function show(step: any?)
+		last = step
+		local verdict = gate(step)
+		if verdict == "show" then
+			overlay.render(step)
+			task.delay(ObbyHint.SHOW, function() -- run out the clock if no sync comes
+				if last == step then
+					show(step)
+				end
+			end)
+		elseif verdict == "fade" then
+			fade()
+		else
+			overlay.render(nil)
+		end
+	end
 	(remotes:WaitForChild("TutorialSync") :: RemoteEvent).OnClientEvent:Connect(function(payload)
 		local step = payload and payload.step
 		if step then
@@ -45,7 +84,7 @@ function ObbyTutor.mount(env: any, remotes: Instance)
 			local scripted = (TutorialScript.steps("obby") :: any)[step.index] or step
 			step.text = TutorialScript.text(scripted, Device.read().preferred)
 		end
-		overlay.render(if payload and payload.active == "obby" then step else nil)
+		show(if payload and payload.active == "obby" then step else nil)
 	end)
 	local cardDeps: any = table.clone(env)
 	cardDeps.theme, cardDeps.Fit, cardDeps.slot = Theme, Fit, Slots.mgResult
