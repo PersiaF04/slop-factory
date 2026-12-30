@@ -325,7 +325,6 @@ require(script.TextInk).mount(Players.LocalPlayer:WaitForChild("PlayerGui")) -- 
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
 -- and the level bar is a bow tail under its text line. On when the game ships KiteTiers.
 local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
-local sways: { (number, number) -> () } = {}
 local KITE_SLOTS = {}
 if kiteModule then
 	for _, s in { Slots.shopButton, Slots.petsButton, Slots.sessionButton, Slots.perksButton } do
@@ -446,19 +445,8 @@ env.kiteRows.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
--- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
--- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
-if kiteModule then
-	game:GetService("RunService").RenderStepped:Connect(function()
-		if not motion.enabled() then -- reduced motion or Effects: Lite (#1146)
-			return
-		end
-		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
-		for _, sway in sways do
-			sway(os.clock(), wind)
-		end
-	end)
-end
+-- Card cords and critter breath swing on the shared wind loop (windSways, below); the menu
+-- kite diamonds' flutter was never wired into it, so no per-frame loop lives here.
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
