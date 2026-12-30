@@ -59,7 +59,7 @@ function WelcomeView.card(env: any)
 			phone = phone,
 		}),
 	}, { theme = Tokens, rules = WelcomeBack })
-	card.root.Parent = layers.get("Panels")
+	env.roots.welcome, card.root.Parent = card.root, layers.get("Panels") -- PadNav selects the claim
 	Fit.apply(card.root, Slots.welcome)
 	return card
 end

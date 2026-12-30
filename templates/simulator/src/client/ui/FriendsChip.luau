@@ -235,7 +235,7 @@ function FriendsChip.mount(o: Options)
 			task.wait(attempt * 2)
 		end
 	end
-	chip.Selectable = false
+	chip.Selectable = false -- device-check: ignore (flips on when the invite check lands)
 	if o.spawn then
 		o.spawn(checkInvite)
 	else

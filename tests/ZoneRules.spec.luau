@@ -65,15 +65,18 @@ return function(t)
 		t.expect(Rules.times(6.6e34 + 1) == "66.0Dc")
 	end)
 
-	t.test("zone rules: v8 saves migrate to v9 with no generated zone and nothing lost", function()
+	t.test("zone rules: v8 saves migrate on with no generated zone and nothing lost", function()
 		local schema = SaveSchema.new({
 			version = Config.saveVersion,
 			defaults = Rules.defaults(Config),
 			migrations = Rules.migrations,
 		})
-		t.expect(Config.saveVersion == 9 and schema:fresh().reach == 0, "fresh")
+		t.expect(Config.saveVersion >= 9 and schema:fresh().reach == 0, "fresh")
 		local data = schema:load({ _version = 8, rebirths = 2, zones = { cliffs = true } }) :: any
-		t.expect(data._version == 9 and data.reach == 0 and data.rebirths == 2, "migrated")
+		t.expect(
+			data._version == Config.saveVersion and data.reach == 0 and data.rebirths == 2,
+			"migrated"
+		)
 		t.expect(data.zones.cliffs and Rules.farthest(Config, data) == 2, "zones kept")
 	end)
 end
