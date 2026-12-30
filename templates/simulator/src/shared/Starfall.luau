@@ -25,7 +25,7 @@ Starfall.MAGNET = table.freeze({ mouse = 0, touch = 2 }) -- extra catch radius o
 Starfall.STARS = table.freeze({ 80, 180, 270 }) -- score for 1, 2, 3 stars
 Starfall.POINTS = table.freeze({ star = 1, gold = 5, shard = 0 })
 Starfall.PATTERNS = table.freeze({ "spiral", "line", "ring", "rain" })
-Starfall.GUIDED = table.freeze({ count = 10, every = 1.5 }) -- the first-run tutorial: slow stars
+Starfall.GUIDED = table.freeze({ count = 10, every = 1.5, round = 20 }) -- first run: slow stars
 
 export type Kind = "star" | "gold" | "shard"
 export type Drop = { kind: Kind, x: number, z: number, at: number }
@@ -80,6 +80,21 @@ function Starfall.pattern(name: string, seed: number, t0: number): { Drop }
 	return drops
 end
 
+-- The guided first run: ordinary stars only, evenly spaced near the bowl's middle.
+function Starfall.guided(seed: number): { Drop }
+	local r, drops = rng(seed + 101), {}
+	local spin, kind: Kind = r() * math.pi * 2, "star"
+	for i = 1, Starfall.GUIDED.count do
+		local a, d = spin + i * 2.1, 8 + (i % 3) * 5
+		table.insert(drops, {
+			kind = kind,
+			x = math.cos(a) * d,
+			z = math.sin(a) * d,
+			at = i * Starfall.GUIDED.every,
+		})
+	end
+	return drops
+end
 -- A whole round: a pattern every 4 s, cycling through all four in a seeded order.
 function Starfall.round(seed: number): { Drop }
 	local r, drops = rng(seed + 7), {}

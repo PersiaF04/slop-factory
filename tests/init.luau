@@ -187,6 +187,7 @@ local SPECS = {
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
 	RaceMeshes = require("./RaceMeshes.spec"),
+	RaceTrackGen = require("./RaceTrackGen.spec"),
 	RaceMapClearance = require("./RaceMapClearance.spec"),
 	RaceBot = require("./RaceBot.spec"),
 	RaceLoop = require("./RaceLoop.spec"),
@@ -627,6 +628,7 @@ local SPECS = {
 	ZoneRules = require("./ZoneRules.spec"),
 	EventResultCards = require("./EventResultCards.spec"),
 	CaptureScenarios = require("./CaptureScenarios.spec"),
+	ZoneWorld = require("./ZoneWorld.spec"),
 }
 
 local passed, failed = 0, 0
