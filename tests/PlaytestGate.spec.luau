@@ -19,22 +19,29 @@ for _, file in fs.readDir("tests/playtest") do
 	end
 end
 
+-- One template table per bot: the playtest cache keys on it, so every check in the suite
+-- shares a template's single run instead of replaying it per check.
+local TEMPLATES = {}
 local function template(name: string)
-	return {
-		Config = require(`../templates/{name}/src/shared/Config`),
-		Rules = require(`../templates/{name}/src/shared/Rules`),
-		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`)
-			and require(`../templates/{name}/src/shared/Meta`),
-		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`)
-			and require(`../templates/{name}/src/shared/Sim`),
-		Bot = require(`./playtest/{name}`),
-	}
+	if not TEMPLATES[name] then
+		TEMPLATES[name] = {
+			Config = require(`../templates/{name}/src/shared/Config`),
+			Rules = require(`../templates/{name}/src/shared/Rules`),
+			Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`)
+				and require(`../templates/{name}/src/shared/Meta`),
+			Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`)
+				and require(`../templates/{name}/src/shared/Sim`),
+			Bot = require(`./playtest/{name}`),
+		}
+	end
+	return TEMPLATES[name]
 end
 
 return function(t)
+	local cache = Harness.cache()
 	for _, name in BOTS do
 		t.test(`{name}: a new player meets the bar, or it is pending its lift`, function()
-			local ok, report = Harness.play(name, FRAMEWORK, template(name))
+			local ok, report = Harness.play(name, FRAMEWORK, template(name), cache)
 			print(report)
 			t.expect(ok, report)
 		end)
@@ -42,7 +49,7 @@ return function(t)
 
 	t.test("every bot game buys or upgrades within 30 s", function()
 		for _, name in BOTS do
-			local metrics = Harness.metrics(FRAMEWORK, template(name))
+			local metrics = Harness.metrics(FRAMEWORK, template(name), cache)
 			local at = metrics.firstPurchase
 			t.expect(at and at <= FRAMEWORK.Playtest.BAR.firstPurchase, `{name}: first buy {at}`)
 		end
@@ -63,7 +70,7 @@ return function(t)
 				},
 			}
 			for label, entry in cases do
-				local metrics = Harness.metrics(FRAMEWORK, entry)
+				local metrics = Harness.metrics(FRAMEWORK, entry, cache)
 				local flow = Onboarding.new(
 					{ steps = Tour.steps(entry.Config), nextGoal = Tour.nextGoal(entry.Config) },
 					{
@@ -82,14 +89,14 @@ return function(t)
 
 	t.test("every bot game's report carries its R01 first-reward line", function()
 		for _, name in BOTS do
-			local metrics = Harness.metrics(FRAMEWORK, template(name))
-			local _, report = Harness.play(name, FRAMEWORK, template(name))
+			local metrics = Harness.metrics(FRAMEWORK, template(name), cache)
+			local _, report = Harness.play(name, FRAMEWORK, template(name), cache)
 			local r01 = string.match(report, "\n  (R01 first reward [^\n]+)$")
 			t.expect(r01 == FRAMEWORK.Playtest.r01(metrics), `{name}: {report}`)
 		end
 		local pending = Harness.PENDING
 		Harness.PENDING = { simulator = "a test lift" }
-		local _, report = Harness.play("simulator", FRAMEWORK, template("simulator"))
+		local _, report = Harness.play("simulator", FRAMEWORK, template("simulator"), cache)
 		Harness.PENDING = pending
 		t.expect(string.find(report, "from PENDING\n  R01 first reward at 1 s", 1, true), report)
 	end)

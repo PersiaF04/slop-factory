@@ -2,6 +2,8 @@
 -- ZoneMap (#1181): pure rules for the Journey pill's paper map of the sky zones. Meadow is at
 -- the bottom and a curved dotted kite route winds up to the last zone. A node's state decides
 -- its art and its one action; Fly and Unlock are intents the server checks. Text is in TEXT.
+local ZoneGen = require("./ZoneGen")
+
 local ZoneMap = {}
 
 ZoneMap.TEXT = table.freeze({
@@ -21,6 +23,49 @@ ZoneMap.ROW = 0.42
 ZoneMap.PAD = 0.3
 ZoneMap.ZOOM = table.freeze({ min = 1, max = 2.5, step = 0.5 })
 ZoneMap.GAP = 0.06 -- map units between route dots
+
+ZoneMap.WINDOW = 30 -- islands listed at once: the farthest few, so the map never grows (#1756)
+ZoneMap.AHEAD = 2 -- locked generated zones shown past the farthest owned (server/ZoneWorld)
+
+-- The zones the map and the zone bar list for a save whose farthest zone is `reach` (the
+-- ZoneReach attribute): the spec's, then the generated ones (shared/ZoneGen) to AHEAD past it,
+-- the last WINDOW of them. `from` is the first one's zone number.
+local listed: { key: string?, list: { any } } = { key = nil, list = {} }
+function ZoneMap.zones(config: any, reach: number?): ({ any }, number)
+	local to = math.max(#config.zones, math.min((reach or 0) + ZoneMap.AHEAD, ZoneGen.MAX))
+	local from, key = math.max(to - ZoneMap.WINDOW + 1, 1), `{config.name}/{to}`
+	if listed.key ~= key then -- kept for one reach: the zone bar asks on every balance change
+		local list = {}
+		for n = from, to do
+			table.insert(list, config.zones[n] or ZoneGen.zone(config, n))
+		end
+		listed = { key = key, list = list }
+	end
+	return listed.list, from
+end
+
+-- The generated zones whose Zone_ flags the server keeps as a save's farthest zone moves from
+-- `was` to `far`: from..to is the map's window (as ZoneMap.zones lists it), lo..hi spans the old
+-- window too, so a flag that left it is cleared and at most WINDOW stay replicated.
+function ZoneMap.flags(config: any, was: number?, far: number): (number, number, number, number)
+	local function window(reach: number): (number, number)
+		local to = math.min(reach + ZoneMap.AHEAD, ZoneGen.MAX)
+		return math.max(#config.zones + 1, to - ZoneMap.WINDOW + 1), to
+	end
+	local from, to = window(far)
+	local lo, hi = window(was or far)
+	return math.min(lo, from), math.max(hi, to), from, to
+end
+
+-- The server's loop: sets `player`'s generated Zone_ flags for the window around `far` (owned
+-- up to it) and clears those that left it, then records ZoneReach. `id(n)` names zone n.
+function ZoneMap.setFlags(config: any, player: any, id: (number) -> string, far: number)
+	local lo, hi, from, to = ZoneMap.flags(config, player:GetAttribute("ZoneReach"), far)
+	for n = lo, hi do
+		player:SetAttribute(`Zone_{id(n)}`, if n >= from and n <= to then n <= far else nil)
+	end
+	player:SetAttribute("ZoneReach", far)
+end
 
 export type Point = { x: number, y: number } -- fractions of the canvas, y down
 export type State = "here" | "open" | "ready" | "short" | "gated"

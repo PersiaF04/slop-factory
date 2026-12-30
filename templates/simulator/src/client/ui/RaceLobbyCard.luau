@@ -3,6 +3,7 @@
 local PaperKit = require("./PaperKit")
 local RaceLobbyCard = {}
 RaceLobbyCard.SEATS = 8
+RaceLobbyCard.PAINT_EVERY = 0.2 -- s between countdown repaints (it shows whole seconds)
 RaceLobbyCard.TEXT = table.freeze({
 	bot = "Patchwork Pilot · BOT",
 	fallback = "Sky Race",
@@ -115,10 +116,20 @@ function RaceLobbyCard.mount(env: any)
 		end
 		paint()
 	end)
-	RunService.RenderStepped:Connect(function()
-		if phase == "lobby" or phase == "count" then
-			paint()
+	-- The countdown shows whole seconds, so a 5 Hz repaint keeps every value right while
+	-- skipping the 55 no-op paints a second a per-frame loop ran (the sync still paints
+	-- on each push).
+	local since = RaceLobbyCard.PAINT_EVERY
+	RunService.RenderStepped:Connect(function(dt)
+		if phase ~= "lobby" and phase ~= "count" then
+			return
 		end
+		since += dt
+		if since < RaceLobbyCard.PAINT_EVERY then
+			return
+		end
+		since = 0
+		paint()
 	end)
 	return card
 end

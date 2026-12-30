@@ -109,4 +109,21 @@ return function(t)
 		t.expect(IslandDress.tagFx(map) == fx, "each is tagged")
 		t.expect(IslandDress.tagFx(map) == 0, "a second pass tags none again")
 	end)
+
+	-- #1569: a tagged light, post-effect or cloud layer switches its Enabled with the same
+	-- gate — no Clear, only emitters hold a backlog.
+	t.test("a tagged light follows the same gate", function()
+		local r = rig()
+		local lamp = { Enabled = true }
+		function lamp.IsA(_, class: string)
+			return class == "Light"
+		end
+		table.insert(r.tagged, lamp)
+		r.state.motion = false
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(not lamp.Enabled, "Lite switches a tagged light off")
+		r.state.motion = true
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(lamp.Enabled, "and back on when the gate lifts")
+	end)
 end

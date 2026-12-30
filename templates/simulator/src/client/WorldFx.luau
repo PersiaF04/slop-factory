@@ -3,7 +3,9 @@
 -- streaks, smoke and sparkles, tagged WorldFx.TAG) are juice, but they are built on the server,
 -- so the client's Motion gate never reached them. Here they follow it: off and cleared under
 -- reduced motion, Effects: Lite and on a low frame rate, back on when it lifts. Emitters that
--- stream in later take the current state. Checked twice a second; nothing is made or sent.
+-- stream in later take the current state. A tagged light, post-effect or cloud layer follows
+-- the same gate — Lite switches its Enabled too (no Clear: only emitters hold a backlog).
+-- Checked twice a second; no instances are made and nothing is sent.
 local WorldFx = {}
 
 WorldFx.TAG = "WorldFx" -- server modules tag their always-on emitters with this
@@ -18,6 +20,8 @@ function WorldFx.mount(motion: any, Device: any, tags: any, step: any): () -> bo
 			if not on then
 				emitter:Clear() -- gone now, not a lifetime later
 			end
+		elseif emitter:IsA("Light") or emitter:IsA("PostEffect") or emitter:IsA("Clouds") then
+			(emitter :: any).Enabled = on -- the union's Enabled writes don't narrow
 		end
 		-- The map's legacy emitters (#1569) have no Clear; off is enough. One check per class,
 		-- since luau-lsp won't write Enabled through their union.

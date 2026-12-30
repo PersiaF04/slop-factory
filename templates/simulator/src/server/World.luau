@@ -515,6 +515,7 @@ function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: a
 	if terrain then
 		local clouds = rbx.Instance.new("Clouds")
 		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.7, terrain
+		clouds:AddTag("WorldFx") -- Lite drops the cloud layer client-side
 	end
 end
 

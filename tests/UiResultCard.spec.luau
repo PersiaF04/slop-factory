@@ -27,7 +27,11 @@ local function rig(live: boolean, extra: { [string]: any }?)
 	local function find(name: string)
 		return r.card.root:FindFirstChild(name, true)
 	end
+	r.focused = nil
 	r.card = Card.mount({
+		focus = function(button: any)
+			r.focused = button.Name
+		end,
 		rbx = roblox,
 		theme = Theme,
 		motion = motion,
@@ -150,6 +154,7 @@ return function(t)
 		r.taps.Leave()
 		t.expect(sent[1] == "again" and sent[2] == "leave", "both intents fire")
 		t.expect(not r.card.root.Visible, "the card folds after the intent")
+		t.expect(r.focused == "Again", "a gamepad's selection lands on Again when it opens")
 	end)
 	t.test("gated motion settles every beat at once", function()
 		local r = rig(false)
