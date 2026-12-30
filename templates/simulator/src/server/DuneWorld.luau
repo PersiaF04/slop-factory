@@ -475,11 +475,26 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?, chos
 		npc.CFrame = at(n[1], 3.35 + lift, n[3]) -- the prompt root rides the same lift
 		rig.Parent = here -- placed before it enters the named tree
 		local eyes = rig:FindFirstChild("Eyes", true)
-		if eyes then -- the game's Ambience animator pulses the neon client-side (#1168)
-			eyes:AddTag("Pulse")
-			eyes:SetAttribute("low", 0.05)
-			eyes:SetAttribute("high", 0.35)
-			eyes:SetAttribute("speed", 1.3)
+		local head = rig:FindFirstChild("Head", true)
+		if eyes then -- its uploaded mesh faces away; two code-built glows read instead
+			eyes.Transparency, eyes.CanQuery = 1, false
+		end
+		if head then
+			for side = -1, 1, 2 do
+				local glow = ball(
+					"EyeGlow",
+					0.2,
+					head.CFrame * at(side * 0.28, 0.04, -1.34),
+					{ 255, 196, 64 },
+					mat.Neon
+				)
+				glow.Size, glow.CanCollide = v(0.34, 0.2, 0.1), false -- a flattened amber bead, proud of the face hollow
+				glow.Parent = rig
+				glow:AddTag("Pulse") -- the game's Ambience animator pulses it client-side (#1168)
+				glow:SetAttribute("low", 0.05)
+				glow:SetAttribute("high", 0.35)
+				glow:SetAttribute("speed", 1.3)
+			end
 		end
 	else
 		part("Robe", v(3, 6, 3), at(n[1], 3, n[3]), DUST, mat.Fabric)
