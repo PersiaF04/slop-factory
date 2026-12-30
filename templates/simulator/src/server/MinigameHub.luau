@@ -96,6 +96,8 @@ function MinigameHub.new(deps: Deps)
 		local cur, data = at[player], deps.data(player)
 		if not (cur and cur.id == id and data) then
 			return nil
+		elseif cur.phase == "result" then -- already carded: a re-fired finish must not re-pay
+			return nil
 		end
 		local spec: Spec = specs[id] or {}
 		local result = deps.stats.record(
