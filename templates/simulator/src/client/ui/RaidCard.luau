@@ -13,6 +13,10 @@ local RaidCard = {}
 
 RaidCard.CONFETTI = 8
 RaidCard.TILT = -4 -- degrees the ribbon leans, a hand-pasted strip
+-- The contribution bars' band (#2030), centre and height in card Scale, and OK's centre and
+-- px height: the band ends above OK on every screen (tests/UiRaidCard.spec.luau).
+RaidCard.BAND = table.freeze({ y = 0.575, h = 0.27 })
+RaidCard.OK = table.freeze({ y = 0.83, px = 48 })
 
 function RaidCard.mount(d: any)
 	local rbx, Theme, tokens, Hud, motion = d.rbx, d.Theme, d.tokens, d.Hud, d.motion
@@ -149,8 +153,8 @@ function RaidCard.mount(d: any)
 		f.Position, f.Size = UDim2.fromScale(x, y), UDim2.fromScale(w, h) -- device-check: ignore (inside the slot-placed card)
 	end
 	local ok = paper("accent", {
-		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least
-		Position = UDim2.fromScale(0.5, 0.83), -- device-check: ignore (12 px clear of the rows)
+		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least (RaidCard.OK.px)
+		Position = UDim2.fromScale(0.5, RaidCard.OK.y), -- device-check: ignore (12 px clear of the rows)
 		Text = Hud.TEXT.ok,
 		FontFace = Theme.font("label", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("label", d.phone),
@@ -203,11 +207,12 @@ function RaidCard.mount(d: any)
 		local mvps = if d.phases then Hud.mvps(state, d.phases) else {}
 		local party = Hud.party(state.party, state.me)
 		local split = #party > 0 and #mvps > 0
-		band(bars, 0.5, 0.59, 0.92, 0.29)
+		local B = RaidCard.BAND
+		band(bars, 0.5, B.y, 0.92, B.h)
 		if split and d.stacked then
 			band(bars, 0.5, 0.515, 0.92, 0.145)
 		elseif split then
-			band(bars, 0.27, 0.59, 0.44, 0.29)
+			band(bars, 0.27, B.y, 0.44, B.h)
 		end
 		bars.Visible = #party > 0
 		for i, b in barRows do
