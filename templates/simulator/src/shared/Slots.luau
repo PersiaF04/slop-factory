@@ -62,9 +62,10 @@ unlock.overlay, unlock.group = true, "front"
 -- name over its altitude, in the front group with the unlock pop-up it may pass over.
 local zoneCard = slot(1, 0.24, 0.5, 0.3, 0.5, 0.5, 26) -- "Black Hole Bouncy Castle"
 zoneCard.text[2], zoneCard.overlay, zoneCard.group = 2, true, "front"
--- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
--- pop-up at its end; both draw over the HUD in the same front group.
-local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
+-- Breeze Rush (#846, #1756): the crown leaderboard pill — the live top-3 + own rank while a
+-- round runs — hung from the top band's centre like the other event overlays; it draws over
+-- the HUD in the same front group.
+local rushBoard = slot(0.56, 0.24, 0.5, 0.02, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
 rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
 -- Kite Race (#888): a live place + progress pill while a round runs, under the AFK banner.
 local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"

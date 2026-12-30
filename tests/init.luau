@@ -164,6 +164,7 @@ local SPECS = {
 	UiZoneCard = require("./UiZoneCard.spec"),
 	UiZoneTransition = require("./UiZoneTransition.spec"),
 	Rush = require("./Rush.spec"),
+	UiRushBoard = require("./UiRushBoard.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	DefenceWaves = require("./DefenceWaves.spec"),
 	DefenceTowers = require("./DefenceTowers.spec"),
