@@ -653,6 +653,7 @@ local SPECS = {
 	DataStoreBudget = require("./DataStoreBudget.spec"),
 	ConnLeaks = require("./ConnLeaks.spec"),
 	Teleport = require("./Teleport.spec"),
+	PerFrame = require("./PerFrame.spec"),
 	SpecRegistry = require("./SpecRegistry.spec"),
 }
 
