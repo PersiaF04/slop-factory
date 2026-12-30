@@ -3113,7 +3113,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			parent = journeyList,
 			order = 5,
 			total = spec.nodes,
-			theme = Theme,
+			theme = require(ReplicatedStorage.Simulator.Theme), -- LeaderRows.kit tokens, not Framework.Theme
 			title = text.upcoming,
 			fmt = function(k)
 				return string.format(text.later, k, Rules.questReward(SkyJourney.reward(spec, k)))

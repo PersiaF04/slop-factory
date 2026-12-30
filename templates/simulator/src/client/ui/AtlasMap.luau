@@ -422,7 +422,7 @@ function AtlasMap.mount(d: any)
 		end
 	end
 	local function scrollTo(n: number)
-		centre = math.max(1, n)
+		centre = math.max(1, math.floor(n + 0.5)) -- a whole level: Atlas.level asserts integers
 		paint()
 		local _, y = spot(centre)
 		local _, vh = view()
