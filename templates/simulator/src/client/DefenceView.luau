@@ -347,6 +347,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		sheet.render(nil)
 	end)
 	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot, openTower) -- the pad/tray flow
+	require(script.Parent.DefencePrompts).mount(me, workspaceRoot, arenaModel) -- off-board prompts yield
 	return hud
 end
 

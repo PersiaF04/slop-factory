@@ -275,6 +275,7 @@ local SPECS = {
 	UiObbyHud = require("./UiObbyHud.spec"),
 	UiObbyToast = require("./UiObbyToast.spec"),
 	DefencePlacement = require("./DefencePlacement.spec"),
+	DefencePrompts = require("./DefencePrompts.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
