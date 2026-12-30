@@ -333,6 +333,7 @@ local SPECS = {
 	PatchworkEchoes = require("./PatchworkEchoes.spec"),
 	ZoneSky = require("./ZoneSky.spec"),
 	SkyDepth = require("./SkyDepth.spec"),
+	CloudSwap = require("./CloudSwap.spec"),
 	IslandDress = require("./IslandDress.spec"),
 	Landmarks = require("./Landmarks.spec"),
 	PatchworkFlight = require("./PatchworkFlight.spec"),
