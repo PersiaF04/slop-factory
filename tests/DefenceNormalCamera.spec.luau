@@ -1,6 +1,7 @@
 -- Playtest, 12-30: the fixed top-down board shot (#1893's DefenceCamera) made everything
 -- tiny and janky. A Critter Defence run plays in the player's own Custom camera: they walk
--- the board and place towers from their own view, so nothing mounts a defence camera.
+-- the board and place towers from their own view. No client module makes the camera
+-- Scriptable on the defence session, and nothing mounts a defence camera.
 local fs = require("@lune/fs")
 
 local CLIENT = "templates/simulator/src/client"
@@ -24,6 +25,18 @@ return function(t)
 		for _, path in files(CLIENT, {}) do
 			local src = fs.readFile(path)
 			t.expect(not src:find("DefenceCamera).mount", 1, true), `{path} mounts DefenceCamera`)
+		end
+	end)
+
+	t.test("no client module makes the camera Scriptable for the defence session", function()
+		t.expect(not fs.isFile(`{CLIENT}/DefenceCamera.luau`), "no DefenceCamera module")
+		for _, path in files(CLIENT, {}) do
+			local src = fs.readFile(path)
+			local scripted = src:find("CameraType.Scriptable", 1, true) ~= nil
+				or src:find("BindToRenderStep", 1, true) ~= nil
+			local defence = src:find('"defence"', 1, true) ~= nil
+				or path:match("/Defence[^/]*$") ~= nil
+			t.expect(not (scripted and defence), `{path} drives the camera during a defence run`)
 		end
 	end)
 end
