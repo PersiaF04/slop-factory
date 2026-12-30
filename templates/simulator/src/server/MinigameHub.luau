@@ -47,8 +47,18 @@ function MinigameHub.new(deps: Deps)
 	end
 
 	-- One finish listener (AtlasServer.finished): sees every run, may add `atlas` to its result.
-	function api.onFinish(fn: (player: any, id: string, run: any) -> any?)
-		listener = fn
+	-- `params` (AtlasServer.params) lets a game outside the hub read its pending level's knobs.
+	local paramsOf: ((player: any, id: string) -> any?)? = nil
+	function api.onFinish(fn: (player: any, id: string, run: any) -> any?, params: any?)
+		listener, paramsOf = fn, params
+	end
+
+	-- For a game that ends its runs itself (the obby): its level's params, and its report.
+	function api.params(player: any, id: string): any?
+		return if paramsOf then paramsOf(player, id) else nil
+	end
+	function api.report(player: any, id: string, run: any): any?
+		return if listener then listener(player, id, run) else nil
 	end
 
 	-- The player joins a run of `id`: false when they're already in another one.
