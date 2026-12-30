@@ -6,9 +6,10 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 local WurmWarn = require("../templates/simulator/src/client/ui/WurmWarn")
 local roblox = require("@lune/roblox") :: any
 
--- A fake head that breaks SURFACE at t = 102 near (5, 0): breach at ≈ 102, tell at ≈ 100.
+-- A fake head that breaks the sand (y = 0 off the pit) at t = 102 near (5, 0): breach at ≈ 102,
+-- tell at ≈ 100.
 local function head(t: number)
-	return { X = 5, Y = if t >= 102 then 25 else 10, Z = 0 }
+	return { X = 5, Y = if t >= 102 then 25 else -10, Z = 0 }
 end
 
 local function mountWarn(me: any, plumes: { any })
