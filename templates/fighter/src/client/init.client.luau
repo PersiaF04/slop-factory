@@ -133,7 +133,7 @@ local function action(
 			end
 		end
 	)
-	return b
+	return b, wrap -- show or hide the wrap: it holds the button and its shadow
 end
 
 local header = label({ Slot = Slots.header })
@@ -254,7 +254,7 @@ end
 
 -- The next dojo gear for coins (hidden once all is owned); the server checks price and order.
 local nextGear: any = Config.gear[1]
-local gearButton = action(
+local gearButton, gearWrap = action(
 	"BuyGear",
 	{
 		Text = Config.gear[1].name,
@@ -279,7 +279,7 @@ local card = label({
 })
 
 -- Ascend (prestige), shown once the stats reach the next ascension; the server checks again.
-local ascendButton = action(
+local _, ascendWrap = action(
 	"Ascend",
 	{
 		Text = Config.ascension.name,
@@ -344,9 +344,9 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	-- With every milestone met the raid boss's bar is the goal left on screen.
 	goalLine.Text = goalText("▶", view.goals.next) .. "\n" .. goalText("★", view.goals.long)
 	goalLine.Visible = goalLine.Text ~= "\n"
-	ascendButton.Visible = view.goals.next.name == Config.ascension.name
+	ascendWrap.Visible = view.goals.next.name == Config.ascension.name
 	nextGear = Config.gear[view.gear + 1]
-	gearButton.Visible = nextGear ~= nil
+	gearWrap.Visible = nextGear ~= nil
 	gearButton.Text = if nextGear then `{nextGear.name}\n{nextGear.cost} {Config.coins}` else ""
 	local unlocked = {}
 	for _, technique in Config.techniques do

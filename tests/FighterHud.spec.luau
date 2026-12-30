@@ -3,7 +3,9 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
+local Boot = require("./boot/Boot")
 local Fit = require("../packages/framework/src/device/Fit")
+local Signals = require("./boot/Signals")
 local Rules = require("../templates/fighter/src/shared/Rules")
 local Slots = require("../templates/fighter/src/shared/Slots")
 
@@ -87,5 +89,28 @@ return function(t)
 				end
 			end
 		end
+	end)
+
+	-- action() lays out the button's shadow wrap, so a sync's show or hide must land on it.
+	t.test("a sync shows Ascend and hides the gear button with their shadow wraps", function()
+		local loader, scheduler = Boot.client("templates/fighter/default.project.json")
+		local Config = require("../templates/fighter/src/shared/Config")
+		local data = Rules.defaults(Config)
+		for _, stat in Config.stats do
+			data.stats[stat] = 1e6 -- every milestone met: Ascend is the next goal
+		end
+		data.gear = #Config.gear -- all gear owned
+		local wraps = {}
+		for _, b in loader.game:GetService("Players").LocalPlayer.PlayerGui:GetDescendants() do
+			if b:IsA("TextButton") then
+				wraps[b.Text] = b.Parent
+			end
+		end
+		local sync = loader.game:FindFirstChild("FighterSync", true)
+		Signals.get(sync, "OnClientEvent"):Fire(Rules.view(Config, data))
+		scheduler.flush()
+		t.expect(#scheduler.errors == 0, table.concat(scheduler.errors, "\n\n"))
+		t.expect(wraps[Config.ascension.name].Visible, "the Ascend wrap shows")
+		t.expect(not wraps[Config.gear[1].name].Visible, "the gear wrap hides once all is owned")
 	end)
 end
