@@ -67,7 +67,7 @@ function RebirthMount.mount(env: any)
 					theme = require(ReplicatedStorage.Simulator.Theme),
 					meter = require(ReplicatedStorage.Simulator.ComboMeter),
 					armed = function()
-						return buy.Text:sub(1, 5) ~= "Need "
+						return not Rules.needsMore(buy.Text)
 					end,
 					confirm = function()
 						asked()
