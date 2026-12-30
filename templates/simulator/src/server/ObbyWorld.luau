@@ -34,12 +34,17 @@ function ObbyWorld.carry(rise: number): number
 end
 
 -- Section `n`'s tune (1..SECTIONS), eased from EASY to HARD.
-function ObbyWorld.tune(n: number): { [string]: number }
-	local f, out = (n - 1) / (ObbyWorld.SECTIONS - 1), {}
-	for key, easy in ObbyWorld.EASY do
-		out[key] = easy + (ObbyWorld.HARD[key] - easy) * f
+function ObbyWorld.tune(n: number): { gap: number, size: number, rise: number, beam: number }
+	local f, a, b = (n - 1) / (ObbyWorld.SECTIONS - 1), ObbyWorld.EASY, ObbyWorld.HARD
+	local function mix(x: number, y: number): number
+		return x + (y - x) * f
 	end
-	return out
+	return {
+		gap = mix(a.gap, b.gap),
+		size = mix(a.size, b.size),
+		rise = mix(a.rise, b.rise),
+		beam = mix(a.beam, b.beam),
+	}
 end
 
 local GOLD = { 255, 214, 90 } -- the checkpoint rims' neon
