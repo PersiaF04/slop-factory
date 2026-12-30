@@ -209,7 +209,9 @@ return function(t)
 	end)
 
 	t.test("the server judges pulls on its own clock and pays mult Train taps", function()
+		-- GustServer (#1756): the seed and the pull remotes moved with the block.
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			.. fs.readFile("templates/simulator/src/server/GustServer.luau")
 		local function has(text: string)
 			t.expect(server:find(text, 1, true) ~= nil, text)
 		end

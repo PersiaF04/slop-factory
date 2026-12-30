@@ -55,7 +55,6 @@ local Remote = require(Framework.Remote)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
-local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
@@ -63,7 +62,6 @@ local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
-local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local Tour = require(ReplicatedStorage.Simulator.Tour)
 local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
@@ -673,49 +671,19 @@ remote("Train", {}, function(player, data)
 	tapTrain(player, data)
 end)
 
--- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
-local workshopSync = Instance.new("RemoteEvent")
-workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
-
-local partWeights = {} -- a Workshop part drops as often as its rarity hatches
-for _, rarity in Config.collection.rarities do
-	partWeights[rarity.name] = rarity.weight
-end
-
--- A Perfect Pull or a finished Sky Rings run may drop a Workshop part (spec workshop.dropChance).
-local function dropPart(player: Player, data: any)
-	local part = Config.workshop
-		and Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
-	if part then -- a rare one may come shiny, counted apart as its id plus Workshop.SHINY
-		local shiny = Workshop.isShiny(Config.workshop, part, math.random())
-		local id = if shiny then part.id .. Workshop.SHINY else part.id
-		data.parts[id] = (data.parts[id] or 0) + 1
-		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-	end
-end
-
--- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
--- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
-local pulls: { [Player]: Gust.State } = {}
-if Config.train.gust then
-	local seed = Random.new():NextInteger(1, 1000000)
-	workspace:SetAttribute("GustSeed", seed)
-	remote("PullStart", {}, function(player)
-		pulls[player] = pulls[player] or Gust.new()
-		Gust.hold(pulls[player], workspace:GetServerTimeNow())
-	end)
-	remote("PullRelease", {}, function(player, data)
-		local pull = Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)
-		if pull.pays then
-			player:SetAttribute("GustCombo", pull.combo)
-			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
-			tapTrain(player, data, pull.mult)
-		end
-		if pull.perfect then
-			dropPart(player, data)
-		end
-	end)
-end
+-- Kite Workshop + Gust Riding (#852): the sync remote, part drops and the craft/fly and
+-- pull intents live in WorkshopServer/GustServer (#1756 — the register ceiling).
+local workshop = require(script.WorkshopServer).start({
+	Config = Config,
+	remote = remote,
+	remotes = remotes,
+})
+local gust = require(script.GustServer).start({
+	Config = Config,
+	remote = remote,
+	tapTrain = tapTrain,
+	dropPart = workshop.dropPart,
+})
 
 local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
 hooks.Name = "Hooks"
@@ -957,35 +925,6 @@ local codes = require(script.CodeServer).start({
 	inventorySync = inventorySync,
 	analytics = analytics,
 })
-
--- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
--- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
--- copy is sent back.
-if Config.workshop then
-	local ids, shiny = {}, (Config.workshop :: any).shiny -- optional: the template default has none
-	for _, part in Config.workshop.parts do
-		table.insert(ids, part.id)
-		if shiny and table.find(shiny.rarities, part.rarity) then
-			table.insert(ids, part.id .. Workshop.SHINY)
-		end
-	end
-	local part = `enum({table.concat(ids, "|")})`
-	remote("CraftKite", { part, part, part, part }, function(player, data, ...)
-		local pick = {}
-		for index, slot in Workshop.SLOTS do
-			pick[slot] = select(index, ...)
-		end
-		if Workshop.craft(Config.workshop, data, pick) then
-			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-		end
-	end)
-	-- FlyKite flies one crafted kite; its bonus joins the gain stack as the `kite` source.
-	remote("FlyKite", { "integer(1,1000)" }, function(player, data, index)
-		if Workshop.fly(data, index) then
-			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-		end
-	end)
-end
 
 -- Pet trading (#93, #583, #1566): the TradeAsk/Offer/Confirm/Cancel intents, TradeSync
 -- pushes and the paid-item policy lookup live in TradeServer (#1756 — the 200-local-register
@@ -1567,7 +1506,7 @@ if Config.rings then
 				table.insert(rewards, { item = Rules.petName(Config, critter) })
 				inventorySync:FireClient(player, data.inventory)
 			end
-			dropPart(player, data) -- a finished run may drop a Workshop part too
+			workshop.dropPart(player, data) -- a finished run may drop a Workshop part too
 			return rewards
 		end,
 		roll = math.random,
@@ -2879,9 +2818,7 @@ local function onPlayerAdded(player: Player)
 	if not welcome.join(player, data, away, now, live.view(player)) then
 		data.lastSeen = now
 	end
-	if Config.workshop then
-		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-	end
+	workshop.sync(player, data)
 	quests.join(player, data)
 	if Config.event then
 		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
@@ -2932,7 +2869,7 @@ Players.PlayerRemoving:Connect(function(player)
 	incomeOf[player] = nil
 	quests.leave(player)
 	combos[player] = nil
-	pulls[player] = nil
+	gust.leave(player)
 	autoCarry[player] = nil
 	analytics.left(player)
 	onboarding.left(player)
