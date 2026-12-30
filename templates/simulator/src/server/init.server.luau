@@ -438,6 +438,10 @@ if rush.inDune then
 		workspace = workspace,
 		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
+		chosen = (function()
+			local meshes = ReplicatedStorage:FindFirstChild("ChosenMeshes")
+			return meshes and meshes:FindFirstChild("DesertChosen")
+		end)(),
 		players = Players,
 		saves = saves,
 		economy = economy,
