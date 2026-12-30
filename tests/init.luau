@@ -662,6 +662,7 @@ local SPECS = {
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
 	DailyPick = require("./DailyPick.spec"),
 	ZoneSource = require("./ZoneSource.spec"),
+	ZoneKit = require("./ZoneKit.spec"),
 	ZonePath = require("./ZonePath.spec"),
 	ZoneRules = require("./ZoneRules.spec"),
 	ZoneIndex = require("./ZoneIndex.spec"),

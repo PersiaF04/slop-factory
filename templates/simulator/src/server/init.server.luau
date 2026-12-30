@@ -895,7 +895,7 @@ require(script.CritterTools).mount({
 
 -- The endless sky (#1756): generated zones past the spec (shared/ZoneGen) build lazily near the
 -- farthest zone anyone owns (server/ZoneWorld); zone remotes take their ids up to ZoneGen.MAX.
-skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace)
+skyZones = require(script.ZoneWorld).start(Config, rbx, MapKit, workspace, world.dress)
 skyZones.gen = require(ReplicatedStorage.Simulator.ZoneGen)
 function skyZones.arg(value: any): boolean
 	return type(value) == "string" and #value <= 16 and skyZones.gen.number(Config, value) ~= nil
