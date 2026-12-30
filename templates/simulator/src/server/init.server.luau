@@ -820,7 +820,10 @@ task.spawn(function()
 					"KiteTrail",
 					held.kiteTrail and 1 + (saved.rebirths or 0) // 10 or 0
 				)
-				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
+				player:SetAttribute(
+					"RebirthTitle",
+					RebirthPerks.title(Config, saved.rebirths) or ""
+				)
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
 				passSlots[saved] = perkOf(player, "slots")
@@ -2201,6 +2204,11 @@ if Rules.minigames(Config).pinata then
 		end,
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
+		end,
+		-- the model's countdown/VFX lane reads these like HurricaneAt (#888)
+		clock = function(opensAt, endsAt)
+			workspace:SetAttribute("PinataAt", opensAt)
+			workspace:SetAttribute("PinataEndsAt", endsAt)
 		end,
 		-- the plaza HUD hides for the round's hitters
 		session = require(ReplicatedStorage.Simulator.MinigameSession),

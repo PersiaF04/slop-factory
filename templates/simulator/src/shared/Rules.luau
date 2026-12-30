@@ -610,6 +610,15 @@ Rules.INDEX_TEXT = {
 	slots = "+%d critter slots",
 }
 
+-- A rung's trigger count: absolute `at`, or `pct` percent of the collectible total
+-- (ceil, so endless content keeps every rung reachable, #888).
+function Rules.milestoneAt(config: any, m: any): number
+	if m.at then
+		return m.at
+	end
+	return math.max(1, math.ceil(#config.collection.collectibles * (m.pct or 0) / 100))
+end
+
 -- One card line for a milestone: progress and what it pays.
 function Rules.indexMilestoneLine(config: any, m: any, count: number): string
 	local parts = {}
@@ -622,10 +631,11 @@ function Rules.indexMilestoneLine(config: any, m: any, count: number): string
 			string.format(m.slots == 1 and Rules.INDEX_TEXT.slot or Rules.INDEX_TEXT.slots, m.slots)
 		)
 	end
+	local at = Rules.milestoneAt(config, m)
 	return string.format(
 		Rules.INDEX_TEXT.milestone,
-		math.min(count, m.at),
-		m.at,
+		math.min(count, at),
+		at,
 		table.concat(parts, " · ")
 	)
 end
@@ -635,9 +645,10 @@ function Rules.indexMilestones(config: any, data: any): { any }
 	local count = data and Rules.indexCount(config, data) or 0
 	local out = {}
 	for _, m in config.collection.milestones or {} do
+		local at = Rules.milestoneAt(config, m)
 		table.insert(
 			out,
-			{ at = m.at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= m.at }
+			{ at = at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= at }
 		)
 	end
 	return out
@@ -648,19 +659,24 @@ function Rules.indexBreeze(config: any, data: any): number
 	-- Sum straight off the spec: indexMilestones' per-row tables are the Index card's job,
 	-- and stack() reads this on every income tick (#1756). Same test as its `hit` flag.
 	for _, m in config.collection.milestones or {} do
-		total += if count >= m.at then m.breeze or 0 else 0
+		total += if count >= Rules.milestoneAt(config, m) then m.breeze or 0 else 0
 	end
 	return total
 end
 
 function Rules.indexSlots(config: any, data: any): number
-	local total = 0
+	local derived = 0
 	for _, m in Rules.indexMilestones(config, data) do
 		if m.hit then
-			total += m.slots
+			derived += m.slots
 		end
 	end
-	return total
+	-- Sticky peak (#888): a save that earned more slots under older rungs keeps them.
+	local peak = math.max(derived, data and data.indexSlotsPeak or 0)
+	if data then
+		data.indexSlotsPeak = peak
+	end
+	return peak
 end
 
 -- Complete zone pages of the Critter Index (#1177): the server logs a hatch that completes one.
@@ -1011,6 +1027,26 @@ Rules.GOAL_TEXT = {
 	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
+-- Collectible ids, built once per (immutable) spec like setsByConfig above: the index goal
+-- counts the held set `seen.pets` against it, so the rail's 10 Hz tick walks the handful of
+-- ids held instead of every spec row, and an empty inventory never walks at all (#1756).
+-- A held-count or table-identity cache would go stale (trades swap pets at a constant
+-- count; callers rebuild `seen` each tick); counting the held side is identical because
+-- spec ids are unique (Collectibles.new asserts it) and non-collectible ids never match.
+local indexIdsByConfig = setmetatable({}, { __mode = "k" })
+
+local function indexIds(config: any): { [any]: boolean }
+	local ids = indexIdsByConfig[config]
+	if not ids then
+		ids = {}
+		for _, pet in config.collection.collectibles do
+			ids[pet.id] = true
+		end
+		indexIdsByConfig[config] = ids
+	end
+	return ids
+end
+
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
 -- `have`/`need` are the amounts behind the progress, for the quest line's count (#1144):
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
@@ -1073,8 +1109,11 @@ function Rules.goals(config: any, seen: any): { any }
 		need = cost,
 	})
 	local found, total = 0, #config.collection.collectibles
-	for _, pet in config.collection.collectibles do
-		found += if seen.pets[pet.id] then 1 else 0
+	if next(seen.pets) ~= nil then
+		local ids = indexIds(config)
+		for id, held in seen.pets do
+			found += if held and ids[id] then 1 else 0
+		end
 	end
 	if found < total then
 		table.insert(queue, {
@@ -1748,9 +1787,17 @@ function Rules.pinata(config: any, now: number): (boolean, number)
 	local into = now % pinata.every
 	return into < pinata.window, pinata.every - into
 end
--- The hits a burst takes, and each orb's share of the pot (at least one train).
-function Rules.pinataHits(config: any): number
-	return (Rules.minigames(config).pinata or {}).hits or 150
+-- The hits a burst takes: `hits` is the target for a `players`-strong server (10 by
+-- default). The round's HP scales with who's online when the window opens, but never
+-- drops below one player's share, so a solo server can still burst it — like the raid's
+-- `raidShields`, which also sizes the round at spawn.
+function Rules.pinataHits(config: any, players: number?): number
+	local pinata = Rules.minigames(config).pinata or {}
+	local hits, base = pinata.hits or 150, math.max(1, pinata.players or 10)
+	if not players then
+		return hits
+	end
+	return math.max(math.ceil(hits / base), math.ceil(hits * players / base))
 end
 function Rules.pinataOrb(config: any): number
 	local pinata = Rules.minigames(config).pinata or {}
@@ -2464,7 +2511,7 @@ function Rules.perkLine(rung: any): string
 	elseif rung.perk == "cosmicRebirth" then
 		return "Cosmic Rebirth"
 	elseif rung.perk == "title" then
-		return "A new title"
+		return rung.name or "A new title"
 	end
 	return tostring(rung.perk)
 end
