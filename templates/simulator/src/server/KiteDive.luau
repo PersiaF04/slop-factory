@@ -93,7 +93,10 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		local guided = deps.tutorial ~= nil and deps.tutorial.enter(player, "dive") == true
 		local level = deps.atlas and deps.atlas(player)
 		local s = if level then KiteDive.level(spec, level.difficulty) else spec
-		local seed = if level then level.seed elseif guided then Skydive.PRACTICE_SEED else deps.seed()
+		local seed = if level
+			then level.seed
+			elseif guided then Skydive.PRACTICE_SEED
+			else deps.seed()
 		local height = jump.height and jump.height * s.height / spec.height -- a level lifts the site too
 		local drop = Skydive.drop(s, land, jump, height)
 		local path = Skydive.path(spec, drop, land, seed)
