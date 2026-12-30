@@ -58,6 +58,7 @@ function StarfallMount.mount(env: any, remotes: any, bowl: Model)
 			workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 		end,
 	})
+	require(script.Parent.StarfallTutor).mount(env, remotes, view)
 	local hudModule = script.Parent.ui:FindFirstChild("CatchHud")
 	local hud = hudModule
 		and (require :: any)(hudModule).mount({
