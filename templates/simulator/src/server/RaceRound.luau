@@ -7,7 +7,9 @@ local RaceRound = {}
 
 RaceRound.ID = "race"
 -- Eight racers a field (Persia, 12-29: "yes make it 8 racers"); the lobby waits 20 s so more
--- real players land in one race before bots fill the rest.
+-- real players land in one race before bots fill the rest. TIMEOUT is the fallback cap when
+-- no track is wired: the longest generated lap (RaceTrackGen, ~25,000 studs) is ~190 s at
+-- 130 studs/s, half again ~290 (#1756).
 RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 20, 3, 8, 300
 -- The result card waits for Again / Leave (#1902 R8): the disarm parks the racer back
 -- on the pad, so without the hold its Touched rejoins the lobby under the card.

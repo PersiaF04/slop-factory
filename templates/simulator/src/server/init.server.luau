@@ -293,6 +293,7 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local tutorials: any = nil -- first-run guides, built after the product hooks
 local defenceRun: any = nil -- DefenceServer.start's api; its joinRun serves Go's `entered`
 local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
@@ -317,6 +318,9 @@ local spinActions = Rules.actions(Config, spinDay, {
 })
 local grantRevive = spinActions.raidRevive
 spinActions.raidRevive = function(player: Player?, data: any, product: any)
+	if player and tutorials and not tutorials.done(player, "raid") then
+		return spinActions.crate(player, data, { grant = { seconds = Rules.REVIVE_REFUND } })
+	end
 	local ok = grantRevive(player, data, product)
 	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
 		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
@@ -1318,10 +1322,9 @@ local rbx = {
 	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local InsertService = game:GetService("InsertService")
 local artDeps = {
-	load = function(assetId)
-		return InsertService:LoadAsset(assetId)
+	load = function(assetId) -- InsertService inline: init sits at Luau's 200 local registers
+		return game:GetService("InsertService"):LoadAsset(assetId)
 	end,
 	parent = workspace,
 	new = Instance.new,
@@ -1754,6 +1757,27 @@ require(script.Cutscenes).start({
 		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
 		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
 	end,
+	-- the zone model's bounding box (#1569): a cutscene's parked eyes frame it from
+	-- outside, never from inside. Server-side because the client can't box an Atomic
+	-- model it has not streamed yet.
+	box = function(index: number): { centre: Vector3, size: Vector3, top: number }?
+		for _, map in workspace:GetChildren() do
+			local zones = map:IsA("Model") and map ~= world.root and map:FindFirstChild("Zones")
+			if zones then
+				for _, model in zones:GetChildren() do
+					if tonumber((model.Name:match("^(%d+)_"))) == index and model:IsA("Model") then
+						local cf, size = model:GetBoundingBox()
+						return {
+							centre = cf.Position,
+							size = size,
+							top = cf.Position.Y + size.Y / 2,
+						}
+					end
+				end
+			end
+		end
+		return nil
+	end,
 	world = workspace,
 	spawn = task.spawn,
 	wait = task.wait,
@@ -1830,21 +1854,23 @@ if Config.rings then
 		pay = function(player, breeze, rare)
 			local data = saves.get(player)
 			if not data then
-				return
+				return {}
 			end
-			local shower = {
+			local amount = breeze * (perksOfData(data).goldenBreeze and 2 or 1) -- #976 Golden Breeze
+			economy:apply(player, data, {
 				currency = Config.train.currency,
-				amount = breeze * (perksOfData(data).goldenBreeze and 2 or 1), -- #976 Golden Breeze
+				amount = amount,
 				reason = "Gameplay",
-			}
-			economy:apply(player, data, shower)
+			})
+			local rewards = { { currency = Config.train.currency, amount = amount } }
 			local zone = zoneOf[player] or Config.zones[1].id
 			local critter = rare and SkyRings.critter(Config, zone, math.random())
-			if critter then
-				inventory:add(data, critter)
+			if critter and inventory:add(data, critter) then -- add returns nil when inventory is full
+				table.insert(rewards, { item = Rules.petName(Config, critter) })
 				inventorySync:FireClient(player, data.inventory)
 			end
 			dropPart(player, data) -- a finished run may drop a Workshop part too
+			return rewards
 		end,
 		roll = math.random,
 	})
@@ -1863,6 +1889,7 @@ end
 
 -- Tangle duels (#852 lane G, spec tangle): players whose kites fly close tangle into a short
 -- timing game; TangleSync tells both clients when it starts and who won, judged here.
+local _minigameHub, tangleApi -- wire later; the closures below read them (tutorials: above)
 if Config.tangle then
 	local tangleSync = Instance.new("RemoteEvent")
 	tangleSync.Name, tangleSync.Parent = "TangleSync", remotes
@@ -1885,7 +1912,17 @@ if Config.tangle then
 		publish = function(player, state)
 			tangleSync:FireClient(player, state)
 		end,
+		enter = function(player)
+			return tutorials.active(player, "tangle") or tutorials.enter(player, "tangle")
+		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "tangle", event)
+		end,
+		hub = function()
+			return _minigameHub
+		end,
 	})
+	tangleApi = tangle
 	remote("TangleTap", {}, function(player)
 		tangle.tap(player, workspace:GetServerTimeNow())
 	end)
@@ -2078,7 +2115,7 @@ if Rules.minigames(Config).pinata then
 end
 
 -- Tutorials (#1611): a first entry into any minigame is its guided run (shared/Tutorials).
-local tutorials = (function()
+tutorials = (function()
 	local event = Instance.new("RemoteEvent")
 	event.Name, event.Parent = "TutorialSync", remotes
 	return require(ReplicatedStorage.Simulator.Tutorials).new({
@@ -2092,7 +2129,7 @@ Players.PlayerRemoving:Connect(tutorials.leave)
 
 -- MinigameHub (#1756 C5): every minigame's session, result card and weekly board. Games take
 -- the hub in their deps; the result card's Again / Leave come back on MinigameIntent.
-local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
+_minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
 	local syncEvent, resultEvent = Instance.new("RemoteEvent"), Instance.new("RemoteEvent")
 	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
 	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
@@ -2145,6 +2182,29 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 end)()
 if dive then
 	dive.wire(tutorials)
+end
+if tangleApi then -- the guided first duel's result card; Again is a practice bot
+	_minigameHub.register("tangle", {
+		card = true,
+		again = function(player)
+			tangleApi.guide(player, workspace:GetServerTimeNow())
+		end,
+	})
+end
+if rings then -- the guided first trail scores rings passed and ends on the shared card
+	rings.wire(tutorials, function(player, score)
+		player:SetAttribute("RingPractice", nil)
+		local data = saves.get(player)
+		return data
+			and require(ReplicatedStorage.Simulator.MinigameStats).record(data, {
+				id = "rings",
+				score = score,
+				outcome = "done",
+				spec = { stars = { 3, 4, 5 } },
+			}, os.time())
+	end, function(player, result)
+		(remotes:FindFirstChild("MinigameResult") :: RemoteEvent):FireClient(player, result)
+	end)
 end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
@@ -2256,6 +2316,9 @@ if spec.event and spec.event.raid then
 		gainOf = gainOf,
 		progress = questProgress,
 		analytics = analytics,
+		tutorials = tutorials,
+		hub = _minigameHub,
+		phases = require(ReplicatedStorage.Simulator.RaidPhases),
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
 	})
 end
@@ -2398,9 +2461,12 @@ end
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])
 		track.points = {}
+		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
+		-- world studs, so the arcade shift above doesn't move it).
+		local origin = RaceTrack.origin(course.pad, CFrame)
 		for i, p in RaceTracks[1].points do
 			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
-			local w = course.origin * Vector3.new(p.x, p.y, p.z)
+			local w = origin * Vector3.new(p.x, p.y, p.z)
 			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
 		end
 		local len = RaceTrack.length(track)
@@ -3023,12 +3089,14 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
-		entered = function(player, id) -- a first entry's tutorial; Starfall starts its round
-			tutorials.enter(player, id)
+		entered = function(player, id) -- a first entry's tutorial; its game starts guided
+			local first = tutorials.enter(player, id)
 			if id == "gust" and starfall then
 				starfall.start(player, starfall.now())
 			elseif id == "defence" and defenceRun then
 				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
+			elseif id == "tangle" and first and tangleApi then
+				tangleApi.guide(player, workspace:GetServerTimeNow())
 			end
 		end,
 	})
@@ -3213,6 +3281,7 @@ local function onPlayerAdded(player: Player)
 	onboarding.start(player, returning, tour)
 	require(script.Cutscenes).publish(player, data, returning)
 	tutorials.publish(player)
+	player:SetAttribute("RingPractice", Config.rings and not tutorials.done(player, "rings") or nil)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do

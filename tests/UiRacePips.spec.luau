@@ -1,4 +1,4 @@
--- UiRacePips (#1853 R3, relayout #1862): CHECKPOINTS 8 px dots in the strip row —
+-- UiRacePips (#1853 R3, relayout #1862): CHECKPOINTS 5 px dots in the strip row —
 -- `set` fills the ones passed accent, marks the next, and `step` pulses it.
 local roblox = require("@lune/roblox")
 local FakeUi = require("./FakeUi")
@@ -7,17 +7,19 @@ local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
 return function(t)
-	t.test("CHECKPOINTS 8 px dots, filled accent by set(filled)", function()
+	t.test("CHECKPOINTS 5 px dots, filled accent by set(filled)", function()
 		local rbx, made = FakeUi.world()
 		local pips = RacePips.build(rbx, Theme, RaceTrack, {})
 		local count = 0
 		for _, n in made do
 			if string.find(n.Name, "^Pip%d+$") then
 				count += 1
-				t.expect(n.Size.X.Offset == RacePips.DOT, "8 px dots per the strip layout")
+				t.expect(n.Size.X.Offset == RacePips.DOT, "5 px dots per the strip layout")
 			end
 		end
 		t.expect(count == RaceTrack.CHECKPOINTS, "a dot a checkpoint")
+		-- The row still fits the 146 px after the strip's chips (RaceHud: 268 - 122, #1756).
+		t.expect(RaceTrack.CHECKPOINTS * RacePips.PITCH - 4 <= 146, "the row fits the strip")
 		pips.set(4)
 		local lit, accent = 0, 0
 		for _, n in made do
