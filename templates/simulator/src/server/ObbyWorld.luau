@@ -21,8 +21,8 @@ ObbyWorld.BULGE = 8 -- how far the detour's middle swings outside the lap
 -- rise, and the beams' width (a section's middle step is a beam from section BEAMS on).
 ObbyWorld.SECTIONS = ObbyWorld.STEPS // ObbyWorld.CHECK_EVERY
 ObbyWorld.JUMP = { walk = 16, power = 50, gravity = 196.2 } -- the lower Roblox default jump
-ObbyWorld.EASY = { gap = 0.45, size = 8, rise = 2, beam = 3.2 }
-ObbyWorld.HARD = { gap = 0.85, size = 4.5, rise = 4.4, beam = 1.8 }
+ObbyWorld.EASY = { gap = 0.45, size = 8, rise = 2, beam = 3.2 } :: { [string]: number }
+ObbyWorld.HARD = { gap = 0.85, size = 4.5, rise = 4.4, beam = 1.8 } :: { [string]: number }
 ObbyWorld.BEAMS = 3
 ObbyWorld.BEAM = 10 -- a beam's length along the line
 
