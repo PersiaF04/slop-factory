@@ -876,17 +876,13 @@ task.spawn(function()
 				if skyZones then -- generated zones (#1756): built and flagged near the farthest
 					local far = Rules.farthest(Config, saved)
 					skyZones.ensure(far)
-					local ZoneMap, was =
-						require(ReplicatedStorage.Simulator.ZoneMap),
-						player:GetAttribute("ZoneReach")
-					local lo, hi, from, to = ZoneMap.flags(Config, was, far) -- the map's window
-					for n = lo, hi do -- a flag that left the window is cleared, so they stay bounded
-						player:SetAttribute(
-							`Zone_{skyZones.gen.id(n)}`,
-							if n >= from and n <= to then n <= far else nil
-						)
-					end
-					player:SetAttribute("ZoneReach", far)
+					-- the map's window; flags that leave it are cleared, so they stay bounded
+					require(ReplicatedStorage.Simulator.ZoneMap).setFlags(
+						Config,
+						player,
+						skyZones.gen.id,
+						far
+					)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
