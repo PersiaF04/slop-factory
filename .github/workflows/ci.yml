@@ -51,7 +51,9 @@ jobs:
               --ignore="**/vendor/**" --sourcemap=sourcemap.json src)
           done
       - name: Test
-        # pipefail is the default run shell on ubuntu runners; lune's exit code stays authoritative.
+        # The default run shell is `bash -e {0}`, without pipefail, so `| tee` hid a failing
+        # run (#2136 to here). `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}`.
+        shell: bash
         run: lune run tests 2>&1 | tee "$RUNNER_TEMP/test-output.log"
       - name: Slowest spec suites
         # Best-effort job summary of the 10 slowest specs from the TIME lines tests/init.luau prints.
@@ -119,6 +121,7 @@ jobs:
       - name: Clip series
         env:
           ELEVENLABS_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.ELEVENLABS_API_KEY || '' }}
+        shell: bash # pipefail, so a failing post isn't hidden by `| tee`
         run: |
           lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
           (cd tools/trailer && npm run render:series -- ../../build/clips ../../build/videos --only=goofball-heist-3-reveal-b)

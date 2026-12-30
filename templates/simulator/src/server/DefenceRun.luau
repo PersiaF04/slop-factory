@@ -156,7 +156,7 @@ function DefenceRun.new(deps: Deps)
 		if scripted then
 			list, modifier = scripted, nil
 		else
-			local roll = if deps.roll then deps.roll(run.wave) else math.random()
+			local roll = if deps.roll then deps.roll(run.wave) else nil -- none: no modifier
 			list, modifier = Defence.spawnList(run.wave, roll)
 		end
 		run.modifier = modifier
