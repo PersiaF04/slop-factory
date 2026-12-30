@@ -65,7 +65,6 @@ local Validate = require(Framework.Validate)
 local Tour = require(ReplicatedStorage.Simulator.Tour)
 local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
-local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
 local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
@@ -177,51 +176,17 @@ local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
 
--- Breeze Rush (#846): scores the round's server-confirmed gains, crowns the winner, pushes
--- the board over RushSync; the client renders the countdown, board and winner card.
-local rushSync = Instance.new("RemoteEvent")
-rushSync.Name, rushSync.Parent = "RushSync", remotes
-local rushPerkBoost = Rules.rushEvent(Config).perk.boost
-local rush = Rush.new(Config, Rules, {
-	save = function(player)
-		return saves.get(player)
-	end,
-	players = function()
-		return Players:GetPlayers()
-	end,
-	publish = function(player, payload)
-		rushSync:FireClient(player, payload)
-		-- The round's score is a Rush column in the player list while it runs (Persia,
-		-- 2026-12-26: the standard leaderboard, not a card over the character).
-		local stats = player:FindFirstChild("leaderstats")
-		local column = stats and stats:FindFirstChild("Rush")
-		if stats and payload.on and not column then
-			column = Instance.new("IntValue")
-			column.Name, column.Parent = "Rush", stats
-		elseif column and not payload.on then
-			column:Destroy()
-			column = nil
-		end
-		if column then
-			column.Value = if payload.mine then payload.mine.total else 0
-		end
-	end,
-	aura = function(winner, expires)
-		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
-	end,
+-- Breeze Rush (#846): the scoring race, its RushSync remote and the dune-place guard live
+-- in RushServer (#1756 — the register ceiling); the api carries earned (every confirmed
+-- gain scores), perkBoost (EconomyServer's aura stack), inDune and duneConfig (the place
+-- check below decides whether the Dune module takes over).
+local rush = require(script.RushServer).start({
+	Config = Config,
+	rules = Rules,
+	saves = saves,
+	players = Players,
+	remotes = remotes,
 })
--- The Breeze Rush runs only in the main place: the dune place (#1017) has its own loop, and a
--- Rush round there would push RushSync and a leaderboard column into a world with no race.
-local duneConfig = Rules.eventView(Config, "dune")
-local inDune = duneConfig ~= nil and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
-if not inDune then
-	task.spawn(function()
-		while true do
-			rush.tick(os.time())
-			task.wait(1)
-		end
-	end)
-end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
 -- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
@@ -357,7 +322,7 @@ local eco = require(script.EconomyServer).start({
 	perkOf = products.perkOf,
 	passBonus = products.passBonus,
 	questFlag = quests.flag,
-	rushPerkBoost = rushPerkBoost,
+	rushPerkBoost = rush.perkBoost,
 	zoneOf = zoneOf,
 	storm = function()
 		return storm
@@ -440,14 +405,14 @@ end
 -- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
 -- untyped: the CI stub Config lacks it), it runs The Endless Dune-Cloud instead. The hub's map
 -- is dropped; the main game's remotes, world and tick loop stay off.
-if inDune then
+if rush.inDune then
 	for _, child in workspace:GetChildren() do
 		if child:IsA("Model") and string.find(child.Name, "Map$") then
 			child:Destroy()
 		end
 	end
 	local dune = require(script.Dune).start({
-		config = duneConfig,
+		config = rush.duneConfig,
 		rules = Rules,
 		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
@@ -476,7 +441,7 @@ if inDune then
 		random = math.random,
 		-- Spice is never sold, so this stays open; the gate is kept for a paid currency.
 		restricted = function(player)
-			return Rules.isPaid(Config, duneConfig.event.currency)
+			return Rules.isPaid(Config, rush.duneConfig.event.currency)
 				and products.policy.restricted(player)
 		end,
 		remote = remote,
