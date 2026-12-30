@@ -500,13 +500,52 @@ function Rules.eggPool(config: any, eggId: string): any
 end
 
 -- Roll sources and their odds tables, one per egg, for the paid-random-items gate
--- (tests/OddsGate.spec).
+-- (tests/OddsGate.spec). Each event egg rolls on its own percentage table (`percent`);
+-- the wheel's prizes are a source too once extra spins sell for Robux. `ui` names the
+-- client surface that discloses the source's odds before the player pays.
 function Rules.rollSources(config: any): { any }
 	local paid, sources = Rules.isPaid(config, config.egg.currency), {}
 	for _, egg in Rules.eggs(config) do
 		local rarities = Rules.eggPool(config, egg.id).rarities
-		table.insert(sources, { name = egg.name, rarities = rarities, paid = paid })
+		table.insert(
+			sources,
+			{ name = egg.name, rarities = rarities, paid = paid, ui = "OddsShelf" }
+		)
 	end
+	-- Event critter eggs (EventEgg): the hub event's odds are on the OddsShelf; a place
+	-- event's are in that place's own shop (DuneStore).
+	local eventEggs = {}
+	if config.event and config.event.egg then
+		table.insert(eventEggs, { event = config.event, ui = "OddsShelf" })
+	end
+	for _, event in config.events or {} do
+		if event.egg then
+			table.insert(eventEggs, { event = event, ui = "DuneStore" })
+		end
+	end
+	for _, each in eventEggs do
+		local rarities = {}
+		for _, critter in each.event.egg.critters do
+			table.insert(rarities, { name = critter.name, weight = critter.odds })
+		end
+		table.insert(sources, {
+			name = each.event.egg.name,
+			rarities = rarities,
+			paid = Rules.isPaid(config, each.event.currency),
+			percent = true,
+			ui = each.ui,
+		})
+	end
+	local prizes = {}
+	for _, prize in Rules.SPIN.prizes do
+		table.insert(prizes, { name = prize.name, weight = prize.weight })
+	end
+	table.insert(sources, {
+		name = "Daily Spin",
+		rarities = prizes,
+		paid = Rules.spinIsPaid(config),
+		ui = "DailySpin.rows",
+	})
 	return sources
 end
 
@@ -554,6 +593,7 @@ end
 -- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
 Rules.INDEX_TEXT = {
 	milestone = "Index %d/%d: %s",
+	setLine = "%s set %s  ·  %s", -- a collection set's name, count and bonus on the board
 	slot = "+%d critter slot",
 	slots = "+%d critter slots",
 }
@@ -1144,6 +1184,36 @@ Rules.HUD_TEXT = {
 	codeHint = "Type a code, then Redeem",
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
+	levelUp = "Level up!", -- the level disc while the next upgrade is affordable
+	levelPct = "Lv %d%s %d%%", -- level, star tag and progress percent (levelLine fills it)
+	equipHint = "Your critters - tap to equip", -- index heading until the first count refresh
+	buyPet = "Buy %s %s", -- the egg card's direct pet purchase
+	fuseReady = "x%d ready", -- a fuse tile's collected sets count
+	devOverlay = "Dev overlay", -- Studio-only tuning panel's title
+}
+-- The price button reads HUD_TEXT.need ("Need <n>") when the balance is short; its tap
+-- tells that from an affordable buy by matching the format's fixed prefix.
+function Rules.needsMore(text: string): boolean
+	local prefix = (string.gsub(Rules.HUD_TEXT.need, "%%s", ""))
+	return text:sub(1, #prefix) == prefix
+end
+
+-- The level disc's "Lv 12 ★3 84%" readout: level, star tag (when rebirthed) and progress.
+function Rules.levelLine(level: number, stars: number, percent: number): string
+	return string.format(
+		Rules.HUD_TEXT.levelPct,
+		level,
+		if stars > 0 then ` ★{stars}` else "",
+		percent
+	)
+end
+
+-- The rebirth card's info rows and footer (shown by refreshRebirth).
+Rules.REBIRTH_TEXT = {
+	now = "%d rebirths: x%s %s",
+	next = "Next: x%s %s",
+	reset = "Resets %s. Keeps critters and zones.",
+	what = "Start over: x%s %s, again each rebirth",
 }
 -- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
 Rules.PERK_TEXT = {
