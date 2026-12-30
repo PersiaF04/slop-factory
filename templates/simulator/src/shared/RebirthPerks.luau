@@ -62,11 +62,16 @@ function RebirthPerks.title(config: any, rebirths: number): string?
 		return "Cosmic Rebirth"
 	end
 	if rebirths > RebirthPerks.TITLE_AT then
-		if rebirths % RebirthPerks.TITLE_EVERY == 0 then
-			local titles = RebirthPerks.TITLES
-			return titles[((rebirths // RebirthPerks.TITLE_EVERY - 3) % #titles) + 1]
+		-- Sticky like the spec rungs: between milestones the last earned title shows.
+		local at = RebirthPerks.TITLE_AT
+			+ (rebirths - RebirthPerks.TITLE_AT)
+				// RebirthPerks.TITLE_EVERY
+				* RebirthPerks.TITLE_EVERY
+		if at == RebirthPerks.TITLE_AT then
+			return "Cosmic Rebirth"
 		end
-		return nil
+		local titles = RebirthPerks.TITLES
+		return titles[((at // RebirthPerks.TITLE_EVERY - 3) % #titles) + 1]
 	end
 	local earned: any = nil
 	for _, rung in ladder(config) do
