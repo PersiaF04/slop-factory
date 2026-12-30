@@ -8,6 +8,8 @@ local JourneyMap = {}
 
 export type Deps = {
 	config: any,
+	zones: { any }?, -- the zones to draw (ZoneMap.zones, #1756); the spec's by default
+	from: number?, -- the first one's zone number, for its island's label
 	rules: any, -- Rules: abbreviate, times, HUD_TEXT
 	map: any, -- shared/ZoneMap
 	theme: any, -- shared/Theme
@@ -35,7 +37,7 @@ end
 
 function JourneyMap.mount(deps: Deps)
 	local Theme, ZoneMap, Rules = deps.theme, deps.map, deps.rules
-	local base, zones = Theme.base, deps.config.zones
+	local base, zones = Theme.base, deps.zones or deps.config.zones -- ZoneMap.zones (#1756)
 	local function hex(name: string): Color3
 		return Color3.fromHex(base[name])
 	end
@@ -117,7 +119,7 @@ function JourneyMap.mount(deps: Deps)
 		stroke(top, hex("ink"), Theme.stroke.regular)
 		local number = Instance.new("TextLabel")
 		number.Name = "Num"
-		number.Size, number.Text = UDim2.fromScale(1, 1), tostring(i)
+		number.Size, number.Text = UDim2.fromScale(1, 1), tostring((deps.from or 1) + i - 1)
 		text(number, "heading", "chalk")
 		stroke(number, hex("ink"), Theme.stroke.regular)
 		number.Parent = top
@@ -373,13 +375,24 @@ function JourneyMap.mount(deps: Deps)
 		end
 	end
 	local stats = deps.player:WaitForChild("leaderstats") -- mounted on first open: it's there
-	stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh)
-	deps.player.AttributeChanged:Connect(function(name: string)
-		if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
-			refresh()
-		end
-	end)
+	local links = { -- on the player, so they outlive the card: destroy() drops them (#1756)
+		stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh),
+		deps.player.AttributeChanged:Connect(function(name: string)
+			if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
+				refresh()
+			end
+		end),
+	}
 	local bob: Tween? = nil
+	function self.destroy() -- a rebuild for a new farthest zone (client/MapView)
+		for _, link in links do
+			link:Disconnect()
+		end
+		if bob then
+			bob:Cancel()
+		end
+		card:Destroy()
+	end
 	card:GetPropertyChangedSignal("Visible"):Connect(function()
 		if bob then
 			bob:Cancel()
