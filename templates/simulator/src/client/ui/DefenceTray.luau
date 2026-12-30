@@ -110,13 +110,27 @@ function DefenceTray.mount(d: any)
 		end
 		table.clear(api.buttons)
 		api.cards, api.index = {}, if #cards > 0 then 1 else 0
-		if #cards == 0 then -- nothing equipped: the row says why instead of sitting blank
+		if #cards == 0 then -- nothing equipped: the row says why and offers the fix
 			label("body", {
 				Name = "Empty",
-				Size = UDim2.fromScale(1, 1),
+				Size = UDim2.fromScale(if d.equip then 0.5 else 1, 1),
 				TextColor3 = hex(tokens.ink),
 				Text = d.text.empty,
 			}, row)
+			if d.equip then -- a tap opens the Critters panel (#1893 HD capture)
+				local equip = new("TextButton", {
+					Name = "Equip",
+					Size = UDim2.fromScale(0.46, 1),
+					BackgroundColor3 = hex(tokens.accent),
+					Text = d.text.equip,
+				}, row)
+				equip.FontFace, equip.TextSize =
+					Theme.font("label", rbx.Font, rbx.Enum), Theme.size("label", d.phone)
+				equip.TextColor3 = hex(tokens.ink)
+				new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, equip)
+				round(equip, Theme.radius.small, Theme.stroke.regular)
+				d.tap(equip, d.equip)
+			end
 		end
 		for i, c in cards do
 			if i > DefenceTray.MAX_CARDS then

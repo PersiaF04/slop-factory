@@ -6,8 +6,14 @@
 -- and the specs all read this one table.
 local Starfall = {}
 
-Starfall.ROUND = 45 -- seconds a round runs
-Starfall.RADIUS = 40 -- studs: the bowl drops land inside
+-- Seconds a round runs. 45 holds in the 2x bowl: at the same density the nearest of SCALE^2
+-- drops is as near as the old bowl's one, so a 16 studs/s runner (default WalkSpeed) keeps the
+-- old pace; crossing now takes 10 s, but no pattern asks for it. STARS hold for that reason.
+Starfall.ROUND = 45
+-- The bowl's linear scale (#1756 upscale): StarfallArena.SCALE, which the spec keeps equal.
+-- Drops land over SCALE^2 the area, so a pattern drops SCALE^2 as many in the same time.
+Starfall.SCALE = 2
+Starfall.RADIUS = 40 * Starfall.SCALE -- studs: the bowl drops land inside
 Starfall.FALL = 3 -- seconds from spawn to the ground
 Starfall.CHAIN_WINDOW = 2.5 -- seconds between catches that keep a chain alive
 Starfall.CHAIN_STEP = 5 -- catches per multiplier step
@@ -19,7 +25,7 @@ Starfall.MAGNET = table.freeze({ mouse = 0, touch = 2 }) -- extra catch radius o
 Starfall.STARS = table.freeze({ 80, 180, 270 }) -- score for 1, 2, 3 stars
 Starfall.POINTS = table.freeze({ star = 1, gold = 5, shard = 0 })
 Starfall.PATTERNS = table.freeze({ "spiral", "line", "ring", "rain" })
-Starfall.GUIDED = table.freeze({ count = 10, every = 1.5 }) -- the first-run tutorial: slow stars
+Starfall.GUIDED = table.freeze({ count = 10, every = 1.5, round = 20 }) -- first run: slow stars
 
 export type Kind = "star" | "gold" | "shard"
 export type Drop = { kind: Kind, x: number, z: number, at: number }
@@ -41,12 +47,14 @@ end
 
 local rng = require("./Seeded")
 
--- One pattern's drops, starting at `t0`: 8 to 12 drops, one in eight golden, one in ten a shard.
--- A Sky Atlas level's difficulty (#1756 E3) adds a drop per 2 and shards up to SHARD_CAP.
+-- One pattern's drops, starting at `t0`: 8 to 12 drops per old bowl's area (the same density
+-- over the bigger floor), one in eight golden, one in ten a shard. A ring spreads over SCALE
+-- times as long so a round's busiest moment fits StarfallView.LIVE. A Sky Atlas level's
+-- difficulty (#1756 E3) adds a drop per 2 (per old bowl's area) and shards up to SHARD_CAP.
 Starfall.SHARD_CAP = 0.28
 function Starfall.pattern(name: string, seed: number, t0: number, level: number?): { Drop }
-	local r, drops, lv = rng(seed), {}, level or 0
-	local n, turn = 8 + math.floor(r() * 5) + lv // 2, r() * math.pi * 2 -- each spins its own way
+	local r, drops, area, lv = rng(seed), {}, Starfall.SCALE ^ 2, level or 0
+	local n, turn = (8 + math.floor(r() * 5) + lv // 2) * area, r() * math.pi * 2 -- own spin
 	local shard = math.min(Starfall.SHARD_CAP, 0.1 + 0.02 * lv)
 	for i = 1, n do
 		local f = (i - 1) / n
@@ -55,7 +63,7 @@ function Starfall.pattern(name: string, seed: number, t0: number, level: number?
 			local a, d = turn + f * math.pi * 4, Starfall.RADIUS * (0.2 + 0.7 * f)
 			x, z = math.cos(a) * d, math.sin(a) * d
 		elseif name == "line" then
-			x, z = (f * 2 - 1) * Starfall.RADIUS * 0.8, (r() - 0.5) * 8
+			x, z = (f * 2 - 1) * Starfall.RADIUS * 0.8, (r() - 0.5) * 8 * Starfall.SCALE
 		elseif name == "ring" then
 			local a = turn + f * math.pi * 2
 			x, z = math.cos(a) * Starfall.RADIUS * 0.6, math.sin(a) * Starfall.RADIUS * 0.6
@@ -68,14 +76,31 @@ function Starfall.pattern(name: string, seed: number, t0: number, level: number?
 			then "shard"
 			elseif roll < shard + 0.125 then "gold"
 			else "star"
-		table.insert(
-			drops,
-			{ kind = kind, x = x, z = z, at = t0 + i * (if name == "ring" then 0.1 else 0.35) }
-		)
+		table.insert(drops, {
+			kind = kind,
+			x = x,
+			z = z,
+			at = t0 + i * (if name == "ring" then 0.1 * Starfall.SCALE else 0.35) / area,
+		})
 	end
 	return drops
 end
 
+-- The guided first run: ordinary stars only, evenly spaced near the bowl's middle.
+function Starfall.guided(seed: number): { Drop }
+	local r, drops = rng(seed + 101), {}
+	local spin, kind: Kind = r() * math.pi * 2, "star"
+	for i = 1, Starfall.GUIDED.count do
+		local a, d = spin + i * 2.1, 8 + (i % 3) * 5
+		table.insert(drops, {
+			kind = kind,
+			x = math.cos(a) * d,
+			z = math.sin(a) * d,
+			at = i * Starfall.GUIDED.every,
+		})
+	end
+	return drops
+end
 -- A whole round: a pattern every 4 s, cycling through all four in a seeded order; an Atlas
 -- level passes its difficulty, which the client draws from too.
 function Starfall.round(seed: number, lv: number?): { Drop }

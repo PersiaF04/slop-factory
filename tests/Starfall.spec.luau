@@ -14,7 +14,10 @@ return function(t)
 			kinds[d.kind] = (kinds[d.kind] or 0) + 1
 		end
 		t.expect(
-			#a >= 60 and kinds.star > kinds.gold and kinds.gold > 0 and kinds.shard > 0,
+			#a >= 60 * Starfall.SCALE ^ 2
+				and kinds.star > kinds.gold
+				and kinds.gold > 0
+				and kinds.shard > 0,
 			`{#a} drops`
 		)
 	end)
@@ -33,6 +36,16 @@ return function(t)
 		local hardAll, hardShards = mix(8)
 		t.expect(hardAll > all and hardShards / hardAll > shards / all, "busier and riskier")
 		t.expect(Starfall.round(5, 0)[3].x == Starfall.round(5)[3].x, "no level: today's round")
+	end)
+
+	t.test("the guided round is seeded, slow and ordinary stars only", function()
+		local drops, again = Starfall.guided(42), Starfall.guided(42)
+		t.expect(#drops == Starfall.GUIDED.count and drops[1].x == again[1].x, "seeded")
+		for i, d in drops do
+			t.expect(d.kind == "star" and d.at == i * Starfall.GUIDED.every, "slow ordinary stars")
+			t.expect(math.sqrt(d.x ^ 2 + d.z ^ 2) <= 24, "near the bowl's middle")
+		end
+		t.expect(drops[#drops].at + Starfall.FALL < Starfall.GUIDED.round, "lands inside the round")
 	end)
 
 	t.test("chains multiply, gold needs a glide, shards stun and break the chain", function()
@@ -58,11 +71,15 @@ return function(t)
 	end)
 
 	t.test("three stars take a near-perfect round, one star a decent one, on any seed", function()
+		-- The bowl is SCALE^2 the area at the same drop density, so a runner reaches about one
+		-- drop in SCALE^2 (the nearest of that many is as near as the old bowl's one): every
+		-- SCALE^2-th drop is the old round's pace, and the thresholds hold on that share.
+		local area = Starfall.SCALE ^ 2
 		local function play(seed: number, share: number, glide: boolean): number
 			local c, n = { chain = 0, score = 0, caught = 0 }, 0
 			for _, d in Starfall.round(seed) do
 				n += 1
-				if d.kind ~= "shard" and (n % 100) < share * 100 then
+				if d.kind ~= "shard" and n % area == 0 and (n // area % 100) < share * 100 then
 					c = Starfall.catch(c, d.kind, d.at, if glide then 9 else 0)
 				end
 			end
