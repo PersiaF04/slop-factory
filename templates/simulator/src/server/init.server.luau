@@ -882,8 +882,9 @@ rewardToast.Parent = remotes
 
 local rng = Random.new()
 local trades: any -- pet trading (below); a hatch never lets go of a pet in an open trade
--- Egg hatching (#793, #93): the per-zone egg pools, pity runs and the buy roll live in
--- HatchServer (#1756 — the register ceiling); `hatch.buy` is unchanged for callers.
+-- Egg hatching (#793, #93): the per-zone egg pools, pity runs, the buy roll and the
+-- HatchEgg/HatchSeen/AutoHatch/BuyPet remotes live in HatchServer (#1756 — the register
+-- ceiling); `hatch.buy` is unchanged for callers.
 local hatch = require(script.HatchServer).start({
 	Config = Config,
 	rules = Rules,
@@ -892,6 +893,8 @@ local hatch = require(script.HatchServer).start({
 	odds = require(Framework.Odds),
 	rng = rng,
 	remotes = remotes,
+	remote = remote,
+	saves = saves,
 	economy = economy,
 	inventory = inventory,
 	inventorySync = inventorySync,
@@ -899,8 +902,12 @@ local hatch = require(script.HatchServer).start({
 	held = function(player, uid)
 		return trades.escrowed(player, uid) -- a pet in an open trade is never let go
 	end,
+	restricted = function(player)
+		return eggIsPaid and policy.restricted(player)
+	end,
 	luck = luck,
 	boostLeft = boostLeft,
+	perkOf = perkOf,
 	progress = questProgress,
 	onboarding = onboarding,
 	analytics = analytics,
@@ -933,75 +940,6 @@ remote("Spin", {}, function(player, data)
 		spinResult:FireClient(player, prize.name, amount)
 		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
 	end
-end)
-
-local eggIds = {}
-for id in hatch.eggs do
-	table.insert(eggIds, id)
-end
--- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
-local lastHatch: { [Player]: number } = {}
-local eggEnum = `enum({table.concat(eggIds, "|")})`
-local function hatchTap(player: Player, data: any, eggId: string, triple: boolean?)
-	local fast, now = perkOf(player, "fastHatch") > 0, os.clock()
-	if now - (lastHatch[player] or -math.huge) < Rules.hatchCooldown(fast) then
-		return
-	end
-	lastHatch[player] = now
-	for _ = 1, Rules.hatchCount(triple, fast, perkOf(player, "tripleHatch") > 0) do
-		hatch.buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
-	end
-end
-remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
--- The hatch reveal's funnel (#1140): each client reveal reports once whether it was skipped.
--- Analytics only, nothing granted; counted only within HatchReveal.SEEN s of their last hatch.
-do -- scoped: no new top-level locals (Luau allows 200)
-	local HatchReveal = require(ReplicatedStorage.Simulator.HatchReveal)
-	remote("HatchSeen", { "boolean" }, function(player, _, skipped)
-		if os.clock() - (lastHatch[player] or -math.huge) <= HatchReveal.SEEN then
-			if skipped then
-				analytics.custom(player, "HatchRevealSkipped", 1)
-			else
-				analytics.custom(player, "HatchRevealWatched", 1)
-			end
-		end
-	end)
-end
--- Auto Hatch pass: AutoHatch(true, egg) keeps hatching that egg every hatch cooldown, from
--- anywhere, while it is in an unlocked zone and affordable (Rules.autoHatch); hatchTap keeps
--- each player to their own cooldown, and the loop never runs faster than the shortest one.
-local autoEgg: { [Player]: string } = {}
-remote("AutoHatch", { "boolean", `{eggEnum}?` }, function(player, data, on, eggId)
-	local owned = perkOf(player, "autoHatch") > 0
-	local ok = on and eggId and owned and Rules.isUnlocked(Config, data, eggId)
-	autoEgg[player] = if ok then eggId else nil
-	player:SetAttribute("AutoHatching", autoEgg[player] ~= nil)
-end)
-task.spawn(function()
-	while true do
-		task.wait(Rules.hatchCooldown(true))
-		for player, eggId in autoEgg do
-			local data = saves.get(player)
-			local owned, fast = perkOf(player, "autoHatch") > 0, perkOf(player, "fastHatch") > 0
-			local since = os.clock() - (lastHatch[player] or -math.huge)
-			local verdict = if data
-				then Rules.autoHatch(Config, data, eggId, owned, since, fast)
-				else "stop"
-			if verdict == "hatch" and data then
-				hatchTap(player, data, eggId)
-			elseif verdict == "stop" then
-				autoEgg[player] = nil
-				player:SetAttribute("AutoHatching", false)
-			end
-		end
-	end
-end)
-local petIds = {}
-for _, pet in Config.collection.collectibles do
-	table.insert(petIds, pet.id)
-end
-remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
-	hatch.buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
 -- Redeem codes (#843) and the group card (#1211): the RedeemCode RemoteFunction, the
@@ -3122,9 +3060,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	trades.leave(player) -- an open trade closes and the per-player caches drop
 	hatch.leave(player)
-	lastHatch[player] = nil
 	incomeOf[player] = nil
-	autoEgg[player] = nil
 	quests.leave(player)
 	combos[player] = nil
 	pulls[player] = nil
