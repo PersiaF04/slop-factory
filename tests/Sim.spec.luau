@@ -4,6 +4,7 @@ local serde = require("@lune/serde")
 local Engine = require("../tools/sim/engine")
 local Sim = require("../tools/sim/sim")
 local Pacing = require("../tools/sim/pacing")
+local Spec = require("../tools/factory/spec")
 
 -- A toy model: income `rate` per second, one goal per price in `prices`, then nothing left. Each
 -- buy multiplies income by `growth` (1.01 by default); the `rebirthAt`-th goal halves it.
@@ -76,8 +77,20 @@ return function(t)
 
 	t.test("the simulator model is deterministic and reaches a first rebirth on day 1", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
-		local a, b = Sim.spec(text, 7), Sim.spec(text, 7)
-		t.expect(#a.unlocks == #b.unlocks and a.firstRebirth == b.firstRebirth)
+		local a = Sim.spec(text, 7)
+		-- Sim.spec memoizes, so `b` re-runs the engine on a fresh parse: a real second
+		-- pass whose report must match the cached run's.
+		local model = Sim.MODELS[serde.decode("yaml", text).template]
+		local spec = assert(Spec.parse(text, "simulator"))
+		local b = Engine.run(model, spec, rules, 7)
+		local bRebirth
+		for _, unlock in b.unlocks do
+			if string.find(unlock.goal, "^rebirth") then
+				bRebirth = `{math.floor(unlock.at)} s`
+				break
+			end
+		end
+		t.expect(#a.unlocks == #b.unlocks and a.firstRebirth == bRebirth)
 		local first = tonumber(string.match(a.firstRebirth, "^%d+"))
 		t.expect(first and first < day, `rebirth is a session goal: {a.firstRebirth}`)
 		local upgrades = 0

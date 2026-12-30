@@ -127,7 +127,7 @@ return function(t)
 			t.expect(not trades.offer(trade, "a", { crow }), "a paid critter never reaches b")
 			t.expect(trades.offer(trade, "a", { mouse }), "an earned critter trades freely")
 			local server =
-				require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
+				require("@lune/fs").readFile("templates/simulator/src/server/TradeServer.luau")
 			t.expect(string.find(server, "paidTradingAllowed = tradingAllowed", 1, true), "wired")
 		end
 	)

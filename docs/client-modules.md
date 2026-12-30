@@ -68,7 +68,7 @@ local it mirrors):
 | 2068-2127 | level-up celebration | LevelView |
 | 2128-2204 | `refreshUpgrade` | ShopView |
 | 2205-2293 | zone unlock pop-up, funny fail | ZoneUnlockView |
-| 2294-2510 | Critters panel, trade, inventory tools | PetsView |
+| 2294-2510 | Critters panel, trade, inventory tools | PetsView (ui/CritterEquip exists) |
 | 2511-2567 | toasts (`note`) | NoticeView |
 | 2568-2636 | AFK Cloud banner, friends chip | AfkBannerView |
 | 2637-2754 | hatch reveal | HatchView |
@@ -82,7 +82,7 @@ local it mirrors):
 | 3467-3555 | Critter Index book | IndexView |
 | 3556-3646 | enchant altar | EnchantView |
 | 3647-3744 | fuse machine | FuseView |
-| 3745-3859 | Breeze Rush column and winner aura | RushView (pop-up moved) |
+| 3745-3859 | Breeze Rush column and winner aura | ui/RushBoard (pop-up moved) |
 | 3860-3897 | Gust Perfect burst | GustView (moved) |
 | 3898-3917 | Gust Catch and piñata notice pills | NoticePillView |
 | 3918-4058 | raid feed, weekend event, boost chips, the notice-pill loop | NoticePillView |

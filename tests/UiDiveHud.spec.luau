@@ -21,7 +21,8 @@ local function rig()
 		end,
 	}
 	local hud, sync = instance("ScreenGui"), FakeUi.signal()
-	local w = { calls = {}, results = {}, cues = {}, punches = {}, speed = 0, height = 500 }
+	local w =
+		{ calls = {}, results = {}, cues = {}, punches = {}, steps = {}, speed = 0, height = 500 }
 	w.drains = {} -- the cooldown ring's tweens, as { inst, time, goal }
 	local function log(name)
 		return function(x)
@@ -34,8 +35,13 @@ local function rig()
 	function flight.reading()
 		return w.speed, w.height
 	end
+	local spec = {
+		rings = { count = 6 },
+		flare = { perfect = { 45, 75 }, good = { 25, 120 } },
+		cooldown = 15,
+	}
 	DiveHud.start({
-		spec = { rings = { count = 6 }, flare = { perfect = { 45, 75 } }, cooldown = 15 },
+		spec = spec,
 		text = DiveScore.TEXT,
 		rbx = rbx,
 		slots = Slots,
@@ -54,6 +60,18 @@ local function rig()
 		top = 150,
 		sync = { OnClientEvent = sync },
 		button = { arm = log("arm"), disarm = log("disarm"), cue = log("cue") },
+		band = {
+			show = log("bandShow"),
+			hide = log("bandHide"),
+			step = function(h) -- the real DiveBand's window rule
+				table.insert(w.steps, h)
+				local p, g = spec.flare.perfect, spec.flare.good
+				return if h >= p[1] and h <= p[2]
+					then "perfect"
+					elseif h >= g[1] and h <= g[2] then "good"
+					else nil
+			end,
+		},
 		onFrame = function(fn)
 			w.frame = fn
 			return function()
@@ -102,16 +120,22 @@ return function(t)
 	t.test("a dive shows the meter at its slot, counts rings and reads the speed", function()
 		local w = rig()
 		t.expect(not w.meter.Visible and w.meter.slot == Slots.diveMeter, "hidden, at its slot")
-		w.sync:Fire("start", { seed = 1 })
+		w.sync:Fire(
+			"start",
+			{ seed = 1, drop = { x = 0, y = 900, z = 0 }, land = { x = 0, y = 0, z = 0 } }
+		)
 		t.expect(w.start.seed == 1 and w.meter.Visible and w.arm and w.hide, "started and armed")
+		t.expect(w.bandShow == 900, "the strip shows, its top the drop's height")
 		w.sync:Fire("ring", 2)
 		w.speed, w.height = 112.6, 60
 		w.frame()
 		t.expect(w.ring == 2 and w.text() == "Rings 1/6 · 112 studs/s", w.text())
 		t.expect(w.cue == true, "inside the Perfect band: the button is cued")
+		t.expect(w.steps[1] == 60, "the gauge tracks the altitude")
 		w.height = 300
 		w.frame()
 		t.expect(w.cue == false, "above it: not")
+		t.expect(w.steps[2] == 300, "every frame steps the gauge")
 	end)
 
 	t.test("the server's grade, then the result to the card; a cancel shows none", function()
@@ -122,7 +146,10 @@ return function(t)
 		t.expect(w.flare and w.text() == "Good flare", "graded by the server")
 		w.sync:Fire("end", { grade = "good", rings = 2, of = 6, landed = true, breeze = 9 })
 		t.expect(w.result.breeze == 9 and not w.meter.Visible and w.frame == nil, "done")
-		t.expect(w.stop and w.disarm and table.find(w.cues, "levelUp"), "stopped, cheered")
+		t.expect(
+			w.stop and w.disarm and w.bandHide and table.find(w.cues, "levelUp"),
+			"stopped, strip hidden, cheered"
+		)
 		t.expect(w.punches[1] == 6 and w.shook == 0.6, "CameraFx: the drop's punch, a touchdown")
 		w.sync:Fire("board", { { name = "ana", score = 1 } })
 		t.expect(w.board[1].name == "ana", "the board goes to the card")

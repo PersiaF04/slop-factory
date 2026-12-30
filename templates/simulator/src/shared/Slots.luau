@@ -62,9 +62,10 @@ unlock.overlay, unlock.group = true, "front"
 -- name over its altitude, in the front group with the unlock pop-up it may pass over.
 local zoneCard = slot(1, 0.24, 0.5, 0.3, 0.5, 0.5, 26) -- "Black Hole Bouncy Castle"
 zoneCard.text[2], zoneCard.overlay, zoneCard.group = 2, true, "front"
--- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
--- pop-up at its end; both draw over the HUD in the same front group.
-local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
+-- Breeze Rush (#846, #1756): the crown leaderboard pill — the live top-3 + own rank while a
+-- round runs — hung from the top band's centre like the other event overlays; it draws over
+-- the HUD in the same front group.
+local rushBoard = slot(0.56, 0.24, 0.5, 0.02, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
 rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
 -- Kite Race (#888): a live place + progress pill while a round runs, under the AFK banner.
 local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
@@ -89,6 +90,10 @@ pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The duel window's centred countdown (#1756): the raceCount pattern — big digits for the
+-- seconds left to tap, a front overlay with the bar.
+local tangleCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- "3" .. "1"
+tangleCount.overlay, tangleCount.group = true, "front"
 -- The level-up celebration (#1185): badge, ribbon and two reward chips under the top bars for
 -- under 2 s (smaller and higher since Persia's 12-27 round), a front overlay; tapping it skips.
 local levelUp = slot(0.55, 0.42, 0.5, 0.12, 0.5, 0, 27) -- "New kite: Giant Rubber Duck"
@@ -127,9 +132,12 @@ raceCard.text[2] = 4
 -- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
 local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
 -- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
-local raceLobby = slot(0.6, 0.36, 0.5, 0.035, 0.5, 0, 21) -- "Patchwork Pilot · BOT"
-raceLobby.text[2] = 5
-for _, s in { raceCount, raceCard, raceAlerts, raceLobby } do
+local raceLobby = slot(0.6, 0.4, 0.5, 0.035, 0.5, 0, 37) -- "Track of the Day · Jelly Canopy Weave"
+raceLobby.text[2] = 6
+-- The progress minimap: one slim full-width strip in the top band — eight racer
+-- dots by progress, the local player in premium gold (ui/RaceMinimap). No text.
+local raceMinimap = slot(0.96, 0.06, 0.5, 0.02, 0.5, 0, 0)
+for _, s in { raceCount, raceCard, raceAlerts, raceLobby, raceMinimap } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -216,7 +224,8 @@ obbyStage.text[2] = 2
 local obbyTimer = slot(0.3, 0.115, 0.98, 0.107, 1, 0, 12) -- "1:23.4" + "par 1:30"
 obbyTimer.text[2] = 2
 local obbyPips = slot(0.5, 0.06, 0.5, 0.025, 0.5, 0, 10) -- the 10 checkpoint pips
-for _, s in { obbyStage, obbyTimer, obbyPips } do
+local obbyToast = slot(0.3, 0.06, 0.5, 0.1, 0.5, 0, 12) -- "Stage 21/21" under the pips
+for _, s in { obbyStage, obbyTimer, obbyPips, obbyToast } do
 	s.overlay, s.group, s.obby = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -315,6 +324,7 @@ return {
 	toast = toast,
 	pullBanner = pullBanner,
 	tangleBar = tangleBar,
+	tangleCount = tangleCount,
 	raidBoss = raidBoss,
 	raidCard = raidCard,
 	levelUp = levelUp,
@@ -329,6 +339,7 @@ return {
 	raceCard = raceCard,
 	raceAlerts = raceAlerts,
 	raceLobby = raceLobby,
+	raceMinimap = raceMinimap,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,
@@ -351,6 +362,7 @@ return {
 	obbyStage = obbyStage,
 	obbyTimer = obbyTimer,
 	obbyPips = obbyPips,
+	obbyToast = obbyToast,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

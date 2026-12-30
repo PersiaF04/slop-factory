@@ -157,8 +157,11 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
-		hud.step(os.clock()) -- the next checkpoint's pip pulses
-		meter.step(os.clock())
+		-- The pip pulse and the boost meter only exist on screen while racing.
+		if phase == "racing" then
+			hud.step(os.clock())
+			meter.step(os.clock())
+		end
 	end)
 	return {
 		hud = hud,
