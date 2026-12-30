@@ -162,6 +162,7 @@ function CodeTicket.new(env: any, o: Options)
 		for _, drop in drops do
 			drop()
 		end
+		shake.stop() -- a shake mid-wobble holds a render-step hook
 		frame:Destroy()
 	end
 	return { frame = frame, box = box, submit = submit, destroy = destroy }

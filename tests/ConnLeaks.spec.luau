@@ -91,6 +91,10 @@ local function ledger()
 			enabled = function()
 				return false
 			end,
+			-- Motion off, so a spring snaps to each value with no render-step hook to count.
+			spring = function(_: number, onValue: (number) -> ())
+				return { snap = onValue, set = onValue, stop = function() end }
+			end,
 		}
 	end
 	return l
