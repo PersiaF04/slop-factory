@@ -79,6 +79,7 @@ local SPECS = {
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
+	Funnel = require("./Funnel.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
 	SaveSafety = require("./SaveSafety.spec"),
