@@ -97,9 +97,9 @@ return function(t)
 				~= nil,
 			"PadNav mounts over roots"
 		)
-		local welcome = fs.readFile(`{CLIENT}/WelcomeView.luau`) -- the card moved there (#1756 split)
+		local welcome = fs.readFile(`{CLIENT}/WelcomeView.luau`)
 		t.expect(
-			string.find(welcome, "roots.welcome = card.root", 1, true) ~= nil,
+			string.find(welcome, "env.roots.welcome, card.root.Parent", 1, true) ~= nil,
 			"the welcome-back card joins roots so the pad lands on Claim"
 		)
 	end)

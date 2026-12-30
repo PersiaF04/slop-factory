@@ -1041,6 +1041,7 @@ local zones = require(script.ZonesServer).start({
 	Config = Config,
 	rules = Rules,
 	skyZones = skyZones,
+	remotes = remotes,
 	remote = remote,
 	economy = economy,
 	analytics = analytics,
