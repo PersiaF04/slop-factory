@@ -112,6 +112,7 @@ function DuneHud.start(deps: Deps): any
 	end
 
 	local spice = chip("Spice", slots.duneBar, "accent", "number")
+	spice.Text.TextXAlignment = rbx.Enum.TextXAlignment.Left -- #1164: the count starts the bar
 	if deps.wear then
 		deps.wear(spice, "spice")
 	end

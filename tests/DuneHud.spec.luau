@@ -85,6 +85,10 @@ return function(t)
 			gui.Spice.Text.Text
 		)
 		t.expect(
+			gui.Spice.Text.TextXAlignment == roblox.Enum.TextXAlignment.Left,
+			"the Spice count starts the bar"
+		)
+		t.expect(
 			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
 		)
 		r.taps.Train()
