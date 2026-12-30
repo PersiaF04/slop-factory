@@ -656,6 +656,7 @@ local SPECS = {
 	UiDefenceVote = require("./UiDefenceVote.spec"),
 	UiTradePanel = require("./UiTradePanel.spec"),
 	ClientSplit = require("./ClientSplit.spec"),
+	ServerSplit = require("./ServerSplit.spec"),
 	ZoneGen = require("./ZoneGen.spec"),
 	RacePodium = require("./RacePodium.spec"),
 	UiRaceLobbyCard = require("./UiRaceLobbyCard.spec"),
