@@ -26,17 +26,18 @@ return function(device: string)
 						"a ScreenGui in PlayerGui"
 					)
 					if name == "simulator" and device == "phone" then
-						local body
+						local body, gifts
 						for _, inst in gui:GetDescendants() do
 							body = if inst.Name == "DailyBody" then inst else body
+							gifts = if inst.Name == "GiftTimeline" then inst else gifts
 						end
-						t.expect(body ~= nil, "the Daily card's scrolling body")
-						local pad = body and body:FindFirstChildOfClass("UIPadding")
+						t.expect(body ~= nil and gifts ~= nil, "the Daily card's gift timeline")
+						local pad = gifts and gifts:FindFirstChildOfClass("UIPadding")
 						t.expect(
 							pad and pad.PaddingRight.Offset >= body.ScrollBarThickness,
 							"gift rows clear the scrollbar"
 						)
-						local tail = body and body:FindFirstChild("CanvasEnd")
+						local tail = gifts and gifts:FindFirstChild("CanvasEnd")
 						t.expect(
 							tail and tail.LayoutOrder > 12 and tail.Size.Y.Offset >= 8,
 							"the canvas end pads the last gift row"
