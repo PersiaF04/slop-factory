@@ -1,0 +1,10 @@
+{
+	"title": "Kite Race entry",
+	"setup": [
+		{"name": "Go race", "datamodel": "Client", "luau": "return go(\"race\")"}
+	],
+	"assert": [
+		{"name": "server root near RacePad", "datamodel": "Server", "luau": "return near(\"RacePad\", 40)"}
+	],
+	"wait": 3
+}
