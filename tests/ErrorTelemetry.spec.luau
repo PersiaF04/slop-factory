@@ -23,7 +23,7 @@ local function setup(options: any?)
 	end
 end
 
-local function start(players: any)
+local function start(players: any, remote: any?)
 	local onError, logged = nil, {}
 	Errors.start({
 		scriptContext = {
@@ -48,8 +48,38 @@ local function start(players: any)
 		end,
 		version = "7",
 		place = 9,
+		remote = remote and function()
+			return remote
+		end,
 	})
 	return onError, logged
+end
+
+-- An ErrorReport RemoteEvent fake: FireServer records, OnServerEvent captures the guard.
+local function fakeRemote()
+	local remote = { fired = {}, OnServerEvent = {} }
+	function remote:FireServer(...)
+		table.insert(self.fired, table.pack(...))
+	end
+	function remote.OnServerEvent:Connect(fn)
+		remote.fn = fn
+	end
+	return remote
+end
+
+local function fakeServerPlayers(list: { any })
+	local leaving = {}
+	return leaving,
+		{
+			GetPlayers = function()
+				return list
+			end,
+			PlayerRemoving = {
+				Connect = function(_, fn)
+					table.insert(leaving, fn)
+				end,
+			},
+		}
 end
 
 return function(t)
@@ -95,17 +125,41 @@ return function(t)
 		)
 	end)
 
-	t.test("a client reports its own errors against LocalPlayer", function()
-		local me = { UserId = 42 }
-		local onError, logged = start({
-			LocalPlayer = me,
-			GetPlayers = function()
-				return { me, { UserId = 7 } }
-			end,
-		})
+	t.test("a client forwards its reports to the server, never AnalyticsService", function()
+		local me, remote = { UserId = 42 }, fakeRemote()
+		local onError, logged = start({ LocalPlayer = me }, remote)
 		onError("Client.Hud:5: nil gui", "Client.Hud:5\n")
-		t.expect(#logged == 1 and logged[1].player == me, "logged against LocalPlayer")
-		t.expect(logged[1].name == "ScriptError" and logged[1].custom.F3 == "9")
+		onError("Client.Hud:5: nil gui", "Client.Hud:5\n") -- deduped on the client first
+		onError(`Client.Hud:6: {string.rep("é", 400)}`, "") -- 800 bytes of two-byte chars
+		t.expect(#logged == 0, "LogCustomEvent is server-only")
+		t.expect(#remote.fired == 2, `forwarded {#remote.fired}, expected 2`)
+		local first, long = remote.fired[1], remote.fired[2][3]
+		t.expect(first[1] == "ScriptError" and first[2] == 1)
+		t.expect(first[3] == "Client.Hud:5: nil gui @ Client.Hud:5", `signature {first[3]}`)
+		t.expect(#long <= 300 and utf8.len(long) ~= nil, "clipped on a character boundary")
+		local quiet = start({ LocalPlayer = me }) -- the remote has not replicated yet
+		t.expect(pcall(quiet, "Client.Hud:7: early", ""), "no remote yet: dropped, not thrown")
+	end)
+
+	t.test("the server logs forwarded reports against the sender, guarded and deduped", function()
+		local a, b, remote = { UserId = 1 }, { UserId = 2 }, fakeRemote()
+		local leaving, players = fakeServerPlayers({ a, b })
+		local _, logged = start(players, remote)
+		t.expect(#leaving == 1, "the limiter forgets leaving players")
+		remote.fn(b, "ScriptError", 1, "Client.Hud:5: nil gui")
+		remote.fn(b, "ScriptError", 1, "Client.Hud:5: nil gui") -- a replay in the window
+		remote.fn(a, "ScriptError", 1, "Client.Hud:5: nil gui") -- another player counts
+		remote.fn(b, "Sneaky", 1, "x") -- not an error event
+		remote.fn(b, "ScriptError", 1, string.rep("x", 301)) -- over the schema
+		remote.fn(b, "ScriptError", 1, "x", "extra") -- extra argument
+		t.expect(#logged == 2, `logged {#logged}, expected 2`)
+		t.expect(logged[1].player == b and logged[1].name == "ScriptError")
+		t.expect(logged[1].custom.F1 == "Client.Hud:5: nil gui" and logged[1].custom.F2 == "7")
+		t.expect(logged[2].player == a and logged[2].custom.F3 == "9")
+		for i = 1, 40 do
+			remote.fn(a, "ScriptError", 1, `flood {i}`)
+		end
+		t.expect(#logged < 20, `the bucket caps a flooding client ({#logged} logged)`)
 	end)
 
 	t.test("a server with no LocalPlayer still reports against the first player", function()
