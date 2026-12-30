@@ -349,7 +349,8 @@ function DefenceHud.mount(d: any)
 		stats.Visible, wave.Visible = on, on
 		nextRoot.Visible, pace.Visible, boss.Visible, banner.Visible = false, false, false, false
 		if not on then
-			wasBreak, announced = false, 0 -- the next break slides the preview in again
+			wasBreak = false -- the next break slides the preview in again
+			announced, shownAt = 0, -math.huge -- a rejoin never replays the last banner
 			return
 		end
 		statsScale.Scale = if d.scale then math.max(1, d.scale()) else 1 -- the tablet bump
@@ -367,8 +368,11 @@ function DefenceHud.mount(d: any)
 			bannerCard.BackgroundColor3 = hex(if bossWave then tokens.accent else tokens.ink)
 			bannerText.TextColor3 = hex(if bossWave then tokens.ink else tokens.chalk)
 			if d.after then -- drop it once the hold runs out, even with no sync between
+				local at = shownAt
 				d.after(DefenceHud.BANNER_HOLD, function()
-					banner.Visible = DefenceHud.bannerVisible(shownAt, clock())
+					if at == shownAt then -- a later wave or a leave owns the banner now
+						banner.Visible = DefenceHud.bannerVisible(at, clock())
+					end
 				end)
 			end
 		end

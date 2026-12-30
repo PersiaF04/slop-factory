@@ -476,6 +476,14 @@ return function(t)
 			t.expect(label.TextSize >= 14 and label.TextTruncate == roblox.Enum.TextTruncate.AtEnd)
 			hud.render(nil)
 			t.expect(not banner.Visible, "leaving the run drops it")
+			-- Rejoining on a build break inside the old hold shows nothing (#2163 review), and
+			-- the left wave's delayed drop can't raise the banner after a later leave.
+			sync("build", 5)
+			t.expect(not banner.Visible, "a rejoin doesn't replay the last banner")
+			sync("wave", 6)
+			hud.render(nil)
+			pending[#pending - 1]()
+			t.expect(not banner.Visible, "a stale hold callback stays out of it")
 		end
 	)
 end
