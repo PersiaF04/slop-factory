@@ -35,6 +35,36 @@ function DefenceServer.keepsSession(member: boolean, done: boolean, island: bool
 	return member and not done and island
 end
 
+-- The player's run ends as a quit (respawn, death, the HUD's Quit): the guided run torn
+-- down, the shared run's Breeze row dropped (the client's HUD gate closes on that sync,
+-- banners and the tutorial line with it), and the session mark cleared for the plaza HUD.
+function DefenceServer.endRun(player: any, endSolo: (any) -> (), shared: any, session: any)
+	endSolo(player)
+	shared.leave(player)
+	session.leave(player, "defence")
+end
+
+-- Calls fn(player) when their character dies or a new one spawns (the Respawn button
+-- does both): a run never outlives the body that was playing it.
+function DefenceServer.onRespawn(player: any, fn: (any) -> ())
+	local function hook(character: any)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+			or character:WaitForChild("Humanoid", 5)
+		if humanoid then
+			humanoid.Died:Connect(function()
+				fn(player)
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(function(character)
+		fn(player)
+		hook(character)
+	end)
+	if player.Character then
+		task.spawn(hook, player.Character)
+	end
+end
+
 -- The board the run and its stands play on: DefenceRun defaults to the same map.
 local BOARD = DefenceMaps.MAPS.meadow
 
@@ -205,6 +235,12 @@ function DefenceServer.start(ctx: any)
 			end
 		end
 	end
+	local function endRun(player: Player)
+		DefenceServer.endRun(player, endSolo, api, MinigameSession)
+	end
+	for _, player in Players:GetPlayers() do
+		DefenceServer.onRespawn(player, endRun)
+	end
 	-- The pad prompt's join, also GoMinigame's `entered` for "defence" (a Go is already a
 	-- join intent; making the player press the prompt after the move takes two presses).
 	local function joinRun(player: Player)
@@ -291,6 +327,15 @@ function DefenceServer.start(ctx: any)
 			end
 		end
 	)
+	-- The HUD's Quit (playtest, 12-30): the run ends as a respawn ends it, and the player
+	-- walks back onto the hub spawn.
+	ctx.remote("DefenceQuit", {}, function(player, _)
+		endRun(player)
+		local character = player.Character
+		if spawn and character then
+			character:PivotTo(spawn.CFrame + Vector3.new(0, spawn.Size.Y / 2 + 3, 0))
+		end
+	end)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
 		runOf(player).upgrade(player, seq)
 	end)
@@ -330,6 +375,7 @@ function DefenceServer.start(ctx: any)
 		end
 	end)
 	Players.PlayerAdded:Connect(function(player)
+		DefenceServer.onRespawn(player, endRun)
 		push(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)

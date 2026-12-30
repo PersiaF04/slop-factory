@@ -1,13 +1,14 @@
 --!strict
 -- Patchwork Climb's run (#1756 O2): the session bounds and the hud feed for a climb of one
 -- zone's SkyObby course — Step{k} checkpoints in order, the ObbyChest the finish. The run
--- starts on the first step or chest touch and ends on finish, fall-out, walking off the
+-- starts on a Step1 or chest touch and ends on finish, fall-out, walking off the
 -- course's island, or the player dropping. The ObbySync push carries `ObbyStage.Hud` —
 -- every number is the server's; a spec drives it under Lune with fakes.
 local ObbyStage = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.ObbyStage)
 	else require("../shared/ObbyStage")
 local ObbySession = require("./ObbySession") -- the box test the session poll shares (#1927)
+local ObbyWorld = require("./ObbyWorld") -- the course's rim spacing: its checkpoints
 
 local Obby = {}
 
@@ -16,6 +17,9 @@ Obby.ID = "obby" -- the MinigameSession attribute's value (MinigameList's row)
 -- 147 s, 3x the old 49 s; its ~9-stud hops (plus the detour) are no slower than the old ones.
 Obby.PAR_STEP = 7
 Obby.TUTORIAL_PAR = 1.5 -- the guided first climb's easier clock: half as much again
+-- A fall (#1756 playtest) costs a section, not the run: past a rimmed checkpoint, dropping
+-- FALL studs under it puts the climber back on it (a death), however far they fell.
+Obby.FALL = 10
 
 export type Run = {
 	zone: string,
@@ -37,6 +41,9 @@ export type Deps = {
 	stage: (zone: string) -> number, -- the zone's 1-based stage number
 	steps: (zone: string) -> number, -- the course's checkpoint count
 	tutorial: any?, -- shared Tutorials server API: enter/advance
+	-- Step{k}'s top centre, and the move that stands a climber back on it (#1756 playtest)
+	checkpoint: ((zone: string, k: number) -> Vector3?)?,
+	respawn: ((player: Player, at: Vector3) -> ())?,
 	record: ((player: Player, result: any) -> any?)?, -- MinigameStats.record for the card
 	-- The Sky Atlas (#1756 E3): a pending level's params for this climb, and its report
 	-- (AtlasServer.finished) when the climb ends: the chest's time, or a loss.
@@ -80,7 +87,7 @@ function Obby.new(deps: Deps)
 		deps.send(player, { hud = nil, ended = why, result = result, card = card })
 	end
 
-	-- A step or chest touch starts the run if none is live (the first step or the chest).
+	-- A Step1 or chest touch starts the run if none is live.
 	local function begin(player: Player, zone: string): Run
 		local run = runs[player]
 		if run then
@@ -109,13 +116,19 @@ function Obby.new(deps: Deps)
 		return run
 	end
 
-	-- A Step{k} touch: checkpoints count in order only (ObbyStage.reach).
+	-- A Step{k} touch: checkpoints count in order only, up to the course's own count (not
+	-- ObbyStage's 10, which froze the 21-step course's HUD at 10). Only Step1 starts a run:
+	-- the top step sits under the chest, so standing on it after the finish (or any later
+	-- step once a run ended) must not restart the clock at Stage 1, 0:01.
 	function self.step(player: Player, zone: string, k: number)
+		if not runs[player] and k ~= 1 then
+			return
+		end
 		local run = begin(player, zone)
 		if run.zone ~= zone then
 			return -- mid-run on another course: the first course's session stands
 		end
-		if ObbyStage.reach(run.cp, k) then
+		if k == run.cp + 1 and k <= run.of then
 			run.cp = k
 			local event = if k == 1 then "step" elseif k == 2 then "checkpoint" else nil
 			if run.guided and event then
@@ -163,6 +176,14 @@ function Obby.new(deps: Deps)
 			local at, course = deps.at(player), deps.course(run.zone)
 			if not (at and course) then
 				finish(player, run, "dropped")
+				continue
+			end
+			local rim = run.cp - run.cp % ObbyWorld.CHECK_EVERY -- the last rimmed checkpoint
+			local back = if rim > 0 and deps.checkpoint then deps.checkpoint(run.zone, rim) else nil
+			if back and deps.respawn and (at :: Vector3).Y < back.Y - Obby.FALL then
+				run.deaths += 1
+				deps.respawn(player, back)
+				deps.send(player, { hud = hudOf(run, now) })
 				continue
 			end
 			local cf, size = (course :: Model):GetBoundingBox()

@@ -1787,6 +1787,18 @@ if Rules.minigames(Config).obby then
 			return n
 		end,
 		tutorial = tutorials,
+		checkpoint = function(zone, k)
+			local course = courseOf(zone)
+			local step = course and course:FindFirstChild(`Step{k}`)
+			return step and (step :: BasePart).Position
+		end,
+		respawn = function(player, at) -- stand them on the checkpoint, their fall's speed gone
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				(root :: BasePart).AssemblyLinearVelocity = Vector3.zero
+				player.Character:PivotTo(CFrame.new(at + Vector3.new(0, 4, 0)))
+			end
+		end,
 		record = function(player, result)
 			local data = saves.get(player)
 			local card = data and MinigameStats.record(data, result, os.time())
@@ -1814,6 +1826,23 @@ if Rules.minigames(Config).obby then
 		end)
 	end
 	Players.PlayerRemoving:Connect(obby.leave)
+	task.spawn(function() -- timed pads (#1756 playtest): a pad is written only on a change
+		local ObbyBlink, was = require(script.ObbyBlink), {}
+		while true do
+			local now = workspace:GetServerTimeNow()
+			for _, chest in world.chests do
+				for _, k in ObbyBlink.STEPS do
+					local part = chest.Parent:FindFirstChild(`Step{k}`)
+					local state = ObbyBlink.state(k, now)
+					if part and was[part] ~= state then
+						was[part] = state
+						ObbyBlink.apply(part, state)
+					end
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
 	task.spawn(function() -- the run clock and the bounds check, once a second
 		while true do
 			obby.tick()

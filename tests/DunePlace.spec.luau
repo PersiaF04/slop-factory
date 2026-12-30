@@ -90,6 +90,7 @@ local function rig(prep: ((any) -> ())?)
 					end
 					r.quested += if name == "EventQuestSync" then 1 else 0
 					r.wurmed += if name == "WurmSync" then 1 else 0
+					r.wurm = if name == "WurmSync" then kind else r.wurm
 				end,
 			}
 		end,
@@ -193,10 +194,19 @@ return function(t)
 			t.expect(r.released == 1, "leaving releases the save")
 		end
 	)
+	-- Persia's playtest (#1164) read `Mega-Wurm! 0/0 HP`: a join mid-eruption whose DuneReady
+	-- came before its save loaded (the remote drops it) never heard the Wurm's HP.
+	t.test("a join mid-eruption hears the Wurm's HP once its save loads", function()
+		local r = rig() -- joins at 100 s, inside the first eruption (warn 60, length 180)
+		t.expect(Rules.wurm(Rules.eventView(Config, "dune").event, r.now) == "erupt")
+		t.expect(r.wurm and r.wurm.phase == "erupt", "the Wurm's state on join, no DuneReady")
+		t.expect(r.wurm.max > 0 and r.wurm.hp == r.wurm.max, `{r.wurm.hp}/{r.wurm.max} HP`)
+	end)
 	t.test("DuneReady replays the quest rows and the Wurm as it is", function()
 		local r = rig()
+		local wurmed = r.wurmed -- the join's own push (above) comes first
 		r.handlers.DuneReady(r.who, r.data)
-		t.expect(r.quested >= 2 and r.wurmed == 1, `{r.quested} {r.wurmed}`)
+		t.expect(r.quested >= 2 and r.wurmed == wurmed + 1, `{r.quested} {r.wurmed}`)
 	end)
 	t.test("Back to Kite Rush teleports to the live place", function()
 		local r = rig()
@@ -255,6 +265,7 @@ return function(t)
 		local WurmPath = require("../templates/simulator/src/shared/WurmPath")
 		local wurm = Config.events[1].wurm
 		r.now = wurm.every * 50 + 10 -- rumbling: it surfaces in 50 s
+		r.cutscene = nil -- the join at 100 s surfaced the first eruption's Wurm
 		r.dune.poll()
 		local head = WurmPath.head(r.now // wurm.every, r.now)
 		local first = r.dune.world.trail[1]

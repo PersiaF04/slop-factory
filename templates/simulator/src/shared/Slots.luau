@@ -174,6 +174,11 @@ stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warn
 local defenceTutor = slot(0.4, 0.06, 0.5, 0.805, 0.5, 1, 28)
 -- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
 local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
+-- Quit (playtest, 12-30): top-left under the strip, clear of the thumbstick and jump; the
+-- confirm card centres over the board until Quit or Stay (44 px+ on the 390 px phone).
+local defenceQuit = slot(0.12, 0.15, 0.01, 0.03, 0, 0, 4) -- "Quit"
+defenceQuit.tap = true
+local defenceQuitAsk = slot(0.44, 0.38, 0.5, 0.45, 0.5, 0.5, 15) -- "Leave this run?"
 for _, s in
 	{
 		defenceWave,
@@ -184,6 +189,8 @@ for _, s in
 		defenceBanner,
 		defenceTutor,
 		defencePlace,
+		defenceQuit,
+		defenceQuitAsk,
 	}
 do
 	s.overlay, s.group, s.defence = true, "front", true
@@ -360,6 +367,8 @@ return {
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	defencePlace = defencePlace,
+	defenceQuit = defenceQuit,
+	defenceQuitAsk = defenceQuitAsk,
 	defenceUpgrade = defenceUpgrade,
 	mgReply = mgReply,
 	mgResult = mgResult,

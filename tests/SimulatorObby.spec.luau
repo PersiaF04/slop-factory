@@ -1,5 +1,5 @@
 -- Obby (#1756 O2): session bounds and the hud feed over a zone's Step course — enter on
--- the first step or chest, checkpoints in order, the chest finishes, fall-out, walking
+-- Step1 or the chest, checkpoints in order, the chest finishes, fall-out, walking
 -- off or dropping leaves; every hud number is the server's.
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
@@ -54,6 +54,12 @@ local function rig()
 			return ObbyWorld.STEPS -- the built course's checkpoint count (21 since #1756 O3)
 		end,
 		tutorial = tutorial,
+		checkpoint = function(_, k) -- Step{k} climbs 2 studs a step from y 32
+			return roblox.Vector3.new(0, 30 + 2 * k, 0)
+		end,
+		respawn = function(_, at)
+			s.respawned = at
+		end,
 		record = function(_, result)
 			s.records += 1
 			return { id = "obby", stars = result.stars }
@@ -154,6 +160,49 @@ return function(t)
 		s.at = roblox.Vector3.new(0, 50 - 20 - ObbySession.RISE - 1, 0)
 		s.obby.tick()
 		t.expect(not s.tutorial.active("bo" :: any, "obby"), "guided fall hides the overlay")
+	end)
+
+	t.test("every one of the course's 21 checkpoints counts, not ObbyStage's 10", function()
+		local s = rig()
+		for k = 1, ObbyWorld.STEPS do
+			s.obby.step("ana" :: any, "meadow", k)
+		end
+		t.expect(s.sent[#s.sent].hud.checkpoint == ObbyWorld.STEPS, "21 of 21")
+	end)
+
+	t.test("a fall past a rimmed checkpoint costs the section, not the run", function()
+		local s = rig()
+		for k = 1, 5 do
+			s.obby.step("ana" :: any, "meadow", k)
+		end
+		s.at = roblox.Vector3.new(0, 36 - Obby.FALL + 1, 0) -- a hop back, not a fall
+		s.obby.tick()
+		t.expect(s.respawned == nil, "no respawn for a step down")
+		s.at = roblox.Vector3.new(0, 36 - Obby.FALL - 1, 0) -- under Step3, the last rim
+		s.obby.tick()
+		local hud = s.sent[#s.sent].hud
+		t.expect(s.respawned == roblox.Vector3.new(0, 36, 0), "back on Step3")
+		t.expect(s.attr.ana == "obby" and hud and hud.deaths == 1, "the run stands, one death")
+		t.expect(hud.checkpoint == 5 and hud.time == 0, "progress and clock kept")
+		s.at = roblox.Vector3.new(0, 5, 0) -- even under the course floor
+		s.obby.tick()
+		t.expect(s.attr.ana == "obby" and s.sent[#s.sent].hud.deaths == 2, "still respawns")
+	end)
+
+	t.test("the pad under the chest never restarts a finished run", function()
+		local s = rig()
+		s.obby.step("ana" :: any, "meadow", 1)
+		s.obby.step("ana" :: any, "meadow", 2)
+		s.now += 40
+		s.obby.chest("ana" :: any, "meadow")
+		local pushes = #s.sent
+		s.now += 1
+		s.obby.step("ana" :: any, "meadow", ObbyWorld.STEPS) -- the top step, under the chest
+		s.obby.step("ana" :: any, "meadow", 2) -- nor any later step once the run is over
+		s.obby.tick()
+		t.expect(s.attr.ana == nil and #s.sent == pushes, "no new run, no 0:01 hud")
+		s.obby.step("ana" :: any, "meadow", 1)
+		t.expect(s.attr.ana == "obby" and s.sent[#s.sent].hud.time == 0, "Step1 is the start")
 	end)
 
 	t.test("a chest without a run enters and finishes in one touch", function()

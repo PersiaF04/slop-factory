@@ -98,6 +98,26 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return session.inRun()
 		end,
 	})
+	-- Quit (playtest, 12-30): the chip and its confirm; the server ends the run and walks
+	-- the player back to the hub, the next sync closes the rest of the HUD.
+	local quitRemote: RemoteEvent = remotes:WaitForChild("DefenceQuit") :: RemoteEvent
+	local quit = require(script.Parent.ui.DefenceQuit).mount({
+		rbx = env.rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		phone = Device.read().smallScreen,
+		Fit = Fit,
+		slots = { button = Slots.defenceQuit, confirm = Slots.defenceQuitAsk },
+		layer = env.layers.get("Game"),
+		text = Defence.TEXT.quit,
+		tap = function(button: any, fn: () -> ())
+			button.Activated:Connect(fn)
+		end,
+		quit = function()
+			quitRemote:FireServer()
+			session.reset()
+		end,
+	})
 	-- The tutorial overlay (redesign brief, 12-28): DefenceSync's `step` picks a line and
 	-- an arrow at the real control — a build pad (world, projected), the tray, or the GO.
 	local arena: Instance? = nil
@@ -336,6 +356,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		drones.render(state)
 		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
+		quit.render(session.inRun())
 		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
 		renderSheet(state)
 	end)
@@ -345,9 +366,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		hud.render(nil)
 		tutor.render(nil)
 		sheet.render(nil)
+		quit.render(false)
 	end)
 	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot, openTower) -- the pad/tray flow
-	require(script.Parent.DefenceCamera).mount(me, workspaceRoot) -- the run's board shot
+	require(script.Parent.DefencePrompts).mount(me, workspaceRoot, arenaModel) -- off-board prompts yield
 	return hud
 end
 
