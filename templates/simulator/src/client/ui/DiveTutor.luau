@@ -68,6 +68,7 @@ function DiveTutor.mount(d: any)
 		card.play({
 			id = "dive",
 			outcome = if payload.landed then "win" else "lose",
+			grade = d.text.grade[payload.grade], -- the server's flare grade, rendered
 			score = payload.score or 0,
 			rewards = { { currency = d.currency, amount = payload.breeze or 0 } },
 		}, {

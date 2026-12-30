@@ -105,7 +105,8 @@ function ResultCard.mount(d: any)
 		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
 	}, body)
 	local outcome = label(body, 1, { Name = "Outcome", Size = UDim2.new(1, 0, 0, 32) }, "heading")
-	local starRow = row(body, 2, 64)
+	local grade = label(body, 2, { Name = "Grade", Visible = false, Size = UDim2.new(1, 0, 0, 20) })
+	local starRow = row(body, 3, 64)
 	starRow.Name = "Stars"
 	local stars = {}
 	local starPx = if d.phone then 44 else 56
@@ -117,7 +118,7 @@ function ResultCard.mount(d: any)
 		}, "heading")
 		stars[i].TextSize = starPx
 	end
-	local scoreRow = row(body, 3, if d.phone then 48 else 56)
+	local scoreRow = row(body, 4, if d.phone then 48 else 56)
 	scoreRow.Name = "ScoreRow"
 	local score = label(scoreRow, 1, { Name = "Score", Size = UDim2.fromScale(0.55, 1) }, "number")
 	score.TextSize = if d.phone then 36 else 48 -- second-biggest after the stars
@@ -137,7 +138,7 @@ function ResultCard.mount(d: any)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = rbx.Enum.AutomaticSize.Y,
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 	}, body)
 	new("UIListLayout", {
 		FillDirection = rbx.Enum.FillDirection.Vertical,
@@ -153,9 +154,9 @@ function ResultCard.mount(d: any)
 			{ Name = `Reward{i}`, Visible = false, Size = UDim2.new(1, 0, 0, 20) }
 		)
 	end
-	local xp = label(body, 5, { Name = "Xp", Size = UDim2.new(1, 0, 0, 22) })
-	local rank = label(body, 6, { Name = "Rank", Visible = false, Size = UDim2.new(1, 0, 0, 20) })
-	local buttons = row(body, 7, 56)
+	local xp = label(body, 6, { Name = "Xp", Size = UDim2.new(1, 0, 0, 22) })
+	local rank = label(body, 7, { Name = "Rank", Visible = false, Size = UDim2.new(1, 0, 0, 20) })
+	local buttons = row(body, 8, 56)
 	buttons.Name = "Buttons"
 	local again = chip(buttons, 1, "accent")
 	again.Name = "Again"
@@ -166,18 +167,19 @@ function ResultCard.mount(d: any)
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, leave)
 
 	-- Landscape lays the same rows out as two columns: stars + score left, the rest right.
-	local split = row(body, 8, 0)
+	local split = row(body, 9, 0)
 	split.Name, split.Size = "Split", UDim2.fromScale(1, 1)
 	local left, right = col(split, 1, "Left"), col(split, 2, "Right")
 	local function lay(land: boolean)
 		split.Parent = land and body or nil
 		if land then
-			outcome.Parent, starRow.Parent, scoreRow.Parent = left, left, left
-			outcome.LayoutOrder, starRow.LayoutOrder, scoreRow.LayoutOrder = 1, 2, 3
+			for i, el in { outcome, grade, starRow, scoreRow } do
+				el.Parent, el.LayoutOrder = left, i
+			end
 			rewards.Parent, xp.Parent, rank.Parent, buttons.Parent = right, right, right, right
 			rewards.LayoutOrder, xp.LayoutOrder, rank.LayoutOrder, buttons.LayoutOrder = 1, 2, 3, 4
 		else
-			for i, el in { outcome, starRow, scoreRow, rewards, xp, rank, buttons } do
+			for i, el in { outcome, grade, starRow, scoreRow, rewards, xp, rank, buttons } do
 				el.Parent, el.LayoutOrder = body, i
 			end
 		end
@@ -185,9 +187,9 @@ function ResultCard.mount(d: any)
 	lay(d.landscape == true)
 	-- The slot-sized card leaves empty bands; it hugs the packed rows instead
 	-- (74 px = the paper panel's header and bottom inset).
-	local packed = 32 + 64 + (if d.phone then 48 else 56) + 68 + 22 + 20 + 56 + 6 * 8
+	local packed = 32 + 20 + 64 + (if d.phone then 48 else 56) + 68 + 22 + 20 + 56 + 7 * 8
 	if d.landscape then
-		packed = math.max(32 + 64 + 48 + 2 * 8, 68 + 22 + 20 + 56 + 3 * 8)
+		packed = math.max(32 + 20 + 64 + 48 + 3 * 8, 68 + 22 + 20 + 56 + 3 * 8)
 	end
 	card.Size = UDim2.new(card.Size.X.Scale, 0, 0, 74 + packed) -- device-check: ignore (hugs the packed px rows inside the slot's scale width)
 
@@ -208,6 +210,10 @@ function ResultCard.mount(d: any)
 	function api.play(result: any, intent: any)
 		send.again, send.leave = intent.again, intent.leave
 		outcome.Text = text[result.outcome] or text.done
+		grade.Visible = result.grade ~= nil -- a game's grade line (the dive's flare grade)
+		if result.grade then
+			grade.Text = result.grade
+		end
 		stamp.Visible = result.newBest == true
 		score.Text = d.fmt(0)
 		xp.Text = string.format(text.xp, result.level or 1, d.fmt(result.xp or 0))

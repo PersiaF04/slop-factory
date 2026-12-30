@@ -179,6 +179,18 @@ return function(t)
 			"stamp and rank hidden"
 		)
 		t.expect(not r.find("Reward1").Visible and #r.gained == 0, "no chips, no flight")
+		t.expect(not r.find("Grade").Visible, "no grade line either")
+	end)
+	t.test("a game's grade line renders under the outcome", function()
+		local r = rig(true)
+		local res = table.clone(RESULT)
+		res.grade = "Perfect flare!" -- the dive's flare grade, rendered by DiveTutor
+		r.card.play(res, { again = function() end, leave = function() end })
+		t.expect(
+			r.find("Grade").Visible and r.find("Grade").Text == "Perfect flare!",
+			"the grade line"
+		)
+		t.expect(r.find("Outcome").Text == "Victory!", "the outcome still shows")
 	end)
 	t.test("landscape splits stars + score left, the rest right", function()
 		local r = rig(true, { landscape = true })

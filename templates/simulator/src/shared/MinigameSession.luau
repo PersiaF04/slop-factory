@@ -28,6 +28,7 @@ export type Result = {
 	level: number,
 	rank: number?,
 	card: boolean?,
+	grade: string?, -- a game's own grade line (the dive's flare grade), already rendered
 }
 
 MinigameSession.PHASES = table.freeze({ "closed", "lobby", "intro", "tutorial", "play", "result" })
