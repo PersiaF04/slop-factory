@@ -2148,11 +2148,9 @@ end)
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local petsHeading = heading(petsPanel, 0, HUD_TEXT.equipHint)
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
-local petPreview = section(petsPanel, 1)
-local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
+local petPreview, pets = section(petsPanel, 1), section(petsPanel, 3) -- tools strip: order 2
 grid(pets)
-local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 4)
+local items, trade, seenSync, trading = {}, nil, false, section(petsPanel, 4)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -2178,31 +2176,30 @@ local function refreshPets()
 	end
 	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
 	-- #1141: floating CritterCells — dupes counted per critter id, breath via windSways.pets.
-	-- Function-local require: keeps CritterCell off the chunk's 200-register budget (#1157).
-	local CritterCell = require(script.ui.CritterCell)
+	local CritterCell = require(script.ui.CritterCell) -- function-local: off the register budget (#1157)
 	local cellEnv = {
 		rbx = env.rbx,
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = Device.read().smallScreen,
 		countText = Rules.HUD_TEXT.copies,
 		cue = env.rarityCue,
+		shine = env.idle.shine, -- a soft sweep over each cell's rarity frame (#1756)
+		motion = motion,
 	}
 	local copies: { [string]: number } = {}
 	for _, item in items do
 		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	table.clear(windSways.pets)
-	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
+	-- The tools strip's sort and filters order the grid (#1209).
 	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
 	require(script.ui.CritterShelfBar).refresh(items)
 	require(script.ui.CritterPick).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
-	-- attribute so it survives re-syncs without spending a chunk local. First equipped
-	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
-	-- per cell would blow the single-viewport budget).
+	-- attribute so it survives re-syncs. First equipped (else first owned) is the default
+	-- pick; cells keep the static thumbnail (one ViewportFrame is the whole budget).
 	local petStore = ReplicatedStorage:FindFirstChild("PetMeshes")
-	local orbitSway: ((number, number) -> ())?
-	local previewView: any = nil -- the leased ViewportFrame (env.fx returns it to the pool)
+	local orbitSway: ((number, number) -> ())?, previewView: any -- the fx pool's lease
 	local function renderPreview()
 		if orbitSway then -- the old viewport is gone: stop driving its camera
 			local i = table.find(windSways.pets, orbitSway)
@@ -2284,38 +2281,40 @@ local function refreshPets()
 		}, petPreview)
 	end
 	renderPreview()
+	-- ui/CritterEquip (#1756): a tap sends one remote — Equip, or TradeOffer mid-trade.
+	local equipTap = require(script.ui.CritterEquip).tapper({
+		pick = require(script.ui.CritterPick).tap,
+		trading = function()
+			return trade
+		end,
+		offer = Rules.toggleOffer,
+		fire = function(name: string, ...)
+			(remotes :: any)[name]:FireServer(...)
+		end,
+		select = function(uid: string)
+			pets:SetAttribute("SelectedUid", uid)
+			renderPreview()
+		end,
+	})
 	for uid, item in items do
 		if not shelfOrder[uid] then
 			continue -- filtered out by the tools strip
 		end
-		local offered = trade and table.find(trade.mine, uid)
-		local name = Rules.petName(Config, item.id)
-		local pet = Rules.pet(Config, item.id)
+		local name, pet = Rules.petName(Config, item.id), Rules.pet(Config, item.id)
 		local hex = if pet
 			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
 			else HUE.pets
-		local tag = if offered
+		local tag = if trade and table.find(trade.mine, uid)
 			then "Offered"
 			elseif item.equipped then "Equipped"
 			else (pet and pet.rarity or "")
 		local cell, sway = CritterCell.new(cellEnv, {
 			name = name,
-			tag = { hex = hex, word = tag, rarity = pet and pet.rarity },
+			tag = { hex = hex, word = tag, rarity = pet and pet.rarity, frame = true },
 			equipped = item.equipped,
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
-			onTap = function()
-				if not trade and require(script.ui.CritterPick).tap(uid) then
-					return -- select mode (#1209): the tap picks, it never equips
-				end
-				pets:SetAttribute("SelectedUid", uid)
-				renderPreview()
-				if not trade then
-					remotes.Equip:FireServer(uid, not item.equipped)
-					return
-				end
-				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-			end,
+			onTap = equipTap(uid, item), -- one remote per tap (ui/CritterEquip, #1756)
 		})
 		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
 		require(script.ui.CritterPick).decorate(cell, uid, item)
