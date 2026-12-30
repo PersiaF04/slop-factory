@@ -556,6 +556,7 @@ local SPECS = {
 	QuestLine = require("./QuestLine.spec"),
 	RetentionGoals = require("./RetentionGoals.spec"),
 	UiGiftShelf = require("./UiGiftShelf.spec"),
+	UiGiftTimeline = require("./UiGiftTimeline.spec"),
 	UiQuestLine = require("./UiQuestLine.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiStage = require("./UiStage.spec"),
