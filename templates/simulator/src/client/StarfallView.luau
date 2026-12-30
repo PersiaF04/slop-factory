@@ -17,9 +17,11 @@
 local StarfallView = {}
 
 StarfallView.ID = "catch" -- the hub's minigame id (StarfallRound.ID)
-StarfallView.HIGH = 40 -- StarfallRound.HIGH
+StarfallView.HIGH = 56 -- StarfallRound.HIGH
 StarfallView.REACH = 4 -- StarfallRound.REACH (StarfallDrops.REACH keeps the ring's size)
-StarfallView.LIVE = 24 -- most drops drawn at once
+-- Most drops drawn at once: a pattern drops Starfall.SCALE^2 as many over the bigger bowl, and
+-- an undrawn drop can't be caught, so this covers a round's peak (the spec checks seeds).
+StarfallView.LIVE = 64
 StarfallView.RING = 1 -- seconds before landing the telegraph ring shows
 StarfallView.PARK = { 0, -400, 0 }
 
@@ -35,6 +37,7 @@ export type Deps = {
 	claim: (i: number) -> (), -- fires MinigameCatch:FireServer(i); once per drop
 	meshes: any?, -- ReplicatedStorage.StarfallMeshes: the Blender bodies (#1873), else part looks
 	tokens: any?, -- Theme.base: each kind's ring and glow tone
+	lite: (() -> boolean)?, -- Effects: Lite (Motion.lite): new bodies skip their glow
 	fx: any?, -- FxPool: sparkle bursts on lease, fx.pop on a catch (optional)
 	bulkMove: (parts: { any }, cframes: { any }) -> (), -- workspace.BulkMoveTo
 }
@@ -74,7 +77,7 @@ function StarfallView.mount(deps: Deps)
 		local stash = free[d.kind]
 		local body = stash and table.remove(stash)
 		if not body then
-			body = build(d.kind, rbx, deps.meshes, deps.tokens)
+			body = build(d.kind, rbx, deps.meshes, deps.tokens, deps.lite and deps.lite())
 			body.model.Parent = deps.parent
 		end
 		if body.sparkle and deps.fx then
@@ -92,6 +95,10 @@ function StarfallView.mount(deps: Deps)
 	end
 
 	local api = {}
+	local function schedule(state: any): { any }
+		local make = if state.guided then S.guided else S.round
+		return make(state.seed)
+	end
 
 	-- A Sync payload for this minigame (or nil to park): intro arms t0 from its `left`
 	-- countdown; a play Sync carrying `seed` fires at t0, so it arms on its own time.
@@ -101,16 +108,29 @@ function StarfallView.mount(deps: Deps)
 			return
 		end
 		if state.phase == "intro" and state.seed then
-			t0, drops, taken = deps.now() + (state.left or 3), S.round(state.seed), {}
+			t0, drops, taken = deps.now() + (state.left or 3), schedule(state), {}
 		elseif state.phase == "play" then
 			if state.seed and t0 == nil then
-				t0, drops, taken = deps.now(), S.round(state.seed), {}
+				t0, drops, taken = deps.now(), schedule(state), {}
 			end -- a play Sync without a seed is a HUD push: keep drawing
 		else
 			parkAll() -- result or anything past play: the round's over
 		end
 	end
 
+	-- The next unclaimed drop's landing point in world space; the tutor rings it.
+	function api.nextTarget(): any?
+		if t0 == nil then
+			return nil
+		end
+		local now = deps.now()
+		for i, d in drops do
+			if not taken[i] and now - (t0 :: number) - d.at < S.FALL + 0.3 then
+				return (deps.bowl() * rbx.CFrame.new(d.x, 0.1, d.z)).Position
+			end
+		end
+		return nil
+	end
 	-- Once a frame: place each due drop under the bowl, telegraph its landing, and claim
 	-- any the local root reaches (once each). The clock dep bends this with hit-stop.
 	-- A cylinder's flat axis is X, so the ring needs a quarter turn to lie on the floor.

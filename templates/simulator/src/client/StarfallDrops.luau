@@ -49,8 +49,15 @@ StarfallDrops.TONE = table.freeze({ star = "paper", gold = "premium", shard = "c
 
 -- One pooled body: the kind's mesh from `meshes` (the StarfallMeshes folder) with a soft glow,
 -- or the part look when there's no mesh (Lune specs, a place without the folder); a flat ring
--- under it in the kind's tone; a sparkle on gold. `tokens` is Theme.base.
-function StarfallDrops.build(kind: string, rbx: any, meshes: any?, tokens: any?): Body
+-- under it in the kind's tone; a sparkle on gold. `tokens` is Theme.base. Under `lite`
+-- (Effects: Lite) the mesh goes without its glow: a full round draws up to StarfallView.LIVE.
+function StarfallDrops.build(
+	kind: string,
+	rbx: any,
+	meshes: any?,
+	tokens: any?,
+	lite: boolean?
+): Body
 	local model = rbx.Instance.new("Model")
 	model.Name = `Drop_{kind}`
 	local v, parts = rbx.Vector3.new, {}
@@ -59,8 +66,10 @@ function StarfallDrops.build(kind: string, rbx: any, meshes: any?, tokens: any?)
 	if source then
 		local part = source:FindFirstChildWhichIsA("MeshPart"):Clone()
 		part.Parent = model
-		local glow = rbx.Instance.new("PointLight")
-		glow.Color, glow.Range, glow.Brightness, glow.Parent = tone, 10, 1.4, part
+		if not lite then
+			local glow = rbx.Instance.new("PointLight")
+			glow.Color, glow.Range, glow.Brightness, glow.Parent = tone, 10, 1.4, part
+		end
 		table.insert(parts, { part = part, offset = rbx.CFrame.new() })
 	end
 	local specs: { { any } } = if source then {} else LOOK[kind]

@@ -63,7 +63,8 @@ return function(t)
 			{
 				"templates/simulator/src/client/KiteWorld.luau",
 				"templates/simulator/src/client/WindMotes.luau",
-				"templates/simulator/src/client/init.client.luau",
+				-- The gust ribbon's frame-rate read moved here from init (#1756 split).
+				"templates/simulator/src/client/GustView.luau",
 			}
 		do
 			local source = fs.readFile(path)

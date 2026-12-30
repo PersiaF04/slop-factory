@@ -1,18 +1,27 @@
 --!strict
 -- The Starfall Bowl in the world (#1807 cutover): clones the Blender arena (StarfallArena/Bowl,
--- every mesh non-colliding) to a spot in the sky and gives it plain collision: the quilt floor,
--- a ring of slope blocks up to the cushion wall, and an invisible wall ring that keeps players
--- in. Four vent columns (named StarfallVent, `Top` attribute) carry players up for the gold
--- stars, and a CatchSpawn marker stands on the moon gate's pad. Pure over `rbx` for specs.
+-- every mesh non-colliding) to a spot in the sky, scales it SCALE times (#1756 upscale) and
+-- gives it plain collision: the quilt floor, a ring of slope blocks up to the cushion wall, and
+-- an invisible wall ring that keeps players in. Eight vent columns in two rings (named
+-- StarfallVent, `Top` attribute) carry players up for the gold stars, and a CatchSpawn marker
+-- stands on the moon gate's pad. Pure over `rbx` for specs.
 local StarfallArena = {}
 
+-- Linear scale over the Blender bowl (built at 1 stud = 1 m): 2x is 4x the floor's area.
+-- Starfall.SCALE mirrors it (the shared rules can't require a server module; the spec checks).
+StarfallArena.SCALE = 2
+local K = StarfallArena.SCALE
 StarfallArena.AT = { 0, 400, 2000 } -- the bowl floor's centre, clear sky east of the islands
-StarfallArena.FLOOR = 43 -- studs: the floor disc's radius (Starfall.RADIUS is 40)
-StarfallArena.SLOPE = { from = 42, to = 48, rise = 3 } -- grass rising to the cushion wall
-StarfallArena.WALL = { r = 50, height = 16 } -- the invisible ring behind the cushions
+StarfallArena.FLOOR = 43 * K -- studs: the floor disc's radius (Starfall.RADIUS is 40 * SCALE)
+StarfallArena.SLOPE = { from = 42 * K, to = 48 * K, rise = 3 * K } -- grass up to the cushions
+StarfallArena.WALL = { r = 50 * K, height = 16 * K } -- the invisible ring behind the cushions
 StarfallArena.SEGMENTS = 24
-StarfallArena.VENTS = { r = 30, top = 34, radius = 4 } -- four updrafts, at 45 degrees
-StarfallArena.SPAWN = { 0, 1, -38 } -- on the floor just inside the moon gate, facing in
+-- Updrafts: the Blender four at 45 degrees (r 30 * K) and four more clones of them between,
+-- halfway in. Top 48 (34 before): a glide falls 7 studs/s (StarfallLift.GLIDE) to the gold
+-- star's 6 studs, so 6 s at a 16 studs/s run carries 96 studs, past the ~50 from any floor
+-- point to its nearest vent. Drops start above it (StarfallRound.HIGH 56).
+StarfallArena.VENTS = { r = 30 * K, inner = 15 * K, top = 48, radius = 4 * K }
+StarfallArena.SPAWN = { 0, 1, -38 * K } -- on the floor just inside the moon gate, facing in
 StarfallArena.FALLEN = -20 -- studs under the floor: a player this low is put back on the spawn
 
 -- Whether a bowl-space position has fallen off the island (and needs putting back).
@@ -37,6 +46,7 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 	-- is its bounding box's centre and the meshes land 19 studs above their collision.
 	bowl.WorldPivot = rbx.CFrame.new()
 	bowl:PivotTo(at)
+	bowl:ScaleTo(K) -- about the pivot: the floor's centre stays at AT
 	local hit = rbx.Instance.new("Folder")
 	hit.Name, hit.Parent = "Collision", bowl
 	local function block(name: string, size: any, there: any, shape: any?): any
@@ -75,13 +85,18 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 	end
 	local vents = rbx.Instance.new("Folder")
 	vents.Name, vents.Parent = "Vents", bowl
-	local ve = StarfallArena.VENTS
-	for k = 0, 3 do
-		local a = math.pi / 4 + k * math.pi / 2
+	local ve, mesh = StarfallArena.VENTS, bowl:FindFirstChild("Vent0")
+	for k = 0, 7 do
+		local a, r = k * math.pi / 4, if k % 2 == 1 then ve.r else ve.inner
+		local x, z = math.cos(a) * r, -math.sin(a) * r
+		if k % 2 == 0 and mesh then -- the inner ring: clones of the (scaled) Blender vent
+			local copy = mesh:Clone()
+			copy.Name, copy.CFrame, copy.Parent = `Vent{4 + k // 2}`, at * cf(x, 0.75 * K, z), bowl
+		end
 		local col = block(
 			"StarfallVent",
 			v(ve.top, ve.radius * 2, ve.radius * 2),
-			cf(math.cos(a) * ve.r, ve.top / 2, -math.sin(a) * ve.r) * ang(0, 0, math.pi / 2),
+			cf(x, ve.top / 2, z) * ang(0, 0, math.pi / 2),
 			rbx.Enum.PartType.Cylinder
 		)
 		col.CanCollide, col.CanTouch, col.Parent = false, false, vents
