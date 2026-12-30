@@ -2,6 +2,8 @@
 -- The hub quest notice board (#1180): paper tabs, a refresh timer with a drawn clock, and a
 -- kraft board of pinned QuestNotes pooled by slot. A tapped Claim waits as pending (reopening
 -- after PENDING s); the stamp plays only once the server's sync shows the claim.
+-- Phone-first (#1756): notes pin under "Ready to claim" / "In progress" / "Done" headers
+-- (shared/QuestBoard.sections keeps slate order inside each).
 -- o: parent, order, tabs, onTab, claim, claimed, goal, badge, timer; show(tab, rows, counts).
 local PaperKit = require("./PaperKit")
 local QuestNote = require("./QuestNote")
@@ -69,6 +71,18 @@ function QuestBoard.new(deps: any, o: any)
 	pad.PaddingTop, pad.PaddingBottom = r.UDim.new(0, 18), r.UDim.new(0, 14)
 	pad.PaddingLeft, pad.PaddingRight, pad.Parent = r.UDim.new(0, 12), r.UDim.new(0, 12), cork
 	stack(cork, false, 18)
+	-- Section headers on the cork (#1756), labelled with each group's count.
+	local words, heads = deps.text, {}
+	local LABEL = { ready = words.secReady, active = words.secActive, done = words.claimed }
+	for _, id in Notes.SECTIONS do
+		local h = k.box(cork)
+		h.Name, h.Visible = "QuestSection", false
+		h.Size = UDim2.new(1, 0, 0, 30)
+		local l = k.label(h, "label", T.textOn(K, "kraft"))
+		l.Size, l.TextXAlignment = UDim2.new(1, 0, 1, 0), r.Enum.TextXAlignment.Left
+		k.at(l, 0, 0.5, 0, 0, 0.5, 0)
+		heads[id] = { row = h, label = l, text = LABEL[id] }
+	end
 	local pool: { any } = {}
 	local function ask(n: any)
 		pending[n.id] = true
@@ -85,20 +99,34 @@ function QuestBoard.new(deps: any, o: any)
 		current, lastRows, lastCounts = tab, rows, counts or {}
 		local notes = Notes.notes(rows, pending)
 		local stamps = if lastTab == tab then Notes.stamped(last, notes) else {}
-		shown = notes
-		for i, n in notes do
-			pool[i] = pool[i] or QuestNote.new(deps, { onClaim = ask })
-			pool[i].frame.LayoutOrder, pool[i].frame.Parent = i, cork
-			pool[i].frame.Visible = true
-			pool[i].set(n, o.goal(n), o.badge(n))
-			if table.find(stamps, n.id) then
-				pending[n.id] = nil
-				pool[i].stamp()
-				o.claimed(pool[i].frame, n)
+		local order, seen = 0, {}
+		shown = {}
+		for _, sec in Notes.sections(notes) do -- headers split ready / active / done
+			order += 1
+			local h = heads[sec.id]
+			h.row.LayoutOrder, h.row.Visible = order, true
+			h.label.Text = `{h.text} ({#sec.notes})`
+			seen[sec.id] = true
+			for _, n in sec.notes do
+				order += 1
+				local i = #shown + 1
+				shown[i] = n
+				pool[i] = pool[i] or QuestNote.new(deps, { onClaim = ask })
+				pool[i].frame.LayoutOrder, pool[i].frame.Parent = order, cork
+				pool[i].frame.Visible = true
+				pool[i].set(n, o.goal(n), o.badge(n))
+				if table.find(stamps, n.id) then
+					pending[n.id] = nil
+					pool[i].stamp()
+					o.claimed(pool[i].frame, n)
+				end
 			end
 		end
-		for i = #notes + 1, #pool do
+		for i = #shown + 1, #pool do
 			pool[i].frame.Visible = false
+		end
+		for id, h in heads do -- a slate with no claimed picks hides the Done header
+			h.row.Visible = seen[id] == true
 		end
 		last, lastTab = notes, tab
 		for id, t in tabs do

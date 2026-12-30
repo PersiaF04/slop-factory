@@ -320,6 +320,7 @@ local SPECS = {
 	UiCritterPlate = require("./UiCritterPlate.spec"),
 	UiQuestNote = require("./UiQuestNote.spec"),
 	UiQuestBoard = require("./UiQuestBoard.spec"),
+	UiQuestPanel = require("./UiQuestPanel.spec"),
 	Race = require("./Race.spec"),
 	RaceHud = require("./RaceHud.spec"),
 	RaceView = require("./RaceView.spec"),
