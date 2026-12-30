@@ -641,6 +641,7 @@ local SPECS = {
 	ZoneWorld = require("./ZoneWorld.spec"),
 	MapView = require("./MapView.spec"),
 	Idempotency = require("./Idempotency.spec"),
+	TickBench = require("./TickBench.spec"),
 }
 
 local passed, failed = 0, 0
