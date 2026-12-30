@@ -37,9 +37,8 @@ function TrioCard.new(d: any)
 		return l
 	end
 	local root = mk("Frame", d.parent, "TrioCard")
-	root.Size, root.AutomaticSize, root.BackgroundColor3 =
-		U2.fromScale(1, 0), Enum.AutomaticSize.Y, hex(tok.paper)
-	root.Visible = false -- hidden until the server's first view (sync)
+	root.Size, root.AutomaticSize, root.BackgroundColor3, root.Visible = -- hidden till sync
+		U2.fromScale(1, 0), Enum.AutomaticSize.Y, hex(tok.paper), false
 	box(root, Theme.radius.large, Theme.stroke.regular)
 	local rl = mk("UIListLayout", root)
 	rl.Padding, rl.SortOrder = UDim.new(0, 6), Enum.SortOrder.LayoutOrder
