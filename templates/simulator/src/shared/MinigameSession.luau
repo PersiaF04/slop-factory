@@ -27,6 +27,7 @@ export type Result = {
 	xp: number,
 	level: number,
 	rank: number?,
+	card: boolean?,
 }
 
 MinigameSession.PHASES = table.freeze({ "closed", "lobby", "intro", "tutorial", "play", "result" })

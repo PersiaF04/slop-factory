@@ -14,6 +14,19 @@ local function make()
 		[c] = { x = 5, y = 0, z = 0 },
 	}
 	local paid, sent, players = {}, {}, { a, b, c }
+	local events, results = {}, {}
+	local hub = {
+		begin = function()
+			return true
+		end,
+		finish = function(player, id, result)
+			player.InGame = id -- the result session stays open until a card action
+			table.insert(results, { id = id, result = result })
+		end,
+		game = function(player)
+			return player.InGame
+		end,
+	}
 	local tangle = Tangle.new(SPEC, TangleDuel, {
 		players = function()
 			return players
@@ -30,8 +43,17 @@ local function make()
 		publish = function(player, state)
 			table.insert(sent, { player = player, state = state })
 		end,
+		enter = function(player)
+			return player.First == true
+		end,
+		advance = function(_, event)
+			table.insert(events, event)
+		end,
+		hub = function()
+			return hub
+		end,
 	})
-	return tangle, a, b, c, paid, sent
+	return tangle, a, b, c, paid, sent, events, results
 end
 
 return function(t)
@@ -66,14 +88,33 @@ return function(t)
 		t.expect(select(2, tangle.tap(b, 40.25)) == "not tangled", "b is free again")
 	end)
 
+	t.test("a first tangle is the guided Gale Moth duel and finishes on the hub", function()
+		local tangle, a, b, _, _, sent, events, results = make()
+		a.First, b.First = true, true
+		tangle.tick(0) -- crossing another kite locks the first run into the guided duel
+		t.expect(sent[1].state.period == 2.5 and sent[2].state.period == 2.5, "two slower bots")
+		b.First = false -- Ben's own bot is proven; keep him out of Ada's finish
+		tangle.leave(b)
+		t.expect(tangle.tap(a, 0.625) == true, "centre before the first server tick")
+		tangle.tick(3.1) -- a guided duel shows its last coach step until the window closes
+		tangle.tick(31) -- the result session is open; nobody in a session tangles
+		t.expect(table.concat(events, ",") == "swing,tap,finish", "coach events in order")
+		local r = results[1].result
+		t.expect(r.score == 100 and r.outcome == "win", "guided result")
+		t.expect(#r.rewards == 0 and #sent == 7, "no farm, no session pair")
+	end)
 	t.test(
 		"the client's duel bar draws the server's marker, taps once and names the winner",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			-- The duel bar moved to client/TangleView (#1756 split); init only mounts it.
+			local init = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(init:find("require(script.TangleView).mount(env)", 1, true) ~= nil, "mounted")
+			local client = fs.readFile("templates/simulator/src/client/TangleView.luau")
 			for _, needle in
 				{
 					'remotes:WaitForChild("TangleSync")',
-					"TangleDuel.marker(Config.tangle, t)",
+					"TangleDuel.marker({ period = period }, t)",
+					"require(script.Parent.TangleTutor).mount(env, remotes)",
 					"tapRemote:FireServer()",
 					"if started and not tapped then",
 					"state.winner == player.UserId",
@@ -87,8 +128,11 @@ return function(t)
 	t.test(
 		"the duel tap is an action on keyboard and pad, bound only while a duel is open",
 		function()
-			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
-			local block = string.match(client, "if Config%.tangle then(.-)\nlocal hint =")
+			-- The block is client/TangleView's mount (#1756 split); the key count below spans
+			-- init and the view, the same code it counted before the move.
+			local view = fs.readFile("templates/simulator/src/client/TangleView.luau")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau") .. view
+			local block = string.match(view, "if not Config%.tangle then(.-)\nreturn TangleView")
 			t.expect(block ~= nil, "the tangle block")
 			local bind = string.match(
 				block :: string,

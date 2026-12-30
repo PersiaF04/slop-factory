@@ -10,12 +10,26 @@ export type Deps = {
 	gain: (player: Player) -> number, -- one Train at the player's current gain
 	pay: (player: Player, breeze: number) -> (),
 	publish: (player: Player, state: { [string]: any }) -> (), -- TangleSync to one client
+	advance: (player: Player, event: string) -> (),
+	enter: (player: Player) -> boolean, -- true while the first-run lock owns them
+	hub: () -> any, -- hub is late-bound
 }
 
 function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 	local self, last, duels = {}, {}, {} :: { [Player]: any }
 	local ids = {} :: { [number]: Player }
 
+	local function startGuide(player: Player, now: number): boolean
+		local easy, hub = TangleDuel.guided(spec), deps.hub()
+		if duels[player] or not (hub and hub.begin(player, "tangle", "tutorial")) then
+			return false
+		end
+		ids[player.UserId], last[player.UserId] = player, now
+		duels[player] = { a = player.UserId, b = 0, start = now, spec = easy, guided = true }
+		duels[player].taps = { [0] = TangleDuel.GUIDED_BOT }
+		deps.publish(player, { state = "start", with = 0, start = now, period = easy.period })
+		return true
+	end
 	local function finish(duel: any, winner: number?, breeze: number)
 		for _, who in { duel.a, duel.b } do
 			local player = ids[who]
@@ -27,15 +41,25 @@ function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 	end
 
 	local function settle(duel: any)
-		local winner = TangleDuel.settle(spec, duel, 0)
+		local rules = duel.spec or spec
+		local winner = TangleDuel.settle(rules, duel, 0)
 		local player = winner and ids[winner]
-		local breeze = if player
-			then select(2, TangleDuel.settle(spec, duel, deps.gain(player)))
+		local breeze = if player and not duel.guided
+			then select(2, TangleDuel.settle(rules, duel, deps.gain(player)))
 			else 0
 		if player and breeze > 0 then
 			deps.pay(player, breeze)
 		end
-		finish(duel, if player then winner else nil, breeze)
+		if duel.guided then
+			local who, accuracy = ids[duel.a], duel.taps[duel.a] or 0
+			deps.advance(who, "finish")
+			deps.hub().finish(who, "tangle", {
+				score = math.floor(accuracy * 100 + 0.5),
+				outcome = if winner == duel.a then "win" else "lose",
+				rewards = {}, -- practice pays nothing: Again would farm it
+			})
+		end
+		finish(duel, if player or duel.guided then winner else nil, breeze)
 	end
 
 	local function distance(p: any, q: any): number
@@ -47,15 +71,21 @@ function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 	-- in join order, each player in at most one duel.
 	function self.tick(now: number)
 		for _, duel in duels do
-			if TangleDuel.over(spec, duel, now) then
+			if duel.guided and duel.taps[duel.a] == nil and now - duel.start >= 0.5 then
+				deps.advance(ids[duel.a], "swing")
+			end
+			if TangleDuel.over(duel.spec or spec, duel, now) then
 				settle(duel)
 			end
+		end
+		local function guide(player: Player): boolean
+			return deps.enter(player) and (startGuide(player, now) or true)
 		end
 		local free = {}
 		for _, player in deps.players() do
 			ids[player.UserId] = player
 			local at = deps.at(player)
-			if at and not duels[player] then
+			if at and not duels[player] and not (deps.hub() and deps.hub().game(player)) then
 				table.insert(free, { player = player, at = at })
 			end
 		end
@@ -68,6 +98,10 @@ function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 					and not duels[q.player]
 					and TangleDuel.tangles(spec, a, b, distance(p.at, q.at), now, last)
 				then
+					local pGuided, qGuided = guide(p.player), guide(q.player)
+					if pGuided or qGuided then
+						continue
+					end
 					local duel = TangleDuel.start(a, b, now, last)
 					duels[p.player], duels[q.player] = duel, duel
 					deps.publish(p.player, { state = "start", with = b, start = now })
@@ -83,13 +117,19 @@ function Tangle.new(spec: any, TangleDuel: any, deps: Deps)
 		if not duel then
 			return false, "not tangled"
 		end
-		local ok, why = TangleDuel.tap(spec, duel, player.UserId, now)
-		if ok and TangleDuel.over(spec, duel, now) then
+		local rules = duel.spec or spec
+		local ok, why = TangleDuel.tap(rules, duel, player.UserId, now)
+		if ok and duel.guided then
+			deps.advance(player, "swing") -- a fast tap may beat the first server tick
+			deps.advance(player, "tap")
+		end
+		if ok and TangleDuel.over(rules, duel, now) then
 			settle(duel)
 		end
 		return ok, why
 	end
 
+	self.guide = startGuide
 	-- A player who leaves mid-duel ends it with no winner; their cooldown is forgotten.
 	function self.leave(player: Player)
 		local duel = duels[player]
