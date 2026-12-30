@@ -3,13 +3,13 @@
   "budget": 200,
   "open_edges": 0,
   "position": [
-   -0.0,
-   6.554,
-   -1.26
+   0.0,
+   6.553,
+   -1.442
   ],
   "size": [
    0.872,
-   0.368,
+   0.367,
    0.181
   ],
   "triangles": 190,
@@ -51,33 +51,33 @@
   "budget": 800,
   "open_edges": 0,
   "position": [
-   -1.89,
-   2.87,
-   0.0
+   -1.148,
+   3.01,
+   -0.31
   ],
   "size": [
-   0.605,
-   0.739,
-   0.538
+   0.63,
+   0.805,
+   0.635
   ],
   "triangles": 760,
-  "volume": 0.124
+  "volume": 0.169
  },
  "LeftLowerArm": {
   "budget": 800,
   "open_edges": 0,
   "position": [
-   -1.848,
-   3.57,
-   0.0
+   -1.212,
+   3.998,
+   -0.195
   ],
   "size": [
-   1.176,
-   0.98,
-   1.176
+   0.971,
+   1.872,
+   1.16
   ],
-  "triangles": 92,
-  "volume": 0.865
+  "triangles": 760,
+  "volume": 0.897
  },
  "LeftLowerLeg": {
   "budget": 800,
@@ -99,17 +99,17 @@
   "budget": 800,
   "open_edges": 0,
   "position": [
-   -1.598,
-   4.707,
-   0.0
+   -1.06,
+   4.601,
+   0.015
   ],
   "size": [
-   1.306,
-   1.716,
-   1.176
+   1.174,
+   1.782,
+   1.034
   ],
-  "triangles": 92,
-  "volume": 1.226
+  "triangles": 760,
+  "volume": 0.798
  },
  "LeftUpperLeg": {
   "budget": 800,
@@ -164,32 +164,32 @@
   "open_edges": 0,
   "position": [
    1.89,
-   2.87,
-   0.0
+   3.122,
+   -0.353
   ],
   "size": [
-   0.605,
-   0.739,
-   0.538
+   0.629,
+   0.804,
+   0.636
   ],
   "triangles": 760,
-  "volume": 0.124
+  "volume": 0.171
  },
  "RightLowerArm": {
   "budget": 800,
   "open_edges": 0,
   "position": [
-   1.848,
-   3.57,
-   0.0
+   1.622,
+   4.064,
+   -0.22
   ],
   "size": [
-   1.176,
-   0.98,
-   1.176
+   1.424,
+   1.911,
+   1.162
   ],
-  "triangles": 92,
-  "volume": 0.865
+  "triangles": 760,
+  "volume": 0.908
  },
  "RightLowerLeg": {
   "budget": 800,
@@ -211,17 +211,17 @@
   "budget": 800,
   "open_edges": 0,
   "position": [
-   1.598,
-   4.707,
-   0.0
+   1.266,
+   4.624,
+   0.002
   ],
   "size": [
-   1.306,
-   1.716,
-   1.176
+   1.48,
+   1.868,
+   1.066
   ],
-  "triangles": 92,
-  "volume": 1.226
+  "triangles": 760,
+  "volume": 0.868
  },
  "RightUpperLeg": {
   "budget": 800,
@@ -245,7 +245,7 @@
   "position": [
    1.89,
    4.412,
-   0.0
+   -0.35
   ],
   "size": [
    0.99,

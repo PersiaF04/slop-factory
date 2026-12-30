@@ -44,14 +44,54 @@ put("UpperTorso", k.cyl("Tail", at(-0.35, 3.3, -0.5), 0.17 * S, 1.1 * S, "teal",
 # LowerTorso: the sash and the long flared skirt the legs stand inside.
 put("LowerTorso", k.cyl("Sash", at(0, 2.35), 0.85 * S, 0.3 * S, "rust", scale=(1, 0.75, 1)))
 put("LowerTorso", k.cone("Skirt", at(0, 1.3), 1.05 * S, 0.8 * S, 2.0 * S, "sand", scale=(1, 0.8, 1)))
+def sleeve(name, points, radii):
+    o = k.tube(name, [at(*p) for p in points], S, "sand", taper=False)
+    for point, radius in zip(o.data.splines[0].points, radii):
+        point.radius = radius
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.convert(target="MESH")
+    return o
+
+
+ARMS = {
+    "Left": {
+        "upper": [
+            ((-0.62, 3.72, 0.04), (-0.82, 3.43, -0.01), (-0.94, 3.05, -0.06), (-0.94, 2.7, -0.14)),
+            (0.35, 0.32, 0.28, 0.23),
+        ],
+        "lower": [
+            ((-0.82, 3.43, -0.01), (-0.94, 3.05, -0.06), (-0.94, 2.7, -0.14), (-0.85, 2.28, -0.22)),
+            (0.29, 0.29, 0.29, 0.34),
+        ],
+        "hand": (-0.82, 2.15, -0.22),
+    },
+    "Right": {
+        "upper": [
+            ((0.62, 3.72, 0.04), (0.9, 3.44, -0.02), (1.1, 3.08, -0.08), (1.22, 2.72, -0.16)),
+            (0.35, 0.32, 0.28, 0.23),
+        ],
+        "lower": [
+            ((0.9, 3.44, -0.02), (1.1, 3.08, -0.08), (1.22, 2.72, -0.16), (1.35, 2.35, -0.25)),
+            (0.29, 0.29, 0.29, 0.34),
+        ],
+        "hand": (1.35, 2.23, -0.25),
+    },
+}
 for side, s in (("Left", -1), ("Right", 1)):
     put(f"{side}UpperLeg", k.cyl(f"{side}Thigh", at(s * 0.4, 1.55), 0.3 * S, 0.9 * S, "cocoa"))
     put(f"{side}LowerLeg", k.cyl(f"{side}Shin", at(s * 0.4, 0.7), 0.26 * S, 0.8 * S, "cocoa"))
     put(f"{side}Foot", k.ball(f"{side}Sandal", at(s * 0.4, 0.15, -0.1), 0.32 * S, "crust", scale=(0.9, 1.3, 0.45)))
-    put(f"{side}UpperArm", k.cone(f"{side}Sleeve", at(s * 1.2, 3.35), 0.3 * S, 0.42 * S, 1.1 * S, "sand", rot=(0, s * -12, 0)))
-    put(f"{side}LowerArm", k.cone(f"{side}Cuff", at(s * 1.32, 2.55), 0.42 * S, 0.34 * S, 0.7 * S, "sand"))
-    put(f"{side}Hand", k.ball(f"{side}Palm", at(s * 1.35, 2.05), 0.24 * S, "toast", scale=(0.9, 0.8, 1.1)))
-# Staff: a bark pole in the right hand with a small diamond kite on a teal tie.
+    arm = ARMS[side]
+    put(f"{side}UpperArm", sleeve(f"{side}Sleeve", *arm["upper"]))
+    put(f"{side}LowerArm", sleeve(f"{side}Cuff", *arm["lower"]))
+    hx, hz, hy = arm["hand"]
+    put(f"{side}Hand", k.ball(f"{side}Palm", at(hx, hz, hy), 0.25 * S, "toast", scale=(0.9, 0.9, 1.15)))
+    put(f"{side}Hand", k.ball(f"{side}Thumb", at(hx + s * 0.13, hz + 0.05, hy - 0.13), 0.11 * S, "toast", scale=(0.85, 0.9, 1.1)))
+    if side == "Right":  # fingers curl round the staff's front; the pole passes through the palm
+        put(f"{side}Hand", k.ball("RightGrip", at(hx - 0.13, hz - 0.02, hy - 0.13), 0.1 * S, "toast", scale=(0.85, 0.9, 1.1)))
+# Staff: a bark pole gripped by the right hand, with a small diamond kite on a teal tie.
 put("Staff", k.cyl("Pole", at(1.35, 2.9, -0.25), 0.09 * S, 5.4 * S, "bark"))
 put("Staff", k.cone("Kite", at(1.35, 5.75, -0.25), 0.5 * S, 0.0, 0.9 * S, "orange", verts=4, rot=(90, 45, 0), scale=(1, 1, 0.25)))
 put("Staff", k.ring("Tie", at(1.35, 5.3, -0.25), 0.11 * S, 0.05 * S, "teal"))

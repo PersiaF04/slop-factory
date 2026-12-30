@@ -320,13 +320,13 @@
    "name": "LeftUpperArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://123204763094213",
+    "MeshId": "rbxassetid://76821065299258",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     1.306,
-     1.716,
-     1.176
+     1.1741,
+     1.7819,
+     1.0335
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -336,9 +336,9 @@
     "CFrame": {
      "CFrame": {
       "position": [
-       -1.598,
-       4.707,
-       0.0
+       -1.06,
+       4.601,
+       0.015
       ],
       "orientation": [
        [
@@ -365,13 +365,13 @@
    "name": "LeftLowerArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://80124023267751",
+    "MeshId": "rbxassetid://135403224077203",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     1.176,
-     0.98,
-     1.176
+     0.9706,
+     1.8716,
+     1.1596
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -381,9 +381,9 @@
     "CFrame": {
      "CFrame": {
       "position": [
-       -1.848,
-       3.57,
-       0.0
+       -1.212,
+       3.998,
+       -0.195
       ],
       "orientation": [
        [
@@ -410,13 +410,13 @@
    "name": "LeftHand",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://130369073471109",
+    "MeshId": "rbxassetid://94093713092302",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     0.605,
-     0.739,
-     0.538
+     0.6299,
+     0.8048,
+     0.6348
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -426,9 +426,9 @@
     "CFrame": {
      "CFrame": {
       "position": [
-       -1.89,
-       2.87,
-       0.0
+       -1.148,
+       3.01,
+       -0.31
       ],
       "orientation": [
        [
@@ -590,13 +590,13 @@
    "name": "RightUpperArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://129167764049688",
+    "MeshId": "rbxassetid://135350280310960",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     1.306,
-     1.716,
-     1.176
+     1.4796,
+     1.8678,
+     1.0662
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -606,9 +606,9 @@
     "CFrame": {
      "CFrame": {
       "position": [
-       1.598,
-       4.707,
-       0.0
+       1.266,
+       4.624,
+       0.002
       ],
       "orientation": [
        [
@@ -635,13 +635,13 @@
    "name": "RightLowerArm",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://80313617143226",
+    "MeshId": "rbxassetid://126680225848983",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     1.176,
-     0.98,
-     1.176
+     1.4243,
+     1.9114,
+     1.1615
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -651,9 +651,9 @@
     "CFrame": {
      "CFrame": {
       "position": [
-       1.848,
-       3.57,
-       0.0
+       1.622,
+       4.064,
+       -0.22
       ],
       "orientation": [
        [
@@ -680,13 +680,13 @@
    "name": "RightHand",
    "className": "MeshPart",
    "properties": {
-    "MeshId": "rbxassetid://91679636479268",
+    "MeshId": "rbxassetid://98876410184012",
     "TextureID": "rbxassetid://94895525422094",
     "Color": {"Color3": [1, 1, 1]},
     "Size": [
-     0.605,
-     0.739,
-     0.538
+     0.6294,
+     0.8035,
+     0.636
     ],
     "Anchored": true,
     "CanCollide": false,
@@ -697,8 +697,8 @@
      "CFrame": {
       "position": [
        1.89,
-       2.87,
-       0.0
+       3.122,
+       -0.353
       ],
       "orientation": [
        [

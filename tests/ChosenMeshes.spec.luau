@@ -49,6 +49,35 @@ return function(t)
 			)
 		end
 		t.expect(#model.children == #R15, "nothing extra")
+		local function touching(a, b)
+			local pa, pb = a.CFrame.CFrame.position, b.CFrame.CFrame.position
+			for axis = 1, 3 do
+				if math.abs(pa[axis] - pb[axis]) > (a.Size[axis] + b.Size[axis]) / 2 then
+					return false
+				end
+			end
+			return true
+		end
+		for _, side in { "Left", "Right" } do
+			t.expect(
+				touching(stubs[`{side}UpperArm`], stubs[`{side}LowerArm`]),
+				`{side}: the sleeve overlaps at the elbow`
+			)
+			t.expect(
+				touching(stubs[`{side}LowerArm`], stubs[`{side}Hand`]),
+				`{side}: the hand comes out of the cuff`
+			)
+		end
+		local hand, staff =
+			stubs.RightHand.CFrame.CFrame.position, stubs.Staff.CFrame.CFrame.position
+		t.expect(
+			math.abs(hand[1] - staff[1]) < 0.2 and math.abs(hand[3] - staff[3]) < 0.2,
+			"the right hand grips the staff"
+		)
+		t.expect(
+			stubs.LeftHand.CFrame.CFrame.position[3] < 0,
+			"the left hand hangs slightly forward"
+		)
 		t.expect(stubs.Eyes.Material.Enum == 288, "the eyes glow as Neon")
 		t.expect(stubs.Eyes.CFrame.CFrame.position[3] <= -1.4, "the eyes sit proud of the hood")
 		t.expect(stubs.Staff.CFrame.CFrame.position[3] <= -0.3, "the staff reads from the front")
