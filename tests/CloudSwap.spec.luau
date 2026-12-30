@@ -64,6 +64,10 @@ return function(t)
 		t.expect(not puff.CanCollide and not puff.CanQuery, "the mesh never collides")
 		t.expect(solid.Parent == sky and solid.CanCollide and solid.Transparency == 1, "collider")
 		t.expect(not solid:HasTag("DriftCloud") and puff:HasTag("DriftCloud"), "tags move")
+		-- The kept ball fits the mesh (#2177 review): 20x8x12 scaled to 12 wide is 4.8 tall, so
+		-- the round collider is 4.8 across and its top meets the cloud's, never air above it.
+		t.expect(math.abs(solid.Size.Y - puff.Size.Y) < 1e-3, `collider {solid.Size.Y}`)
+		t.expect(solid.Size.X <= puff.Size.X and solid.CFrame == puff.CFrame, "inside the cloud")
 	end)
 
 	t.test("SkyDepth: one Blender heap per cloud once uploaded, three balls before", function()

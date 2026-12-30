@@ -30,7 +30,7 @@ end
 -- now standing: the mesh, or the ball itself before the upload.
 function CloudMeshes.swap(ball: any, kind: string, width: number?, tint: boolean?): any
 	local store = CloudMeshes.store()
-	local mesh = RaceMeshes.ready(store and store:FindFirstChild(CloudMeshes.KINDS[kind]))
+	local mesh: any = RaceMeshes.ready(store and store:FindFirstChild(CloudMeshes.KINDS[kind]))
 	if not mesh then
 		return ball
 	end
@@ -47,8 +47,10 @@ function CloudMeshes.swap(ball: any, kind: string, width: number?, tint: boolean
 		cloud:AddTag(tag)
 	end
 	cloud.Parent = ball.Parent
-	if ball.CanCollide then -- a puff players stand on keeps its round ball as the collider
-		ball.Transparency, ball.CastShadow = 1, false
+	if ball.CanCollide then -- a puff players stand on keeps its round ball as the collider,
+		-- shrunk to the mesh's thinnest side so it never sticks out above the cloud
+		local d = math.min(cloud.Size.X, cloud.Size.Y, cloud.Size.Z)
+		ball.Size, ball.Transparency, ball.CastShadow = ball.Size * (d / ball.Size.X), 1, false
 		for _, tag in ball:GetTags() do
 			ball:RemoveTag(tag)
 		end
