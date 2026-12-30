@@ -26,6 +26,7 @@ local SPECS = {
 	TrailerPreviews = require("./TrailerPreviews.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	RateLimit = require("./RateLimit.spec"),
 	RemoteDecls = require("./RemoteDecls.spec"),
 	RemoteSpam = require("./RemoteSpam.spec"),
 	RateLimitForget = require("./RateLimitForget.spec"),
