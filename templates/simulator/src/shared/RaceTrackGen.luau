@@ -9,6 +9,9 @@ local RaceTracks = require("./RaceTracks")
 
 local Gen = {}
 Gen.SEED = 1756
+-- Rounds race pick()'s track once client/RaceFly flies the synced `track` (Devin, #1958);
+-- until then RaceFly flies RaceTracks[1], so every round does.
+Gen.ROTATE = false
 Gen.MAX = 25000 -- studs: the longest lap, ~190 s at the 130 studs/s cruise
 Gen.CENTRE = { x = -100, z = 800 } -- the middle of the map (x -2,400..2,200, z -1,200..2,800)
 local SCALE = (RaceTrack :: any).RING_SCALE or 2.5 -- #1958: ring radius over tube radius

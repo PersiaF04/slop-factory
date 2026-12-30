@@ -876,10 +876,13 @@ task.spawn(function()
 				if skyZones then -- generated zones (#1756): built and flagged near the farthest
 					local far = Rules.farthest(Config, saved)
 					skyZones.ensure(far)
-					for n = math.max(#Config.zones + 1, far - 3), far + 2 do
-						player:SetAttribute(`Zone_{skyZones.gen.id(n)}`, n <= far)
-					end
-					player:SetAttribute("ZoneReach", far)
+					-- the map's window; flags that leave it are cleared, so they stay bounded
+					require(ReplicatedStorage.Simulator.ZoneMap).setFlags(
+						Config,
+						player,
+						skyZones.gen.id,
+						far
+					)
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
@@ -1809,9 +1812,9 @@ end)
 -- and EnterZone it fires beside this check the save.
 remote(
 	"GateUsed",
-	{ "enum(unlock|travel)", `enum({table.concat(zoneIds, "|")})` },
-	function(player, _, how, zoneId)
-		local index = table.find(zoneIds, zoneId)
+	{ "enum(unlock|travel)", skyZones.arg },
+	function(player, _, how, zoneId) -- a generated island's gate too (#1756)
+		local index = skyZones.gen.number(Config, zoneId)
 		if how == "unlock" then
 			analytics.custom(player, "ZoneGateUnlock", index)
 		else
@@ -2240,6 +2243,7 @@ local starfall = (function()
 		return workspace:GetServerTimeNow()
 	end
 	local StarfallRound = require(script.StarfallRound)
+	local atlasParams: ((any, string) -> any)? = nil -- AtlasServer.params, set by wireAtlas
 	local round = StarfallRound.new({
 		Starfall = require(ReplicatedStorage.Simulator.Starfall),
 		hub = _minigameHub,
@@ -2253,6 +2257,9 @@ local starfall = (function()
 		currency = Config.train.currency,
 		seed = function()
 			return Random.new():NextInteger(1, 2 ^ 30)
+		end,
+		atlas = function(player) -- a Sky Atlas level's round (#1756 E3), once wireAtlas runs
+			return atlasParams and atlasParams(player, "gust")
 		end,
 		now = clock,
 		exit = function(player) -- back to the train pad on the plaza
@@ -2296,7 +2303,13 @@ local starfall = (function()
 			task.wait(0.5)
 		end
 	end)
-	return { start = round.start, now = clock }
+	return {
+		start = round.start,
+		now = clock,
+		atlas = function(params) -- wireAtlas hands over AtlasServer's params(player, id)
+			atlasParams = params
+		end,
+	}
 end)()
 
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
@@ -2465,7 +2478,7 @@ end
 	local RaceGhost = require(ReplicatedStorage.Simulator.RaceGhost)
 	local RaceSync = require(ReplicatedStorage.Simulator.RaceSync)
 	local RaceTrack = require(ReplicatedStorage.Simulator.RaceTrack)
-	local RaceTracks = require(ReplicatedStorage.Simulator.RaceTracks)
+	local RaceTrackGen = require(ReplicatedStorage.Simulator.RaceTrackGen)
 	local RaceRound = require(script.RaceRound)
 	if Rules.minigames(Config).race then
 		local games = world.root:FindFirstChild("Minigames")
@@ -2477,17 +2490,23 @@ end
 		local course = World.race(Config, MapKit, rbx, games, raceMeshes)
 		course.model:PivotTo(arcade * course.model:GetPivot())
 		course.origin = arcade * course.origin
-		local track = table.clone(RaceTracks[1])
-		track.points = {}
 		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
 		-- world studs, so the arcade shift above doesn't move it).
 		local origin = RaceTrack.origin(course.pad, CFrame)
-		for i, p in RaceTracks[1].points do
-			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
-			local w = origin * Vector3.new(p.x, p.y, p.z)
-			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+		local track: any, len, trackN = nil, 0, 1 -- the round's track (RaceRound's choose)
+		local function use(n: number): any
+			local src = RaceTrackGen.get(n)
+			track, trackN = table.clone(src), n
+			track.points = {}
+			for i, p in src.points do
+				-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+				local w = origin * Vector3.new(p.x, p.y, p.z)
+				track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+			end
+			len = RaceTrack.length(track)
+			return track
 		end
-		local len = RaceTrack.length(track)
+		use(1)
 		local prizes = Rules.racePrizes(Config)
 		local seeded = Random.new(math.floor(os.clock() * 1000))
 		local roll = function()
@@ -2498,6 +2517,12 @@ end
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
+			choose = function(player) -- the first ready picks: Track of the Day, else the newest
+				local day = os.time() // 86400
+				return use(
+					if RaceTrackGen.ROTATE then RaceTrackGen.pick(saves.get(player), day) else 1
+				)
+			end,
 			hub = _minigameHub,
 			start = function(lobby) -- join readied players, top the field up with seeded bots
 				local loop, racers = RaceLoop.new(RaceTrack, track), {}
@@ -2584,6 +2609,10 @@ end
 				local gap = if run.dnf
 					then nil
 					else RaceGhost.write(saves.get(player), track.id, run.time)
+				local data, day = saves.get(player), os.time() // 86400
+				if data and not run.dnf and trackN == RaceTrackGen.daily(day) then
+					data.raceDaily = day -- today's Track of the Day is flown: pick moves on
+				end
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
@@ -3124,6 +3153,48 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		local _, _, answer = go.go(player, id, os.time())
 		reply:FireClient(player, answer)
 	end)
+	-- The Sky Atlas (#1756 E2): AtlasPlay starts a level through this Go; the hub hands each
+	-- finished run to AtlasServer (goal, pay, AtlasSync { at, stars, result? }). A function of
+	-- its own so its locals take no registers from the main chunk (Luau allows 200).
+	local function wireAtlas()
+		local sync = Instance.new("RemoteEvent")
+		sync.Name, sync.Parent = "AtlasSync", remotes
+		local AtlasServer = require(script.AtlasServer)
+		local server = AtlasServer.new({
+			atlas = require(ReplicatedStorage.Simulator.AtlasEpisodes).new((Config :: any).atlas),
+			data = saves.get,
+			go = function(player, id) -- an Atlas level's Play goes the same way, toast and all
+				local ok, _, answer = go.go(player, id, os.time())
+				reply:FireClient(player, answer)
+				return ok, answer
+			end,
+			pay = function(player, data, trains)
+				local amount = math.floor(trains * gainOf(player, data))
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = amount, reason = "atlas" }
+				)
+			end,
+			push = function(player, payload)
+				sync:FireClient(player, payload)
+			end,
+			now = os.time,
+		})
+		_minigameHub.onFinish(server.finished)
+		if starfall then -- a Starfall round plays a pending level's seed and difficulty (E3)
+			starfall.atlas(server.params)
+		end
+		remote("AtlasPlay", { "integer(1,10000000)" }, function(player, _, n)
+			server.start(player, n)
+		end)
+		remote("AtlasHello", {}, function(player, data) -- the map's first paint
+			local state = AtlasServer.state(data)
+			sync:FireClient(player, { at = state.at, stars = state.stars })
+		end)
+		Players.PlayerRemoving:Connect(server.leave)
+	end
+	wireAtlas()
 	Players.PlayerRemoving:Connect(go.leave)
 end
 
