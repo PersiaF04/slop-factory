@@ -414,9 +414,19 @@ function Dune.start(deps: Deps): any
 		end
 	end
 
-	deps.players.PlayerAdded:Connect(onPlayerAdded)
+	-- Once the save is in, the Wurm as it is now (#1164): a DuneReady sent before then is
+	-- dropped, and a mid-eruption join would read `0/0 HP` until the next phase change.
+	local function joined(player: Player)
+		onPlayerAdded(player)
+		if deps.saves.get(player) then
+			local now = math.floor(deps.serverNow())
+			wurm.tick(now)
+			wurmSync:FireClient(player, wurm.state(now))
+		end
+	end
+	deps.players.PlayerAdded:Connect(joined)
 	for _, player in deps.players:GetPlayers() do
-		task.spawn(onPlayerAdded, player)
+		task.spawn(joined, player)
 	end
 	deps.players.PlayerRemoving:Connect(function(player)
 		lastTrain[player], incomes[player] = nil, nil

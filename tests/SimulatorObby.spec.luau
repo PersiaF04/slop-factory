@@ -1,5 +1,5 @@
 -- Obby (#1756 O2): session bounds and the hud feed over a zone's Step course — enter on
--- the first step or chest, checkpoints in order, the chest finishes, fall-out, walking
+-- Step1 or the chest, checkpoints in order, the chest finishes, fall-out, walking
 -- off or dropping leaves; every hud number is the server's.
 local roblox = require("@lune/roblox")
 local Obby = require("../templates/simulator/src/server/Obby")
@@ -187,6 +187,22 @@ return function(t)
 		s.at = roblox.Vector3.new(0, 5, 0) -- even under the course floor
 		s.obby.tick()
 		t.expect(s.attr.ana == "obby" and s.sent[#s.sent].hud.deaths == 2, "still respawns")
+	end)
+
+	t.test("the pad under the chest never restarts a finished run", function()
+		local s = rig()
+		s.obby.step("ana" :: any, "meadow", 1)
+		s.obby.step("ana" :: any, "meadow", 2)
+		s.now += 40
+		s.obby.chest("ana" :: any, "meadow")
+		local pushes = #s.sent
+		s.now += 1
+		s.obby.step("ana" :: any, "meadow", ObbyWorld.STEPS) -- the top step, under the chest
+		s.obby.step("ana" :: any, "meadow", 2) -- nor any later step once the run is over
+		s.obby.tick()
+		t.expect(s.attr.ana == nil and #s.sent == pushes, "no new run, no 0:01 hud")
+		s.obby.step("ana" :: any, "meadow", 1)
+		t.expect(s.attr.ana == "obby" and s.sent[#s.sent].hud.time == 0, "Step1 is the start")
 	end)
 
 	t.test("a chest without a run enters and finishes in one touch", function()
