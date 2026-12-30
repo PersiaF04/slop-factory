@@ -81,6 +81,7 @@ MinigameSession.TEXT = table.freeze({
 	par = "par %s",
 	star = "★",
 	starDim = "☆", -- the same outline star the lobby and result cards use
+	counter = "Stage %d/%d", -- the checkpoint toast: taken of the course's count (#1756)
 	lockedZone = "Unlock %s first", -- `locked` + unlock: the zone name from Config
 	notify = "Notify", -- the closed toast's RSVP chip (the update board's NotifyMe)
 })
