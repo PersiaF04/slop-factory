@@ -16,6 +16,7 @@ export type Options = {
 	perSession: number?,
 }
 
+local RateLimit = require("./RateLimit")
 local Remote = require("./Remote")
 
 local Errors = {}
@@ -69,10 +70,21 @@ function Errors.new(options: Options)
 	return self
 end
 
--- Live wiring: ScriptContext.Error and every guarded remote feed one reporter that sends to
--- AnalyticsService custom events. Those need a player: on a client that is LocalPlayer, on
--- a server the first player (reports are dropped while the server is empty). Services are
--- passed in for tests.
+-- Trims to at most `bytes` without splitting a UTF-8 character (the remote schema rejects one).
+local function clip(text: string, bytes: number): string
+	local cut = math.min(#text, bytes)
+	while cut > 0 and utf8.len(string.sub(text, 1, cut)) == nil do
+		cut -= 1
+	end
+	return string.sub(text, 1, cut)
+end
+
+-- Live wiring: ScriptContext.Error and every guarded remote feed one reporter. AnalyticsService
+-- is server-only, so a client forwards its deduped reports over `remote` (#2127 follow-up) and
+-- the server logs them against the reporting player, rate-limited and deduped per window. The
+-- server's own reports go against its first player (dropped while the server is empty).
+-- `remote` returns the ErrorReport RemoteEvent (nil until it replicates). Services are passed
+-- in for tests.
 function Errors.start(live: {
 	scriptContext: any,
 	analytics: any,
@@ -81,21 +93,33 @@ function Errors.start(live: {
 	clock: () -> number,
 	version: string,
 	place: number,
+	remote: (() -> any)?,
 })
+	local function log(player: any, name: string, value: number, signature: string)
+		local keys = live.fieldKeys
+		live.analytics:LogCustomEvent(player, name, value, {
+			[keys[1]] = signature,
+			[keys[2]] = live.version,
+			[keys[3]] = tostring(live.place),
+		})
+	end
+	local client = live.players.LocalPlayer ~= nil
 	local reporter = Errors.new({
 		clock = live.clock,
 		version = live.version,
 		place = live.place,
 		send = function(event)
-			local player = live.players.LocalPlayer or live.players:GetPlayers()[1]
+			local signature = event.fields.signature or ""
+			if client then
+				local remote = live.remote and live.remote()
+				if remote then
+					remote:FireServer(event.name, event.value, clip(signature, 300))
+				end
+				return
+			end
+			local player = live.players:GetPlayers()[1]
 			if player then
-				local f, keys = event.fields, live.fieldKeys
-				local custom = {
-					[keys[1]] = f.signature or "",
-					[keys[2]] = f.version,
-					[keys[3]] = tostring(f.place),
-				}
-				live.analytics:LogCustomEvent(player, event.name, event.value, custom)
+				log(player, event.name, event.value, signature)
 			end
 		end,
 	})
@@ -103,6 +127,31 @@ function Errors.start(live: {
 		reporter.report(message, trace)
 	end)
 	Remote.onError = reporter.report
+	local inbox = not client and live.remote and live.remote()
+	if inbox then
+		-- A client sends at most perWindow (10) errors and one summary a minute.
+		local limiter, seen, window = RateLimit.new(12, 0.2), {}, -1
+		inbox.OnServerEvent:Connect(Remote.guard({
+			checks = Remote.schema({
+				"enum(ScriptError|ErrorsSuppressed)",
+				"integer(1,10000)",
+				"string(0,300)",
+			}),
+			limiter = limiter,
+			handler = function(player: any, name: string, value: number, signature: string)
+				local now = math.floor(live.clock() / 60)
+				if now ~= window then
+					seen, window = {}, now
+				end
+				local key = `{player.UserId}|{name}|{signature}`
+				if not seen[key] then
+					seen[key] = true
+					log(player, name, value, signature)
+				end
+			end,
+		}))
+		Remote.forgetOnLeave(limiter, live.players)
+	end
 	return reporter
 end
 
@@ -110,6 +159,11 @@ end
 function Errors.startLive()
 	local g = game :: any
 	local keys = (Enum :: any).AnalyticsCustomFieldKeys
+	local shared = g:GetService("ReplicatedStorage")
+	if g:GetService("RunService"):IsServer() and not shared:FindFirstChild("ErrorReport") then
+		local remote = Instance.new("RemoteEvent")
+		remote.Name, remote.Parent = "ErrorReport", shared
+	end
 	return Errors.start({
 		scriptContext = g:GetService("ScriptContext"),
 		analytics = g:GetService("AnalyticsService"),
@@ -118,6 +172,9 @@ function Errors.startLive()
 		clock = os.time,
 		version = tostring(g.PlaceVersion),
 		place = g.PlaceId,
+		remote = function()
+			return shared:FindFirstChild("ErrorReport")
+		end,
 	})
 end
 
