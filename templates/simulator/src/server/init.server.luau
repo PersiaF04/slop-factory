@@ -2205,6 +2205,11 @@ if Rules.minigames(Config).pinata then
 		publish = function(player, state)
 			pinataSync:FireClient(player, state)
 		end,
+		-- the model's countdown/VFX lane reads these like HurricaneAt (#888)
+		clock = function(opensAt, endsAt)
+			workspace:SetAttribute("PinataAt", opensAt)
+			workspace:SetAttribute("PinataEndsAt", endsAt)
+		end,
 		-- the plaza HUD hides for the round's hitters
 		session = require(ReplicatedStorage.Simulator.MinigameSession),
 		burst = function(orbs)

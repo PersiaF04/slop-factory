@@ -293,6 +293,9 @@ local function checkMinigames(spec: any, errors: { string })
 	-- #1756: the burst spreads over 3x the area (World.ORB_FIELD), so 3x the orbs hold its
 	-- density; the pot grows only 1.5x (3 trains an orb, was 6) for the longer sweep, not 3x.
 	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 30, pinata.pot or 90
+	-- `players` is the server size `hits` is tuned for; the round's HP scales with who's
+	-- online when the window opens (Rules.pinataHits), never below one player's share.
+	pinata.players = pinata.players or 10
 	games.pinata = pinata
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 120 -- 3x for the 3x climb (#1756 O3)

@@ -502,6 +502,7 @@
             "every": { "type": "integer", "exclusiveMinimum": 0 },
             "window": { "type": "integer", "exclusiveMinimum": 0 },
             "hits": { "type": "integer", "exclusiveMinimum": 0 },
+            "players": { "type": "integer", "exclusiveMinimum": 0 },
             "orbs": { "type": "integer", "exclusiveMinimum": 0 },
             "pot": { "type": "integer", "exclusiveMinimum": 0 }
           }
