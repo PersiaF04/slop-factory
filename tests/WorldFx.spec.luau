@@ -2,11 +2,12 @@
 -- low-end frame rate, cleared when they go off, and ones that stream in later match.
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local Vector3 = roblox.Vector3
 local IslandDress = require("../templates/simulator/src/server/IslandDress")
 local WorldFx = require("../templates/simulator/src/client/WorldFx")
 
 local function emitter(kind: string?): any
-	local e = { Enabled = true, cleared = 0 }
+	local e = { Enabled = true, cleared = 0, Rate = 10 }
 	function e.IsA(_, class: string)
 		return class == (kind or "ParticleEmitter")
 	end
@@ -16,7 +17,7 @@ local function emitter(kind: string?): any
 	return e
 end
 
-local function rig()
+local function rig(spend: any?)
 	local tagged, added, steps = { emitter(), emitter(), emitter("Sparkles") }, {}, {}
 	local tags = {
 		GetTagged = function(_, tag: string)
@@ -51,7 +52,7 @@ local function rig()
 			return { lowEnd = fps < 30 }
 		end,
 	}
-	local isOn = WorldFx.mount(motion, Device, tags, step)
+	local isOn = WorldFx.mount(motion, Device, tags, step, spend)
 	local function run(seconds: number, dt: number?)
 		for _ = 1, math.ceil(seconds / (dt or 1 / 60)) do
 			steps[1](dt or 1 / 60)
@@ -127,5 +128,45 @@ return function(t)
 		r.state.motion = true
 		r.run(WorldFx.EVERY + 0.05)
 		t.expect(lamp.Enabled, "and back on when the gate lifts")
+	end)
+
+	-- #1569: Full's budget by graphics level scales the authored Rate and caps the lights
+	-- to the nearest few; a level change re-applies, and Lite still turns everything off.
+	t.test("Full's budget scales emitter rates and keeps the nearest lights", function()
+		local budget = { rate = 0.5, lights = 2 }
+		local r = rig({
+			budget = function()
+				return budget
+			end,
+			eye = function()
+				return Vector3.zero
+			end,
+		})
+		local lamps = {}
+		for i = 1, 4 do
+			local lamp = { Enabled = true, Parent = { Position = Vector3.new(i * 10, 0, 0) } }
+			function lamp.Parent.IsA(_, class: string)
+				return class == "BasePart"
+			end
+			function lamp.IsA(_, class: string)
+				return class == "Light"
+			end
+			lamps[i] = lamp
+			table.insert(r.tagged, lamp)
+		end
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(r.tagged[1].Rate == 5 and r.tagged[2].Rate == 5, "half the authored rate")
+		t.expect(lamps[1].Enabled and lamps[2].Enabled, "the two nearest lights stay on")
+		t.expect(not lamps[3].Enabled and not lamps[4].Enabled, "the far two go off")
+		lamps[4].Parent.Position = Vector3.new(1, 0, 0) -- the camera moved beside it
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(lamps[4].Enabled and not lamps[2].Enabled, "the cap follows the camera")
+		budget = { rate = 1, lights = 24 }
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(r.tagged[1].Rate == 10, "a higher level restores the authored rate, not 5")
+		t.expect(lamps[2].Enabled and lamps[3].Enabled, "and the lights under its cap")
+		r.state.motion = false
+		r.run(WorldFx.EVERY + 0.05)
+		t.expect(not lamps[1].Enabled and not r.tagged[1].Enabled, "Lite still turns all off")
 	end)
 end

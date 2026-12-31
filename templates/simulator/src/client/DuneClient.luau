@@ -65,7 +65,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		motion,
 		require(ReplicatedStorage.Framework.device.Device),
 		game:GetService("CollectionService"),
-		game:GetService("RunService").PreRender
+		game:GetService("RunService").PreRender,
+		require(script.Parent.WorldFx).live() -- Full's budget by graphics level (#1569)
 	)
 	local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
 		return settings

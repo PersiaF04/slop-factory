@@ -33,7 +33,7 @@ local SITES: { [string]: { string } } = {
 	},
 	["templates/simulator/src/client/DuneClient.luau"] = {
 		'local c = game:GetService("RunService").PreRender:Connect(fn)\tthe env onStep for the dune leg\'s motion modules',
-		'game:GetService("RunService").PreRender\tthe WorldFx hand-off: the SpiceDust emitters\' gate',
+		'game:GetService("RunService").PreRender,\tthe WorldFx hand-off: the SpiceDust emitters\' gate',
 		"RunService:BindToRenderStep(\tWurmShake: a hit's short camera shake, bound only while motion is on",
 		'game:GetService("RunService").RenderStepped:Connect(function()\tWurmView.step + the shop preview\'s turn; both early-out when idle',
 	},
@@ -45,7 +45,7 @@ local SITES: { [string]: { string } } = {
 		'game:GetService("RunService").Heartbeat:Connect(fn)\tSpaceSky\'s onStep: island sky and gravity reads',
 		":BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, fn)\tenv.camera's bind: FOV punches and shakes at Camera+1",
 		'game:GetService("RunService").PreRender:Connect(fn)\tKiteFade\'s onStep',
-		'game:GetService("RunService").PreRender\tthe WorldFx hand-off: the waterfall spray gate',
+		'game:GetService("RunService").PreRender,\tthe WorldFx hand-off: the waterfall spray gate',
 		'game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition).new({\tZoneTransition.step: sky band crossings',
 		'game:GetService("RunService").Heartbeat:Connect(function(dt)\tthe shared windSways loop: card cords and critter breath',
 		'local c = game:GetService("RunService").PreRender:Connect(fn)\tthe event kite locker\'s step',
