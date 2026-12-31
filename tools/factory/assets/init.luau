@@ -37,8 +37,15 @@ end
 -- Returns { icon = id, thumbnail = id, sfx = { [key] = id } }. Ids the spec already has are
 -- kept, never uploaded again, and so are keys the plan no longer lists (hand-made SFX).
 -- `art(key)` returns the committed art/store/<key>.png, which wins over a drawing; a scene
--- image without one stays 0 (or keeps its id) until its art is committed.
-function Assets.make(spec: any, env: Env, request: (any) -> any, art: ((string) -> string?)?): any
+-- image without one stays 0 (or keeps its id) until its art is committed. `sleep` (task.wait
+-- in the CLI) spaces out the operation polls; without it they run back to back (tests).
+function Assets.make(
+	spec: any,
+	env: Env,
+	request: (any) -> any,
+	art: ((string) -> string?)?,
+	sleep: ((number) -> ())?
+): any
 	local plan = Plan.build(spec)
 	local ids = table.clone(spec.assets or {})
 	ids.sfx = table.clone(ids.sfx or {})
@@ -52,6 +59,8 @@ function Assets.make(spec: any, env: Env, request: (any) -> any, art: ((string) 
 			apiKey = env.ROBLOX_OPEN_CLOUD_KEY :: string,
 			creator = creator,
 			request = request,
+			sleep = sleep,
+			maxPolls = if sleep then 60 else nil, -- a minute for audio moderation to finish
 		})
 	local sfx = online
 		and env.ELEVENLABS_API_KEY

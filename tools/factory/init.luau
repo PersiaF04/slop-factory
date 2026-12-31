@@ -3,6 +3,7 @@ local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local stdio = require("@lune/stdio")
+local task = require("@lune/task")
 local Art = require("./art/import")
 local ArtPrompts = require("./art/prompts")
 local Assets = require("./assets")
@@ -184,7 +185,7 @@ if command.name == "assets" then
 	local store = (string.match(command.spec, "^(.*)/[^/]+$") or ".") .. "/art/store/"
 	local ids = Assets.make(spec, process.env, net.request, function(key)
 		return if fs.isFile(`{store}{key}.png`) then fs.readFile(`{store}{key}.png`) else nil
-	end)
+	end, task.wait)
 	fs.writeFile(command.spec, Assets.writeBack(fs.readFile(command.spec), ids))
 	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
 elseif command.name == "art" then
