@@ -132,4 +132,19 @@ return function(t)
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		t.expect(server:find("ZoneMap).setFlags(", 1, true) ~= nil, "the server's call")
 	end)
+	t.test("a locked zone's cloud is translucent and below its numbered marker", function()
+		local s = fs.readFile("templates/simulator/src/client/ui/JourneyMap.luau")
+		t.expect(
+			s:find('top.Name, top.ZIndex = "Top", 6', 1, true) ~= nil,
+			"the zone marker draws over the cloud"
+		)
+		t.expect(
+			s:find("BackgroundTransparency = 0.38", 1, true) ~= nil,
+			"the cloud is translucent"
+		)
+		t.expect(
+			s:find("d.ZIndex = 2 + k", 1, true) ~= nil,
+			"the cloud's highest puff stays under the marker"
+		)
+	end)
 end

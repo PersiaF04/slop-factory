@@ -4,6 +4,7 @@
 -- #1562 retired the old "ribbon ink reads at 4.5:1 on the rarity colour" check: the ribbon text
 -- is white with an ink outline now (TextInk, Persia 12-27), so the outline carries it; the
 -- specs below check that rule and the card text's contrast instead.
+local fs = require("@lune/fs")
 local Config = require("../games/kite-rush/Config")
 local CritterSlot = require("../templates/simulator/src/client/ui/CritterSlot")
 local RewardFx = require("../packages/framework/src/RewardFx")
@@ -35,13 +36,23 @@ return function(t)
 	t.test("a found critter shows its name in ink on a light rarity card", function()
 		local look = CritterSlot.look(Theme, entry(true, 3), rare, "???")
 		t.expect(look.name == "gale Moth" and look.mark == "G", look.mark)
-		t.expect(look.disc == rare and look.ring ~= rare, "a rarity portrait with a darker rim")
-		t.expect(look.face ~= Theme.base.paper, "the card is tinted, not plain paper")
+		t.expect(look.disc ~= rare and look.ring ~= rare, "a calm portrait fill with a rarity rim")
+		t.expect(look.face ~= Theme.base.paper, "the card is lightly tinted, not plain paper")
 		t.expect(TextInk.decide(look.nameInk, look.face).outline == 0, "ink sits on a light card")
 		t.expect(look.nameEdge == 0, "no dark outline on the light card")
 		t.expect(Theme.contrast(look.nameInk, look.face) >= 4.5, `name on {look.face}`)
 		t.expect(look.count == "x3", look.count)
 		t.expect(CritterSlot.look(Theme, entry(true, 1), rare, "?").count == "", "one is no tag")
+	end)
+
+	t.test("found cells use pooled still mesh portraits, never a direct ViewportFrame", function()
+		local s = fs.readFile("templates/simulator/src/client/ui/CritterSlot.luau")
+		t.expect(s:find('lease("critterViewport")', 1, true) ~= nil, "the slot leases a portrait")
+		t.expect(s:find('Instance.new("ViewportFrame")', 1, true) == nil, "FxPool owns the frame")
+		t.expect(
+			s:find("WorldModel", 1, true) ~= nil and s:find("GetBoundingBox", 1, true) ~= nil,
+			"the mesh fills the portrait"
+		)
 	end)
 
 	t.test("every rarity is lively and both card faces read", function()
