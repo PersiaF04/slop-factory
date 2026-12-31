@@ -772,10 +772,12 @@ Rules.SPIN = {
 Rules.PULL_TEXT =
 	{ hold = "Hold to train", release = "Release now!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = {
+	button = "Spin (%d)",
 	ready = "Free spin!",
 	wait = "Spin in %s",
 	won = "%s: +%s %s",
-	extra = "Extra spin R$%s",
+	extra = "%s R$%s",
+	skip = "Skip %dm · %d %s",
 	prize = "+%s %s", -- the reveal card's amount: +1.2K Breeze
 	collect = "Collect",
 	streak = "Daily streak", -- the spin stage's way to the streak calendar
