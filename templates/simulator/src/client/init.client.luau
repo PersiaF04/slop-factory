@@ -282,7 +282,8 @@ require(script.WorldFx).mount(
 	motion,
 	Device,
 	game:GetService("CollectionService"),
-	game:GetService("RunService").PreRender
+	game:GetService("RunService").PreRender,
+	require(script.WorldFx).live() -- Full's budget by graphics level (#1569)
 )
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
