@@ -5,7 +5,15 @@ local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 return function(t)
 	t.test("the per-second timer no longer depends on Train activity", function()
 		t.expect(not string.find(server, "Rules.spinActive", 1, true), "old activity gate")
-		t.expect(string.find(server, "SpinBank.tick(saved, day, 1, spinEvery, spinCap)", 1, true))
+		-- The call spans lines (stylua), so match it with whitespace allowed between arguments.
+		t.expect(
+			string.find(
+				server,
+				"SpinBank%.tick%(%s*saved,%s*day,%s*1,%s*%(spinSpec%.interval or SpinBank%.INTERVAL%),"
+					.. "%s*%(spinSpec%.cap or SpinBank%.CAP%),?%s*%)"
+			),
+			"timer ticks the bank with the spec interval and cap"
+		)
 		t.expect(string.find(server, 'player:SetAttribute("SpinBank"', 1, true), "HUD count")
 	end)
 	t.test("gem skip and the Robux spin packs are wired from the spec", function()
