@@ -47,12 +47,13 @@ return function(t)
 		t.expect(
 			string.find(
 				post.body,
-				'name="request"; filename="request.json"\r\nContent-Type: application/json',
+				'Content-Disposition: form-data; name="request"\r\n\r\n{',
 				1,
 				true
 			),
-			"the request part declares JSON"
+			"the request part is a plain form field: no filename, no Content-Type"
 		)
+		t.expect(not string.find(post.body, "request.json", 1, true), "no request filename")
 		t.expect(string.find(post.body, '"userId":1000001', 1, true), "creator in request part")
 		t.expect(
 			string.find(

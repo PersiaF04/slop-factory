@@ -1,5 +1,5 @@
 -- .github/workflows/assets.yml (#1568): `factory assets` with CI's Open Cloud key, run by hand
--- only, its ids pushed to a branch it opens a PR from. The key reaches the job through env alone.
+-- only, its ids pushed to a branch it opens a PR from. The keys reach the job through env alone.
 local fs = require("@lune/fs")
 
 return function(t)
@@ -15,9 +15,9 @@ return function(t)
 		t.expect(not string.find(workflow, "push origin main", 1, true))
 	end)
 
-	t.test("uploads with the Open Cloud key only, then regenerates the game", function()
+	t.test("uploads with the Open Cloud and ElevenLabs keys, then regenerates the game", function()
 		local _, keys = string.gsub(workflow, "secrets%.", "")
-		t.expect(keys == 1, `one secret ({keys})`)
+		t.expect(keys == 2, `two secrets ({keys})`)
 		t.expect(
 			string.find(
 				workflow,
@@ -26,7 +26,12 @@ return function(t)
 				true
 			) ~= nil
 		)
-		t.expect(not string.find(workflow, "ELEVENLABS", 1, true), "no SFX generation")
+		-- The planned SFX (the Mega-Wurm roar, #1164) are generated in CI, then uploaded.
+		t.expect(
+			string.find(workflow, "ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}", 1, true)
+				~= nil,
+			"SFX generation key"
+		)
 		local assets = string.find(workflow, "lune run tools/factory assets", 1, true)
 		local new = string.find(workflow, "lune run tools/factory new", 1, true)
 		t.expect(assets ~= nil and new ~= nil and assets < new)
