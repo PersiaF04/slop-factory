@@ -98,6 +98,7 @@ function SpinWheel.mount(d: Deps)
 			ZIndex = 4,
 		}, face)
 	end
+	local labels, winStrokes = {}, {}
 	local function paint(from: number, colour: string, z: number)
 		local half = if from < 180 then halves[1] else halves[2]
 		local f = new("Frame", {
@@ -157,7 +158,8 @@ function SpinWheel.mount(d: Deps)
 			LineHeight = 0.85,
 			ZIndex = 22,
 		}, face)
-		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, label)
+		winStrokes[i] = new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, label)
+		labels[i] = label
 	end
 
 	-- The light-bulb rim: one loop steps the chase, sleeping while the card is closed and
@@ -183,19 +185,51 @@ function SpinWheel.mount(d: Deps)
 		end
 	end)
 
-	-- The fixed kite pointer over the rim's top, then a gold hub on the still centre.
+	-- The fixed slim needle: a shaft and small diamond whose downward point dips into the ring.
 	local pointer = new("Frame", {
-		Size = UDim2.fromScale(0.14, 0.14),
+		Name = "Needle",
+		Size = UDim2.fromScale(0.08, 0.17),
 		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.08), -- device-check: ignore (over the rim's top)
-		Rotation = 45,
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+	}, root)
+	local shaft = new("Frame", {
+		Size = UDim2.fromScale(0.24, 0.62),
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0), -- device-check: ignore (inside the needle holder)
 		BackgroundColor3 = hex(tokens.close),
 		BorderSizePixel = 0,
 		ZIndex = 40,
-	}, root)
-	new("UIStroke", { Color = hex(tokens.paper), Thickness = Theme.stroke.regular }, pointer)
+	}, pointer)
+	new("UIStroke", { Color = hex(tokens.paper), Thickness = Theme.stroke.hairline }, shaft)
+	local tip = new("Frame", {
+		Name = "NeedleTip",
+		Size = UDim2.fromScale(0.5, 0.28),
+		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.67), -- device-check: ignore (inside the needle holder)
+		Rotation = 45,
+		BackgroundColor3 = hex(tokens.close),
+		BorderSizePixel = 0,
+		ZIndex = 41,
+	}, pointer)
+	new("UIStroke", { Color = hex(tokens.paper), Thickness = Theme.stroke.hairline }, tip)
 	local hub = disc(0.18, tokens.paper, root, 35)
 	disc(0.62, tokens.premium, hub, 36)
+
+	local function clearWin()
+		for i, label in labels do
+			label.TextTransparency = 0
+			winStrokes[i].Color, winStrokes[i].Thickness = hex(tokens.ink), 1.5
+		end
+	end
+	local function showWin(index: number)
+		for i, label in labels do
+			label.TextTransparency = if i == index then 0 else 0.48
+			winStrokes[i].Color = hex(if i == index then tokens.premium else tokens.ink)
+			winStrokes[i].Thickness = if i == index then Theme.stroke.bold else 1.5
+		end
+	end
 
 	local wheel, spinning = { root = root }, false
 	function wheel.busy(): boolean
@@ -211,8 +245,10 @@ function SpinWheel.mount(d: Deps)
 		local to = Roulette.target(from, index, n, math.random() * 2 - 1)
 		if not d.motion.enabled() then
 			aim(to)
+			showWin(index)
 			return done()
 		end
+		clearWin()
 		spinning, mode = true, "spin"
 		local over, start, peg = Roulette.over(n), d.clock(), Roulette.peg(from, n)
 		local hit, heard = -math.huge, nil
@@ -229,11 +265,12 @@ function SpinWheel.mount(d: Deps)
 				end
 			end
 			aim(a)
-			pointer.Rotation = 45 - Roulette.flick(now - hit) -- a peg knocks the pointer
+			pointer.Rotation = -Roulette.flick(now - hit) -- a peg knocks the pointer
 			if t >= 1 then
 				stop()
 				aim(to)
-				pointer.Rotation, spinning, mode, flash = 45, false, "idle", 12 -- ~1.7 s of win flash
+				pointer.Rotation, spinning, mode, flash = 0, false, "idle", 12 -- ~1.7 s of win flash
+				showWin(index)
 				done()
 			end
 		end)

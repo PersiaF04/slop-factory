@@ -15,6 +15,7 @@ return function(t)
 			"timer ticks the bank with the spec interval and cap"
 		)
 		t.expect(string.find(server, 'player:SetAttribute("SpinBank"', 1, true), "HUD count")
+		t.expect(string.find(server, "saved.spin.perkDay", 1, true), "rebirth dailySpin perk")
 	end)
 	t.test("gem skip and the Robux spin packs are wired from the spec", function()
 		t.expect(
