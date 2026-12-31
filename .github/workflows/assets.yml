@@ -39,19 +39,24 @@ jobs:
           ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
           # Generates the planned SFX (e.g. the Mega-Wurm roar, #1164); without it they stay 0.
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          # The owning group. The games API reports creator id 0 for a private experience.
+          ROBLOX_CREATOR_GROUP_ID: ${{ secrets.ROBLOX_CREATOR_GROUP_ID }}
           GAME: ${{ inputs.game }}
         run: |
           [[ "$GAME" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$GAME/spec.yaml" ]] || { echo "no games/$GAME"; exit 1; }
           spec="games/$GAME/spec.yaml"
           template="$(sed -nE 's/^template: *([a-z]+).*/\1/p' "$spec")"
-          # Uploads go to the experience's owner, read from Roblox's public games API.
-          universe="$(grep -oE 'universeId: [0-9]+' "$spec" | grep -oE '[0-9]+')"
-          creator="$(curl -sSf --retry 3 "https://games.roblox.com/v1/games?universeIds=$universe" | jq -r '.data[0].creator | "\(.type) \(.id)"')"
-          case "$creator" in
-            "Group "*) export ROBLOX_CREATOR_GROUP_ID="${creator#Group }" ;;
-            "User "*) export ROBLOX_CREATOR_USER_ID="${creator#User }" ;;
-            *) echo "no creator for universe $universe"; exit 1 ;;
-          esac
+          # Uploads go to the experience's owner: the group secret, else Roblox's public games API.
+          if [[ ! "$ROBLOX_CREATOR_GROUP_ID" =~ ^[1-9][0-9]*$ ]]; then
+            unset ROBLOX_CREATOR_GROUP_ID
+            universe="$(grep -oE 'universeId: [0-9]+' "$spec" | grep -oE '[0-9]+')"
+            creator="$(curl -sSf --retry 3 "https://games.roblox.com/v1/games?universeIds=$universe" | jq -r '.data[0].creator | "\(.type) \(.id)"')"
+            case "$creator" in
+              "Group "[1-9]*) export ROBLOX_CREATOR_GROUP_ID="${creator#Group }" ;;
+              "User "[1-9]*) export ROBLOX_CREATOR_USER_ID="${creator#User }" ;;
+              *) echo "no creator for universe $universe ($creator)"; exit 1 ;;
+            esac
+          fi
           lune run tools/factory assets "$template" "$spec"
           lune run tools/factory new "$template" "$spec"
           git diff --stat

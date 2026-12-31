@@ -15,9 +15,12 @@ return function(t)
 		t.expect(not string.find(workflow, "push origin main", 1, true))
 	end)
 
-	t.test("uploads with the Open Cloud and ElevenLabs keys, then regenerates the game", function()
+	t.test("uploads with the Open Cloud, ElevenLabs and group secrets, then regenerates", function()
 		local _, keys = string.gsub(workflow, "secrets%.", "")
-		t.expect(keys == 2, `two secrets ({keys})`)
+		t.expect(keys == 3, `three secrets ({keys})`)
+		-- The owning group comes from a secret: the games API says 0 for a private game.
+		local group = "ROBLOX_CREATOR_GROUP_ID: ${{ secrets.ROBLOX_CREATOR_GROUP_ID }}"
+		t.expect(string.find(workflow, group, 1, true) ~= nil, "group secret")
 		t.expect(
 			string.find(
 				workflow,
