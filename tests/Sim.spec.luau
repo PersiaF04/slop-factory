@@ -185,8 +185,8 @@ return function(t)
 	t.test("the CLI prints the report and exits 1 on a broken curve", function()
 		-- Kite Rush with the old steep rebirth price (x1.6 a rebirth) breaks the curve.
 		local text = fs.readFile("games/kite-rush/spec.yaml")
-		local steep = string.gsub(text, "growth: 1.07", "growth: 1.6")
-		t.expect(steep ~= text, "kite-rush rebirth line changed: update this test")
+		local steep, swaps = string.gsub(text, "\n  growth: 1.15\n", "\n  growth: 1.6\n")
+		t.expect(swaps == 1, "kite-rush rebirth line changed: update this test")
 		fs.writeDir("build")
 		local spec = "build/sim-steep.yaml"
 		fs.writeFile(spec, steep)
