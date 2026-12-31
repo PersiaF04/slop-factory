@@ -254,6 +254,7 @@ local env = {
 			return layers.get("FX")
 		end,
 		delay = task.delay,
+		budget = require(script.WorldFx).live().budget, -- fewer burst particles at low levels
 	}),
 	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 	-- Kites in the way fade, and the saved kite views apply, locally only (#1170).
@@ -284,8 +285,7 @@ require(script.WorldFx).mount( -- the server's waterfall spray follows the same 
 	game:GetService("RunService").PreRender,
 	require(script.WorldFx).live() -- and Full's budget by graphics level
 )
--- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
-require(script.WorldGlow).mount(env.fx)
+require(script.WorldGlow).mount(env.fx) -- glows on rare critters and claimable chests (#1143)
 -- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
 game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition).new({
 	motion = motion,
