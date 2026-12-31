@@ -162,4 +162,14 @@ return function(t)
 		t.expect(#log == 0 and not raid.tap(ana, 1, false, 11), "no raid after the event")
 		EVENT.ends = 99999
 	end)
+	t.test("no warning for a raid whose start the event end cancels", function()
+		local raid, _, log = make()
+		EVENT.ends = 1000 -- at 950 the clock would warn about the cancelled 1000 start
+		raid.tick(950)
+		t.expect(log.state.phase == "off", tostring(log.state.phase))
+		EVENT.ends = 1001 -- one second of raid remains inside, so the warning is honest
+		raid.tick(950)
+		t.expect(log.state.phase == "warn" and log.state.left == 50, tostring(log.state.phase))
+		EVENT.ends = 99999
+	end)
 end
