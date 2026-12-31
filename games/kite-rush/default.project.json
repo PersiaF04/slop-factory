@@ -104,6 +104,7 @@
         "Skydive": { "$path": "../../templates/simulator/src/shared/Skydive.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
         "Space": { "$path": "../../templates/simulator/src/shared/Space.luau" },
+        "SpinBank": { "$path": "../../templates/simulator/src/shared/SpinBank.luau" },
         "Stage": { "$path": "../../templates/simulator/src/shared/Stage.luau" },
         "Starfall": { "$path": "../../templates/simulator/src/shared/Starfall.luau" },
         "Store": { "$path": "../../templates/simulator/src/shared/Store.luau" },
