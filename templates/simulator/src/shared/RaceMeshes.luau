@@ -28,12 +28,15 @@ function RaceMeshes.rebuild(part: any, assets: any, content: any): any
 	if not (assets and content and part:IsA("MeshPart") and part.MeshId ~= "") then
 		return part
 	end
+	-- Fidelity is fixed at creation, so a Box or Hull stub passes its cheap collider along.
+	local options = {}
+	for _, key in { "CollisionFidelity", "RenderFidelity" } do
+		pcall(function()
+			options[key] = part[key]
+		end)
+	end
 	local ok, fresh = pcall(function()
-		-- fidelity is read-only after creation: a Box or Hull stub keeps its cheap collider
-		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId), {
-			CollisionFidelity = part.CollisionFidelity,
-			RenderFidelity = part.RenderFidelity,
-		})
+		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId), options)
 	end)
 	if not (ok and fresh) then
 		return part

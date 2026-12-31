@@ -8,7 +8,6 @@ local function deck(meshId)
 	local model = roblox.Instance.new("Model")
 	local mesh = roblox.Instance.new("MeshPart")
 	mesh.Name, mesh.MeshId, mesh.Parent = "Deck", meshId, model
-	mesh.CollisionFidelity = roblox.Enum.CollisionFidelity.Box -- Lune has no default to read
 	return model, mesh
 end
 
