@@ -1,7 +1,7 @@
 --!strict
 -- HatchReveal (#1140, part of the #1131 UI upgrade): the critter hatch reveal's pure rules.
 -- The SERVER has already granted the critters by the time a reveal starts (InventorySync); this
--- only plans how the client shows them: enter -> brood -> wobble (swings that come faster and
+-- only plans how the client shows them: the rarest tier counts down, then enter -> brood -> wobble (swings that come faster and
 -- faster, more of them for a rarer critter) -> the paper shell tears -> reveal -> hold ->
 -- dismiss. Timings come from client/ui/Motion's HATCH presets, passed in.
 --
@@ -13,6 +13,7 @@ local HatchReveal = {}
 HatchReveal.WOBBLE = table.freeze({ min = 2, max = 6, decay = 0.72 }) -- swings, and their speed-up
 HatchReveal.HOLD_STEP = 0.25 -- each rarity tier above the commonest holds 25% longer
 HatchReveal.FAST = 0.5 -- Fast Hatch halves every beat (Rules.HATCH.fast)
+HatchReveal.COUNTDOWN = 1.5 -- seconds of 3-2-1 before the rarest possible hatch
 HatchReveal.GRID = table.freeze({ wide = 5, tall = 3, max = 9 }) -- columns, and cells a card
 HatchReveal.SEEN = 30 -- s after a hatch the server still counts its HatchSeen report
 HatchReveal.BACKLOG = 27 -- critters waiting for a card at most; the rest go to the toast
@@ -39,7 +40,7 @@ function HatchReveal.timeline(
 	presets: Presets,
 	rank: number,
 	top: number,
-	opts: { fast: boolean?, gated: boolean? }
+	opts: { fast: boolean?, gated: boolean?, epic: boolean? }
 ): { Beat }
 	local scale = if opts.fast then HatchReveal.FAST else 1
 	local beats, at = {}, 0
@@ -48,6 +49,9 @@ function HatchReveal.timeline(
 		at += seconds * scale
 	end
 	if not opts.gated then
+		if opts.epic then
+			add("countdown", HatchReveal.COUNTDOWN)
+		end
 		add("enter", presets.burst.time)
 		add("anticipate", presets.brood.time)
 		local swings = 0
