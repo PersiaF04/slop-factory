@@ -76,14 +76,20 @@ local function face(env: Env, node: any, fill: string, radius: number)
 	stroke.Parent = node
 end
 
--- White label with the dark text stroke, one font, type-scaled.
+-- The thin ink edge on white text (#1562): 1.5 px, or 1 px under 18 px so it never swamps
+-- the letters. A thick text stroke reads as the black blob Persia asked to remove.
+function Ui.edge(size: number): number
+	return if size < 18 then 1 else 1.5
+end
+
+-- White label with the thin dark text edge, one font, type-scaled.
 local function ink(env: Env, node: any, level: string)
 	local rbx, theme = env.rbx, env.theme
 	node.Font = (rbx.Enum.Font :: any)[theme.font]
 	node.TextColor3 = color(env, theme.ink)
 	node.TextSize = (theme.text :: any)[level] or theme.text.body
 	local stroke = rbx.Instance.new("UIStroke")
-	stroke.Thickness, stroke.Color = 2, color(env, theme.outline)
+	stroke.Thickness, stroke.Color = Ui.edge(node.TextSize), color(env, theme.outline)
 	stroke.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Contextual
 	stroke.Parent = node
 end
