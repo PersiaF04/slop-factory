@@ -290,6 +290,7 @@ local SPECS = {
 	UiEventDress = require("./UiEventDress.spec"),
 	UiEventMount = require("./UiEventMount.spec"),
 	DuneEvent = require("./DuneEvent.spec"),
+	DuneLaunch = require("./DuneLaunch.spec"),
 	SandPortal = require("./SandPortal.spec"),
 	RobloxCompile = require("./RobloxCompile.spec"),
 	HomePlace = require("./HomePlace.spec"),

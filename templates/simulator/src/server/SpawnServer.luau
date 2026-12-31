@@ -146,7 +146,7 @@ function SpawnServer.start(ctx: any)
 		}, portalAt, world, Rules.DUNE_TEXT, os.clock)
 		task.spawn(function()
 			while true do
-				task.wait(5)
+				task.wait(1)
 				portal.refresh()
 			end
 		end)
