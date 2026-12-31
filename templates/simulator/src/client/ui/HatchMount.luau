@@ -15,6 +15,7 @@ local HatchMount = {}
 
 HatchMount.ACTION = "HatchSkip"
 HatchMount.PUNCH = 3 -- degrees of FOV kick when a rare shell tears
+HatchMount.SHAKE = 0.8 -- degrees of screen wobble with it
 
 function HatchMount.mount(env: any, d: any)
 	local run, cas = d.game:GetService("RunService"), d.game:GetService("ContextActionService")
@@ -47,6 +48,7 @@ function HatchMount.mount(env: any, d: any)
 		end,
 		punch = function()
 			env.camera.punch(HatchMount.PUNCH)
+			env.camera.shake(HatchMount.SHAKE)
 		end,
 		cell = function(opts: any): any
 			opts.tag.rarity = opts.tag.word -- the colour-blind pattern for this rarity (#1196)

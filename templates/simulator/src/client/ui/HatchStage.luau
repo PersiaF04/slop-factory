@@ -90,6 +90,9 @@ function HatchStage.new(env: any)
 	end
 	local word, name = line("heading", 0.68), line("label", 0.79)
 	name.TextColor3 = hex(base.chalk)
+	local count = line("heading", 0.38)
+	count.Name, count.Visible, count.TextColor3 = "Countdown", false, hex(base.premium)
+	count.TextSize = Theme.size("heading", env.phone) * 2
 	local grid = at(stage, 1, 0.6, 0.5, 0.33) -- the multi-hatch cells (HatchReveal fills it)
 	grid.Visible = false
 	local skip = new("TextButton", {
@@ -107,8 +110,8 @@ function HatchStage.new(env: any)
 	new("UIStroke", { Color = hex(base.ink), Thickness = Theme.stroke.regular }, skip)
 
 	local s = { root = root, stage = stage, egg = egg, top = top }
-	s.bottom, s.art, s.word, s.name, s.grid, s.skip, s.glyph =
-		bottom, art, word, name, grid, skip, glyph
+	s.bottom, s.art, s.word, s.name, s.grid, s.skip, s.glyph, s.count =
+		bottom, art, word, name, grid, skip, glyph, count
 
 	-- Dresses the stage for one card; the egg is whole again and the critter hidden.
 	function s.paint(card: { hex: string, word: string, name: string, rare: boolean? })
@@ -116,7 +119,7 @@ function HatchStage.new(env: any)
 		word.Text, word.TextColor3, name.Text = card.word, tint, card.name
 		top.Position, top.Rotation = UDim2.fromScale(0.5, 0.25), 0 -- device-check: ignore (the shell's home)
 		bottom.Position, bottom.Rotation = UDim2.fromScale(0.5, 0.75), 0 -- device-check: ignore (the shell's home)
-		egg.Visible, art.Visible, grid.Visible = true, false, false
+		egg.Visible, art.Visible, grid.Visible, count.Visible = true, false, false, false
 	end
 
 	-- The critter's initial in its colour: the art when no model shows (CritterView's fallback).
