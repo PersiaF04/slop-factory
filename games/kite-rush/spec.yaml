@@ -388,7 +388,7 @@ monetization:
     - { id: 3753046768, name: Breeze Crate, price: 49, grant: { action: crate, seconds: 600 } }
     - { id: 3753046772, name: Raid Revive, price: 25, grant: { action: raidRevive } }
     # #888 plan, pending (id 0: the Catalogue skips it until it is created on Roblox).
-    - { id: 0, name: Skip the Wait, price: 29, priceReason: "Persia's #888 plan (R$29)", grant: { action: skipHurricane } }
+    - { id: 3756901767, name: Skip the Wait, price: 29, priceReason: "Persia's #888 plan (R$29)", grant: { action: skipHurricane } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
