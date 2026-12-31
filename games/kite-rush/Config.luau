@@ -1180,6 +1180,20 @@ return {
 				priceReason = "Persia's impulse buy (#888)",
 			},
 			{
+				grant = { action = "extraSpin", spins = 5 },
+				id = 3756160321,
+				name = "5 Spins",
+				price = 79,
+				priceReason = "Persia's #2185 price",
+			},
+			{
+				grant = { action = "extraSpin", spins = 10 },
+				id = 3756160435,
+				name = "10 Spins",
+				price = 149,
+				priceReason = "Persia's #2185 price",
+			},
+			{
 				grant = { amount = 2500, currency = "Static" },
 				id = 3753046614,
 				name = "Static Pack",
@@ -1520,6 +1534,11 @@ return {
 			refill = { amount = 5, currency = "Gems" },
 			seconds = 300,
 		},
+	},
+	spin = {
+		cap = 10,
+		interval = 3600,
+		skip = { currency = "Gems", perMinute = 1 },
 	},
 	streakGift = { day = 7, pet = "sunday_sunkite" },
 	streaming = {

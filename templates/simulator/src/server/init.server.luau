@@ -40,7 +40,6 @@ local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailySpin = require(Framework.DailySpin)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
@@ -62,6 +61,7 @@ local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SpinBank = require(ReplicatedStorage.Simulator.SpinBank)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -134,14 +134,7 @@ end))
 local function perksOfData(data: any): any
 	return RebirthPerks.forRebirths(Config, (data and data.rebirths) or 0)
 end
--- The dailySpin perk adds free spins at the last play threshold, one more spin a day.
-local function spinNeeds(data: any): { number }
-	local needs = table.clone(Rules.SPIN.needs)
-	for _ = 1, perksOfData(data).spins do
-		table.insert(needs, needs[#needs])
-	end
-	return needs
-end
+local spinSpec = (Config :: any).spin or {}
 -- +3 Pet Slots: the pass's slots per save, refreshed each second (ownership needs the player).
 local passSlots: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
 local inventory = Inventory.new({
@@ -276,9 +269,8 @@ local products = require(script.ProductsServer).start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	RandomPolicy = RandomPolicy,
 	policyService = PolicyService,
-	dailySpin = DailySpin,
+	spinBank = SpinBank,
 	spinDay = spinDay,
-	spinNeeds = spinNeeds,
 	incomeOf = incomeOf,
 	raidLive = function()
 		return raidLive
@@ -373,7 +365,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		players = Players,
 		saves = saves,
 		economy = economy,
-		dailySpin = DailySpin,
+		dailySpin = SpinBank,
 		spinDay = spinDay,
 		random = math.random,
 		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
@@ -589,11 +581,19 @@ task.spawn(function()
 					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
 				end
 				quests.flush(player, saved)
-				local day, last = spinDay(), trainer.combo(player)
-				if Rules.spinActive(last and last.at, os.clock()) then
-					DailySpin.play(saved, day, 1)
-				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, spinNeeds(saved)) or -1)
+				local day = spinDay()
+				SpinBank.tick(
+					saved,
+					day,
+					1,
+					(spinSpec.interval or SpinBank.INTERVAL),
+					(spinSpec.cap or SpinBank.CAP)
+				) -- in game, whatever they are doing
+				player:SetAttribute(
+					"SpinLeft",
+					SpinBank.left(saved, day, (spinSpec.interval or SpinBank.INTERVAL))
+				)
+				player:SetAttribute("SpinBank", SpinBank.bank(saved, day))
 				-- Milestone perks (#976): auto-train taps at half speed; the rest are
 				-- attributes the HUD cards read.
 				local held = perksOfData(saved)
@@ -761,18 +761,16 @@ local hatch = require(script.HatchServer).start({
 	moments = moments,
 })
 
--- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
+-- The wheel is server-authoritative: the client asks, the bank spends before the server rolls.
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	-- A bought spin is a paid random item (#1566): restricted players get a fixed prize. The
-	-- lookup may yield, so it runs before the spin is spent.
+	-- A bought spin is a paid random item (#1566): restricted players get its fixed prize.
 	local fixed = Rules.spinIsPaid(Config) and products.policy.restricted(player)
-	local extras = DailySpin.extra(data, spinDay())
-	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
+	local prize, paidSpin = SpinBank.spin(data, spinDay(), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end, fixed)
-	if prize and fixed and DailySpin.extra(data, spinDay()) < extras then
+	if prize and fixed and paidSpin then
 		analytics.custom(player, "SpinFixed", 1) -- a bought spin paid out without a roll
 	end
 	if prize then
@@ -782,10 +780,39 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+		player:SetAttribute(
+			"SpinLeft",
+			SpinBank.left(data, spinDay(), (spinSpec.interval or SpinBank.INTERVAL))
+		)
+		player:SetAttribute("SpinBank", SpinBank.bank(data, spinDay()))
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
+	end
+end)
+
+-- Finish the current hour early with Gems; the spec prices whole minutes left. Never sell
+-- a timer spin into a full bank: reward and Robux spins may sit over the cap, but the timer
+-- cap is hard.
+remote("SpinSkip", {}, function(player, data)
+	local skip = spinSpec.skip or {}
+	local perMinute = skip.perMinute or 1
+	if SpinBank.bank(data, spinDay()) >= (spinSpec.cap or SpinBank.CAP) then
+		return
+	end
+	local cost =
+		SpinBank.skipCost(data, spinDay(), (spinSpec.interval or SpinBank.INTERVAL), perMinute)
+	local paid = economy:apply(player, data, {
+		currency = skip.currency or "Gems",
+		amount = -cost,
+		reason = "Shop",
+	})
+	if paid and SpinBank.finish(data, spinDay(), (spinSpec.cap or SpinBank.CAP)) then
+		player:SetAttribute(
+			"SpinLeft",
+			SpinBank.left(data, spinDay(), (spinSpec.interval or SpinBank.INTERVAL))
+		)
+		player:SetAttribute("SpinBank", SpinBank.bank(data, spinDay()))
 	end
 end)
 
@@ -2484,9 +2511,13 @@ if #Rules.gifts(Config) > 0 then
 			return eco.gainOf(player, data)
 		end,
 		progress = questProgress,
-		spin = function(player, data) -- today's day, not the day this server started
-			Rules.actions(Config, spinDay).extraSpin(player, data, nil)
-			player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+		spin = function(player, data) -- reward spins are unpaid and ignore the timer cap
+			SpinBank.grant(data, spinDay(), 1)
+			player:SetAttribute(
+				"SpinLeft",
+				SpinBank.left(data, spinDay(), (spinSpec.interval or SpinBank.INTERVAL))
+			)
+			player:SetAttribute("SpinBank", SpinBank.bank(data, spinDay()))
 		end,
 		synced = function(player, data)
 			inventorySync:FireClient(player, data.inventory)

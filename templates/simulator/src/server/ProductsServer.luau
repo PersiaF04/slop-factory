@@ -7,13 +7,13 @@ local ProductsServer = {}
 
 -- ctx: Config, rules, saves, economy, analytics, monetization (Framework.Monetization),
 -- catalogue (Catalogue.new's result), RandomPolicy (the gate class), policyService,
--- dailySpin, spinDay, spinNeeds, incomeOf (the per-second cache; a live table), perkLuck,
+-- spinBank, spinDay, incomeOf (the per-second cache; a live table), perkLuck,
 -- and zero-arg getters raidLive/tutorials/storm for the apis built later in init.
 -- Returns { passes, policy, eggIsPaid, perkOf, passBonus, luck }.
 function ProductsServer.start(ctx: any)
 	local Config, Rules = ctx.Config, ctx.rules
 	local saves, economy, analytics = ctx.saves, ctx.economy, ctx.analytics
-	local DailySpin, spinDay, spinNeeds = ctx.dailySpin, ctx.spinDay, ctx.spinNeeds
+	local SpinBank, spinDay = ctx.spinBank, ctx.spinDay
 
 	-- Product hooks that never yield: income is cached each second, the raid is set once
 	-- built.
@@ -57,7 +57,11 @@ function ProductsServer.start(ctx: any)
 	spinActions.extraSpin = function(player: Player?, data: any, _product: any)
 		local ok = grantSpin(player, data, _product)
 		if ok and player then
-			player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+			player:SetAttribute(
+				"SpinLeft",
+				SpinBank.left(data, spinDay(), (Config.spin or {}).interval or SpinBank.INTERVAL)
+			)
+			player:SetAttribute("SpinBank", SpinBank.bank(data, spinDay()))
 		end
 		return ok
 	end

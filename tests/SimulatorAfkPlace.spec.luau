@@ -3,7 +3,7 @@
 -- the world bits are real @lune/roblox instances like SimulatorWorld.spec's.
 local roblox = require("@lune/roblox")
 local Afk = require("../templates/simulator/src/server/Afk")
-local DailySpin = require("../packages/framework/src/DailySpin")
+local SpinBank = require("../templates/simulator/src/shared/SpinBank")
 local MapKit = require("../packages/framework/src/MapKit")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
@@ -84,7 +84,7 @@ local function rig(data: any)
 				return 100
 			end,
 		},
-		dailySpin = DailySpin,
+		dailySpin = SpinBank,
 		spinDay = function()
 			return 1
 		end,

@@ -3,7 +3,7 @@
 -- grant; where the marker lives on the save (`redeemed`, `daily.day`, `claimed`, `used`,
 -- `_purchases`) a save + reload still grants nothing. Handlers run at the injected-deps level.
 local CodeDesk = require("../templates/simulator/src/shared/CodeDesk")
-local DailySpin = require("../packages/framework/src/DailySpin")
+local SpinBank = require("../templates/simulator/src/shared/SpinBank")
 local Economy = require("../packages/framework/src/Economy")
 local EventQuests = require("../templates/simulator/src/shared/EventQuests")
 local Gifts = require("../templates/simulator/src/server/Gifts")
@@ -155,10 +155,10 @@ return function(t)
 	t.test("daily spin: the earned spin is spent before it pays, once", function()
 		local prizes = { { name = "p", weight = 1, amount = 5 } }
 		local data = {}
-		DailySpin.play(data, 3, 60)
-		t.expect(DailySpin.spin(data, 3, 60, prizes, math.random) ~= nil, "the earned spin rolls")
-		t.expect(DailySpin.spin(data, 3, 60, prizes, math.random) == nil, "same tick: spent")
-		t.expect(DailySpin.spin(reload(data), 3, 60, prizes, math.random) == nil, "reload: spent")
+		SpinBank.tick(data, 3, 3600)
+		t.expect(SpinBank.spin(data, 3, prizes, math.random) ~= nil, "the earned spin rolls")
+		t.expect(SpinBank.spin(data, 3, prizes, math.random) == nil, "same tick: spent")
+		t.expect(SpinBank.spin(reload(data), 3, prizes, math.random) == nil, "reload: spent")
 	end)
 
 	t.test("receipts: the same purchase id grants once, and a reload still knows it", function()
