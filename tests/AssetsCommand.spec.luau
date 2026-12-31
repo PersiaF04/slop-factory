@@ -58,6 +58,12 @@ return function(t)
 	end)
 
 	t.test("keeps ids the spec has and uploads only the missing ones", function()
+		-- Kite Rush as if only its hand-made SFX had ids: no images, no planned SFX yet.
+		local partial = table.clone(spec)
+		partial.assets = { sfx = table.clone(spec.assets.sfx) }
+		for _, key in { "train", "rushTap", "crinkle", "wurmRoar" } do
+			partial.assets.sfx[key] = nil
+		end
 		local uploads = {}
 		local function request(options)
 			table.insert(
@@ -72,7 +78,7 @@ return function(t)
 		end
 		-- No ElevenLabs key: sounds the spec lacks stay 0, and the ones it has keep their ids.
 		local ids = Assets.make(
-			spec,
+			partial,
 			{ ROBLOX_OPEN_CLOUD_KEY = "k", ROBLOX_CREATOR_USER_ID = "1" },
 			request
 		)

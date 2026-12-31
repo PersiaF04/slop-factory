@@ -485,13 +485,15 @@ events:
 
 # Asset ids written by `factory assets`; regenerate instead of editing.
 assets:
-  icon: 0
-  paperPanel: 0
-  thumbnail: 0
+  icon: 95089014345007
+  paperCloud: 130743454703268
+  paperPanel: 131606691519158
+  thumbnail: 133448984816471
   sfx:
     bassBoom: 133065053171701
     buy: 117697217018803
     click: 110625188831412
+    crinkle: 87446318377662
     croissantCrunch: 93740598873825
     discoWobble: 131331098399370
     gooseHonk: 104644686183551
@@ -504,8 +506,11 @@ assets:
     newKite: 139816453659188
     pickleCrunch: 139363418624827
     rebirth: 125875755927831
+    rushTap: 74608485954742
     slideWhistle: 120508361802859
     sofaRocket: 117241090980685
+    train: 140364066503626
     wheelTick: 80925479174897
     wheelWin: 97095809852188
+    wurmRoar: 119772091760747
     zoneUnlock: 81766390788221
