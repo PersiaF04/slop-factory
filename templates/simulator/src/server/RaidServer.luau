@@ -27,6 +27,13 @@ function RaidServer.gusting(phase: string, now: number): boolean
 	return phase == "on" and now % RaidWorld.GUST.every == 0
 end
 
+-- Whether the raid build shows now, and whether its fallback deck must yield to the tagged
+-- fortress. Outside the event there is no floating raid platform; inside it the fallback is
+-- only a stopgap until Patchwork's real fortress appears.
+function RaidServer.presence(on: boolean, fortress: boolean, fallback: boolean): (boolean, boolean)
+	return on, on and fortress and fallback
+end
+
 -- The deck watch for one player `below` studs under the fortress centre and `away` studs from it
 -- across (the larger of the x and z offsets, so the square deck's corners count): whether they
 -- are now marked as up on the deck, and whether to land them on the nearest island (fell,
@@ -114,7 +121,8 @@ function RaidServer.start(ctx: any)
 	local sync = Instance.new("RemoteEvent")
 	sync.Name, sync.Parent = "RaidSync", ctx.remotes
 	local site = Instance.new("Model")
-	site.Name, site.Parent = "SkyFortressRaid", workspace
+	site.Name = "SkyFortressRaid"
+	site.Parent = nil -- hidden in live until the event clock opens
 	local centre = RaidWorld.site(rbx, site, CollectionService:GetTagged("SovereignFortress")[1])
 	RaidWorld.sovereign(rbx, site, centre)
 	local pads, shieldModel = {}, nil
@@ -231,7 +239,8 @@ function RaidServer.start(ctx: any)
 	practicePad.CFrame, practicePad.Dome.CFrame = cf, cf
 	ctx.remote("RaidTap", { "boolean?" }, function(player, _, dive)
 		local part = RaidServer.root(player)
-		if part and RaidServer.padAt({ practicePad }, part.Position) then
+		local on = Rules.event(Config, os.time(), game.PlaceId)
+		if on and part and RaidServer.padAt({ practicePad }, part.Position) then
 			hitPractice(player)
 			return
 		end
@@ -258,12 +267,23 @@ function RaidServer.start(ctx: any)
 	task.spawn(function()
 		while true do
 			local now = os.time()
+			local on = Rules.event(Config, now, game.PlaceId)
+			local fortress = CollectionService:GetTagged("SovereignFortress")[1] ~= nil
+			local deck = site:FindFirstChild("RaidDeck")
+			local show, drop = RaidServer.presence(on, fortress, deck ~= nil)
+			if drop and deck then
+				deck:Destroy() -- the tagged fortress carries the deck; never z-fight or overlap it
+			end
+			site.Parent = if show then workspace else nil
 			raid.tick(now)
-			hazard(raid.state(now).phase, now)
+			if show then
+				hazard(raid.state(now).phase, now)
+			end
 			for _, player in Players:GetPlayers() do -- walking away pauses practice until re-entry
 				local part = RaidServer.root(player)
 				local d = part and part.Position - centre.Position
-				local away = not d
+				local away = not show
+					or not d
 					or math.max(math.abs(d.X), math.abs(d.Z)) > RaidWorld.SITE.size / 2
 					or math.abs(d.Y) > 20
 				if not away and not tut.active(player, "raid") and not tut.done(player, "raid") then

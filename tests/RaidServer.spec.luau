@@ -49,4 +49,23 @@ return function(t)
 		t.expect(server:find("current") and products:find("REVIVE_REFUND"), "practice guards")
 		t.expect(init:find("tutorials =") and tutor:find("ResultCard"), "tutorial deps")
 	end)
+	t.test("the live raid build waits for the event and yields to the real fortress", function()
+		local show, drop = RaidServer.presence(false, false, true)
+		t.expect(not show and not drop, "before the event: hidden")
+		show, drop = RaidServer.presence(false, true, true)
+		t.expect(not show and not drop, "after the event: hidden even if geometry lingers")
+		show, drop = RaidServer.presence(true, false, true)
+		t.expect(show and not drop, "in-window stopgap: the fallback may stand")
+		show, drop = RaidServer.presence(true, true, true)
+		t.expect(show and drop, "the tagged fortress replaces the fallback")
+		show, drop = RaidServer.presence(true, true, false)
+		t.expect(show and not drop, "no fallback left to drop")
+		local server = fs.readFile("templates/simulator/src/server/RaidServer.luau")
+		t.expect(server:find("site.Parent = nil", 1, true) ~= nil, "starts hidden")
+		t.expect(server:find("site.Parent = if show then workspace else nil", 1, true) ~= nil)
+		t.expect(
+			server:find("local away = not show", 1, true) ~= nil,
+			"hidden geometry runs no practice"
+		)
+	end)
 end

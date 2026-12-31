@@ -14,7 +14,7 @@ local SkyQuilt = if game
 
 local Patchwork = {}
 
-Patchwork.CHECK = 30 -- seconds between event checks
+Patchwork.CHECK = 1 -- seconds between event checks: the launch and end flip within a heartbeat
 Patchwork.PLAZA = 110 -- studs (#1756: the 108 plaza's AFK cloud reaches 106 out) round the arcade plaza (and its AFK cloud) the quilt keeps clear
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
