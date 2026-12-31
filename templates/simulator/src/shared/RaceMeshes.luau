@@ -67,7 +67,11 @@ function RaceMeshes.rebuild(part: any, assets: any, content: any): any
 	for key, value in part:GetAttributes() do
 		fresh:SetAttribute(key, value)
 	end
-	fresh.Parent = part.Parent
+	local parent = part.Parent
+	fresh.Parent = parent
+	if parent and parent:IsA("Model") and parent.PrimaryPart == part then
+		parent.PrimaryPart = fresh -- clones still pivot on the engine mesh, not the orphaned stub
+	end
 	part.Parent = nil
 	return fresh
 end

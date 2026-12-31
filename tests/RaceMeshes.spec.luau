@@ -30,6 +30,7 @@ return function(t)
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
 			true, false, false, false, false
 		part.Parent, part.CollisionFidelity = rig, roblox.Enum.CollisionFidelity.Box
+		rig.PrimaryPart = part -- hatch/defence placement pivots must follow the swapped mesh
 		part:AddTag("Pulse")
 		part:SetAttribute("speed", 1.3)
 		local made = roblox.Instance.new("MeshPart")
@@ -50,6 +51,7 @@ return function(t)
 		}
 		local fresh = R.rebuild(part, assets, content)
 		t.expect(fresh == made and fresh.Parent == rig and part.Parent == nil, "swapped")
+		t.expect(rig.PrimaryPart == fresh, "the model pivot follows the replacement")
 		t.expect(
 			fresh.Size == part.Size
 				and fresh.CFrame == part.CFrame
