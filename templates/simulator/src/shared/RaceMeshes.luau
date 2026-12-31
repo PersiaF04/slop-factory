@@ -28,8 +28,15 @@ function RaceMeshes.rebuild(part: any, assets: any, content: any): any
 	if not (assets and content and part:IsA("MeshPart") and part.MeshId ~= "") then
 		return part
 	end
+	-- Fidelity is fixed at creation, so a Box or Hull stub passes its cheap collider along.
+	local options = {}
+	for _, key in { "CollisionFidelity", "RenderFidelity" } do
+		pcall(function()
+			options[key] = part[key]
+		end)
+	end
 	local ok, fresh = pcall(function()
-		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId))
+		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId), options)
 	end)
 	if not (ok and fresh) then
 		return part
@@ -63,6 +70,68 @@ function RaceMeshes.rebuild(part: any, assets: any, content: any): any
 	fresh.Parent = part.Parent
 	part.Parent = nil
 	return fresh
+end
+
+-- Every Rojo mesh store in ReplicatedStorage whose uploaded MeshParts need the rebuild
+-- (#1164). ChosenMeshes is left out: the dune build rebuilds its rig itself. Stores whose
+-- stubs still carry an empty MeshId cost nothing and rebuild once an id is filled.
+RaceMeshes.STORES = table.freeze({
+	"CloudMeshes",
+	"DiveMeshes",
+	"DroneMeshes",
+	"EggMeshes",
+	"KiteMeshes",
+	"ObbyMeshes",
+	"PetMeshes",
+	"RaceMeshes",
+	"RaidMeshes",
+	"StarfallArena",
+	"StarfallMeshes",
+	"WurmMeshes",
+})
+
+-- AssetService and the Content constructor for `rebuild`, or nil off Roblox.
+function RaceMeshes.api(): any?
+	if not game then
+		return nil
+	end
+	local ok, assets = pcall(game.GetService, game, "AssetService")
+	local content = (getfenv(0) :: any).Content -- luau-lsp 1.32 predates the Content constructor
+	return if ok and assets and content then { assets = assets, content = content } else nil
+end
+
+-- Rebuilds every uploaded MeshPart under `root`'s STORES through `rebuild`, so each loader
+-- clones engine-scaled meshes. `tasks` (Roblox's task library) runs the reads side by side
+-- and waits for them all; without it they run one after another. Returns the parts sent.
+function RaceMeshes.rebuildStores(root: any, api: any?, tasks: any?): number
+	if not (root and api) then
+		return 0
+	end
+	local parts = {}
+	for _, name in RaceMeshes.STORES do
+		local store = root:FindFirstChild(name)
+		for _, d in if store then store:GetDescendants() else {} do
+			if d:IsA("MeshPart") and d.MeshId ~= "" then
+				table.insert(parts, d)
+			end
+		end
+	end
+	local pending = #parts
+	for _, part in parts do
+		local function one()
+			pcall(RaceMeshes.rebuild, part, api.assets, api.content) -- one bad part never stalls the wait
+			pending -= 1
+		end
+		if tasks then
+			tasks.spawn(one)
+		else
+			one()
+		end
+	end
+	while tasks and pending > 0 do
+		tasks.wait()
+	end
+	return #parts
 end
 
 -- The pivot CFrame that seats a model's bounding-box top centre on a pad's top centre
