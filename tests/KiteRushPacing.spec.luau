@@ -1,7 +1,8 @@
--- Kite Rush's long progression (#793), checked by the economy sim over two weeks of regular play
--- (tools/sim/rules.json: two 30-minute sessions a day). A new player reaches Storm Peak (zone 3)
--- in about an hour, Spaghetti Reef (zone 5) within the first three play days, and The Brainrot
--- Core (zone 8) in about two weeks, with no dead zone (no 5-minute wait with nothing to buy) on the way.
+-- Kite Rush's long progression (#793), checked by the economy sim over two weeks and 60 days of
+-- regular play (tools/sim/rules.json: two 30-minute sessions a day). A new player reaches Storm
+-- Peak (zone 3) in the first half hour, Spaghetti Reef (zone 5) on day 3 or 4, The Brainrot Core
+-- (zone 8) on day 15-20 and The Final Kite on day 38-52, with no dead zone (no 5-minute wait
+-- with nothing to buy) on the way. Rebirths (#1562) come 6-10 in the first two hours, not 30.
 local fs = require("@lune/fs")
 local PerkTree = require("../templates/simulator/src/shared/PerkTree")
 local Rules = require("../templates/simulator/src/shared/Rules")
@@ -13,21 +14,55 @@ local HOUR = 3600
 
 -- When each zone may open, in seconds of play: { earliest, latest }.
 local WINDOWS = {
-	peak = { 0.5 * HOUR, 1.25 * HOUR },
-	reef = { 1.5 * HOUR, 3 * HOUR },
-	starfall = { 11 * HOUR, 14 * HOUR },
+	peak = { 5 * 60, 0.5 * HOUR },
+	reef = { 2.5 * HOUR, 4 * HOUR },
+	starfall = { 15 * HOUR, 20 * HOUR },
+	final = { 38 * HOUR, 52 * HOUR },
 }
+
+-- Rebirths bought by `minutes` of play.
+local function rebirthsBy(report: any, minutes: number): number
+	local count = 0
+	for _, unlock in report.unlocks do
+		if unlock.at <= minutes * 60 and string.find(unlock.goal, "^rebirth") then
+			count += 1
+		end
+	end
+	return count
+end
 
 return function(t)
 	local report, breaks, pacing = Sim.spec(TEXT, 14)
+	local long, longBreaks = Sim.spec(TEXT, 60)
 	local opened = {}
-	for _, row in Sim.zones(report) do
+	for _, row in Sim.zones(long) do
 		opened[row.zone] = row.at
 	end
 
 	t.test("kite-rush: two weeks of play keep the curve and engagement rules", function()
 		t.expect(#breaks == 0, table.concat(breaks, "; "))
 		t.expect(#pacing == 0, table.concat(pacing, "; "))
+		t.expect(#longBreaks == 0, `60 days: {table.concat(longBreaks, "; ")}`)
+	end)
+
+	-- #1562: 30 rebirths in about 70 minutes was too fast. The first lands at 20-25 minutes, 6-10
+	-- in the first two hours, and the count keeps climbing: no 2-hour stretch without one until
+	-- The Final Kite opens.
+	t.test("kite-rush: rebirths pace out, then keep coming", function()
+		local first = tonumber(string.match(report.firstRebirth or "", "^%d+"))
+		t.expect(first and first >= 20 * 60 and first <= 25 * 60, `first rebirth at {first} s`)
+		local early, twoHours = rebirthsBy(report, 70), rebirthsBy(report, 120)
+		t.expect(early <= 8, `{early} rebirths in 70 minutes`)
+		t.expect(twoHours >= 6 and twoHours <= 10, `{twoHours} rebirths in two hours`)
+		local prev, worst = first or 0, 0
+		for _, unlock in long.unlocks do
+			if unlock.at > (opened.final or math.huge) then
+				break
+			elseif string.find(unlock.goal, "^rebirth") then
+				worst, prev = math.max(worst, unlock.at - prev), unlock.at
+			end
+		end
+		t.expect(worst <= 2 * HOUR, `{math.floor(worst / 60)} min between two rebirths`)
 	end)
 
 	-- #1564: no >10 min wall without a new egg, zone or rebirth, and Gems have a multi-week sink.
@@ -90,7 +125,7 @@ return function(t)
 		end
 	)
 
-	t.test("kite-rush: zones 3, 5 and 8 open on the pacing targets", function()
+	t.test("kite-rush: zones 3, 5, 8 and 14 open on the pacing targets", function()
 		for zone, window in WINDOWS do
 			local at = opened[zone]
 			local text = if at then `{math.floor(at / 60)} min` else "never"
@@ -104,21 +139,17 @@ return function(t)
 			local spec = Spec.parse(TEXT, "simulator")
 			t.expect(#spec.zones == 14, "14 zones")
 			local hatched = {}
-			for _, unlock in report.unlocks do
+			for _, unlock in long.unlocks do
 				hatched[unlock.goal] = true
 			end
 			for index, zone in spec.zones do
-				-- Space zones (#977) sit past the run's rebirth count on purpose: the contract is
-				-- the spec (rebirths >= 200, an egg, 3-4 pets, a Mythic), not opening in 14 days.
-				if not zone.space then
-					t.expect(opened[zone.id] or index == 1, `{zone.id} opens in the run`)
-					local egg = Rules.eggFor(spec, zone.id)
-					t.expect(
-						egg.id == zone.id and hatched[egg.name],
-						`{zone.id} sells a hatched egg`
-					)
-				else
-					t.expect((zone.rebirths or 0) >= 200, `{zone.id}: a space zone is deep-late`)
+				-- Every zone opens in 60 days of play and sells a hatched egg; space zones (#977)
+				-- stay deep-late behind 180+ rebirths (#1562 moved the gates with the prices).
+				t.expect(opened[zone.id] or index == 1, `{zone.id} opens in the run`)
+				local egg = Rules.eggFor(spec, zone.id)
+				t.expect(egg.id == zone.id and hatched[egg.name], `{zone.id} sells a hatched egg`)
+				if zone.space then
+					t.expect((zone.rebirths or 0) >= 180, `{zone.id}: a space zone is deep-late`)
 				end
 				local pool = Rules.eggPool(spec, zone.id)
 				local natives = 0

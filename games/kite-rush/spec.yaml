@@ -40,29 +40,31 @@ train: { currency: Breeze, base: 1, cooldown: 0.2 }
 # Eight zones (#793; ids match the map). Each sells its own egg in Breeze; zones 6+ also need
 # rebirths, so progress climbs on two axes. Zones 4 to 8 get sillier as you climb (#852 lane H);
 # their ids never change, so old saves keep their zones and critters (tests/KiteRushSaves.spec.luau).
-# Geometric curve (#975): from the Reef on, each zone costs about x359 the last and multiplies
-# training x3 (x4 in space), so The Final Kite costs 1e30 and pays x1.6M. Each egg costs 10-30x
-# its zone, so a zone's boost and its critters land on different days (the sim's 20x-a-day rule).
-# Tuned with `lune run tools/sim -- <spec> --days 14`: Storm Peak in under an hour of play,
-# Spaghetti Reef on day 3, The Brainrot Core on day 12, The Final Kite about day 45
-# (tests/KiteRushPacing.spec.luau).
+# Geometric curve (#975): from the Reef on, each zone costs x250-x1700 the last and multiplies
+# training x3 (x4 in space), so The Final Kite costs 1e30 and pays x1.6M. From the Canopy on an
+# egg costs 8-13x its zone, so a zone's boost and its critters land apart (the sim's 20x-a-day
+# rule). Rebirth retune (#1562): the sim's player buys whatever is cheapest, so a zone opens once
+# the next rebirth costs more than it; each gate sits at that rebirth. Tuned with
+# `lune run tools/sim -- <spec> --days 60`: the first three zones in the first 20 minutes, the
+# Reef by 3.5 hours, The Brainrot Core on day 18-24, The Final Kite on day 40-60 of an hour a
+# day (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
-  - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
-  - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
-  - { id: canopy, name: Crystal Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
-  - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }
-  - { id: aurora, name: Toaster Galaxy, cost: 3600000000, bonus: 45, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 36000000000 } }
-  - { id: forge, name: Grandma's Attic Dimension, cost: 1300000000000, bonus: 135, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 13000000000000 } }
-  - { id: starfall, name: The Brainrot Core, cost: 460000000000000, bonus: 400, scenery: [FaceStone], rebirths: 180, egg: { name: Unhinged Egg, cost: 4.6e15 } }
+  - { id: cliffs, name: Windy Cliffs, cost: 800, bonus: 2, egg: { name: Cliffside Egg, cost: 400 } }
+  - { id: peak, name: Storm Peak, cost: 8000, bonus: 4, egg: { name: Storm Egg, cost: 2500 } }
+  - { id: canopy, name: Crystal Canopy, cost: 150000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 1200000 } }
+  - { id: reef, name: Spaghetti Reef, cost: 3000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 40000000 } }
+  - { id: aurora, name: Toaster Galaxy, cost: 1140000000, bonus: 45, scenery: [Toaster], rebirths: 50, egg: { name: Toast Egg, cost: 11400000000 } }
+  - { id: forge, name: Grandma's Attic Dimension, cost: 405000000000, bonus: 135, scenery: [YarnBall], rebirths: 90, egg: { name: Doily Egg, cost: 4050000000000 } }
+  - { id: starfall, name: The Brainrot Core, cost: 146000000000000, bonus: 400, scenery: [FaceStone], rebirths: 130, egg: { name: Unhinged Egg, cost: 1.46e15 } }
   # Intergalactic zones (#977): floating space islands at y>=2000, rebirth-gated, on the same
   # curve past the Core (#975).
-  - { id: moon, name: Moon Bounce House, cost: 1.7e17, bonus: 1600, space: true, lowGravity: true, rebirths: 220, egg: { name: Moon Rock Egg, cost: 1.7e18 } }
-  - { id: ringroad, name: Saturn's Ring Road, cost: 6e19, bonus: 6400, space: true, rebirths: 260, egg: { name: Ring Dust Egg, cost: 6e20 } }
-  - { id: nebula, name: The Microwave Nebula, cost: 2.1e22, bonus: 26000, space: true, rebirths: 300, egg: { name: Hot Pocket Egg, cost: 2.1e23 } }
-  - { id: blackhole, name: Black Hole Bouncy Castle, cost: 7.7e24, bonus: 100000, space: true, rebirths: 340, egg: { name: Void Egg, cost: 7.7e25 } }
-  - { id: grandma, name: Planet Grandma, cost: 2.8e27, bonus: 410000, space: true, rebirths: 380, egg: { name: Cookie Dough Egg, cost: 2.8e28 } }
-  - { id: final, name: The Final Kite, cost: 1e30, bonus: 1600000, space: true, rebirths: 420, egg: { name: Cosmic String Egg, cost: 1e31 } }
+  - { id: moon, name: Moon Bounce House, cost: 5.4e16, bonus: 1600, space: true, lowGravity: true, rebirths: 180, egg: { name: Moon Rock Egg, cost: 5.4e17 } }
+  - { id: ringroad, name: Saturn's Ring Road, cost: 1.95e19, bonus: 6400, space: true, rebirths: 220, egg: { name: Ring Dust Egg, cost: 1.95e20 } }
+  - { id: nebula, name: The Microwave Nebula, cost: 6.6e21, bonus: 26000, space: true, rebirths: 260, egg: { name: Hot Pocket Egg, cost: 6.6e22 } }
+  - { id: blackhole, name: Black Hole Bouncy Castle, cost: 2.4e24, bonus: 100000, space: true, rebirths: 300, egg: { name: Void Egg, cost: 2.4e25 } }
+  - { id: grandma, name: Planet Grandma, cost: 1.2e27, bonus: 410000, space: true, rebirths: 340, egg: { name: Cookie Dough Egg, cost: 1.2e28 } }
+  - { id: final, name: The Final Kite, cost: 1e30, bonus: 1600000, space: true, rebirths: 400, egg: { name: Cosmic String Egg, cost: 1e31 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
@@ -111,13 +113,15 @@ journey:
 # earned overhead title below 100 — the highest earned rung wins — so early and mid
 # players climb Breeze Rookie to Sky God. "Cosmic Rebirth" owns 100 itself and a
 # generated silly title lands every 50 past it (RebirthPerks.title); none over 99 here.
-# Rebirths compound (#975): each multiplies training x1.0425 (x63 at 100, x1e16 at 900) while
-# the cost grows x1.07, so the sim's player rebirths a few minutes apart all the way to 1e30.
+# Rebirths compound (#975): each multiplies training x1.094 (x7.9k at 100) while the cost grows
+# x1.15 (R07's ceiling), so every rebirth takes a little longer than the last until a new zone
+# resets the climb. #1562 (30 rebirths in 70 minutes was too fast): the first lands at 20-25
+# minutes and 6-10 in the first two hours (tests/KiteRushPacing.spec.luau).
 rebirth:
   currency: Breeze
-  baseCost: 20000
-  growth: 1.07
-  bonusPerRebirth: 0.0425
+  baseCost: 400000
+  growth: 1.15
+  bonusPerRebirth: 0.094
   reset: [Breeze]
   perks:
     - { at: 1, perk: critterSlot }
@@ -216,9 +220,9 @@ collection:
     - { pct: 100, breeze: 0.1, slots: 1 }
 # The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
-egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
+egg: { name: Breeze Egg, currency: Breeze, cost: 200, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
-liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+liveops: { streak: { currency: Breeze, rewards: [200, 200, 400, 400, 600, 600, 1000] } }
 # The countdown board at spawn (#888): the Tempest weekend is the next update. Add the Roblox
 # Experience Event's `eventId` once it exists, and the board offers its Notify Me prompt.
 nextUpdate: { name: "The Iron Sovereign's Tempest", at: 1799431200 }
