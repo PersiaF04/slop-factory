@@ -11,40 +11,40 @@
       "days": [
         {
           "balances": [
-            182507,
+            0,
             36,
             0,
             0,
             0
           ],
           "day": 1,
-          "rebirths": 2
+          "rebirths": 4
         },
         {
           "balances": [
-            146673,
+            0,
             72,
             0,
             0,
             0
           ],
           "day": 2,
-          "rebirths": 6
+          "rebirths": 9
         },
         {
           "balances": [
-            0,
+            1096356,
             108,
             0,
             0,
             0
           ],
           "day": 3,
-          "rebirths": 11
+          "rebirths": 13
         },
         {
           "balances": [
-            0,
+            1866946,
             144,
             0,
             0,
@@ -55,7 +55,7 @@
         },
         {
           "balances": [
-            3125766,
+            3709526,
             180,
             0,
             0,
@@ -66,7 +66,7 @@
         },
         {
           "balances": [
-            1253547,
+            0,
             216,
             0,
             0,
@@ -77,22 +77,22 @@
         },
         {
           "balances": [
-            7019526,
+            15474274,
             252,
             0,
             0,
             0
           ],
           "day": 7,
-          "rebirths": 31
+          "rebirths": 30
         }
       ],
-      "hatched": 380,
+      "hatched": 381,
       "nudged": {
         "at": 600,
         "day": 1
       },
-      "rebirths": 31,
+      "rebirths": 30,
       "streakPet": "sunday_sunkite",
       "unlocks": [
         {
@@ -117,7 +117,7 @@
       "days": [
         {
           "balances": [
-            156726,
+            77014,
             36,
             0,
             0,
@@ -128,7 +128,7 @@
         },
         {
           "balances": [
-            809727,
+            373223,
             72,
             0,
             0,
@@ -139,7 +139,7 @@
         },
         {
           "balances": [
-            663606,
+            489307,
             108,
             0,
             0,
@@ -150,51 +150,51 @@
         },
         {
           "balances": [
-            2400904,
+            0,
             144,
             0,
             0,
             0
           ],
           "day": 4,
-          "rebirths": 17
+          "rebirths": 16
         },
         {
           "balances": [
-            3789497,
+            5353467,
             180,
             0,
             0,
             0
           ],
           "day": 5,
-          "rebirths": 22
+          "rebirths": 20
         },
         {
           "balances": [
-            11072134,
+            3527794,
             216,
             0,
             0,
             0
           ],
           "day": 6,
-          "rebirths": 26
+          "rebirths": 25
         },
         {
           "balances": [
-            15333874,
+            9755777,
             252,
             0,
             0,
             0
           ],
           "day": 7,
-          "rebirths": 30
+          "rebirths": 29
         }
       ],
-      "hatched": 389,
-      "rebirths": 30,
+      "hatched": 390,
+      "rebirths": 29,
       "streakPet": "sunday_sunkite",
       "unlocks": [
         {

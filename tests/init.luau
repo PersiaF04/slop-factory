@@ -494,6 +494,7 @@ local SPECS = {
 	DevOverlay = require("./DevOverlay.spec"),
 	DailySpin = require("./DailySpin.spec"),
 	SpinBank = require("./SpinBank.spec"),
+	SpinServer = require("./SpinServer.spec"),
 	FuseEnchant = require("./FuseEnchant.spec"),
 	Quests = require("./Quests.spec"),
 	KiteTiers = require("./KiteTiers.spec"),

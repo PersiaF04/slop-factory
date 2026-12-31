@@ -20,6 +20,12 @@ promo:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: every rebirth multiplies every gust again }
 saveVersion: 11 # v11: per-zone first arrivals (data.zoneVisits); v10: the Sky Race's best laps per track (data.raceLaps, #1756); v6-v11 only add defaults
+# Prize-wheel bank (#2185): the timer always runs in game; timer spins cap at 10, while
+# bought and reward spins ignore the cap. Gem skip costs whole minutes left.
+spin:
+  interval: 3600
+  cap: 10
+  skip: { currency: Gems, perMinute: 1 }
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
 # Streaming (#1569): a 1,024-stud window per player with a 256-stud floor under memory
@@ -373,6 +379,8 @@ monetization:
     - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
     # Extra Spin (#888): created 2026-12-26; R$19 is Persia's impulse price.
     - { id: 3752812049, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
+    - { id: 3756160321, name: 5 Spins, price: 79, priceReason: "Persia's #2185 price", grant: { action: extraSpin, spins: 5 } }
+    - { id: 3756160435, name: 10 Spins, price: 149, priceReason: "Persia's #2185 price", grant: { action: extraSpin, spins: 10 } }
     # Approved by Persia 2026-12-26; every grant is fixed, none random.
     - { id: 3753046614, name: Static Pack, price: 49, grant: { currency: Static, amount: 2500 } }
     - { id: 3753046748, name: 2x Breeze 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: breeze, seconds: 900 } }

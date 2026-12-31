@@ -2497,18 +2497,19 @@ function Rules.actions(
 			end
 			return crate(player, data, Rules.REVIVE_REFUND)
 		end,
-		-- Extra Spin: a bought spin banks on the save (data.spin.extra) and survives the
-		-- day rollover — the same shape DailySpin.grant writes.
-		extraSpin = function(_, data)
+		-- Extra Spin: a Robux spin banks as paid and ignores the timer cap. Legacy saves stay
+		-- in their old shape here; SpinBank migrates them on its next read.
+		extraSpin = function(_, data, product)
+			local count = (product and product.grant and product.grant.spins) or 1
 			local spin = data.spin
-			if spin == nil or spin.day ~= day then
-				spin = { day = day, played = 0, used = 0, extra = spin and spin.extra or 0 }
+			if spin and spin.bank ~= nil then
+				spin.bank += count
+				spin.paid = (spin.paid or 0) + count
+			else
+				spin = spin or { day = day, played = 0, used = 0, extra = 0 }
+				spin.extra = (spin.extra or 0) + count
 				data.spin = spin
 			end
-			if spin.used == true then -- pre-multi-spin saves marked the one spin used
-				spin.used = 1
-			end
-			spin.extra = (spin.extra or 0) + 1
 			return true
 		end,
 	}

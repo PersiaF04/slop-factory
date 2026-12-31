@@ -39,7 +39,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Collectibles = require("../packages/framework/src/Collectibles")
-local DailySpin = require("../packages/framework/src/DailySpin")
+local SpinBank = require("../templates/simulator/src/shared/SpinBank")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
@@ -118,7 +118,7 @@ local function runProfile(t: any, policy: any): any
 			local left = math.max(now, data.questBoosts[reward.boost] or 0)
 			data.questBoosts[reward.boost] = left + reward.minutes * 60
 		elseif reward.spin then
-			DailySpin.grant(data, day, reward.spin)
+			SpinBank.grant(data, day, reward.spin)
 		end
 	end
 	local function hatch(egg: any) -- one egg at its live price; the best pets stay equipped
@@ -210,7 +210,7 @@ local function runProfile(t: any, policy: any): any
 					finite()
 					continue
 				end
-				DailySpin.play(data, day, 60)
+				SpinBank.tick(data, day, 60, 3600, 10)
 				grant(Config.train.currency, gain() * policy.train * 60, "Train")
 				for slot in Rules.gifts(Config) do
 					local reward = Rules.claimGift(Config, session, slot, now)
@@ -219,8 +219,7 @@ local function runProfile(t: any, policy: any): any
 					end
 				end
 				while true do -- a real player taps the wheel while it has spins
-					local prize =
-						DailySpin.spin(data, day, Rules.SPIN.needs, Rules.SPIN.prizes, roll)
+					local prize = SpinBank.spin(data, day, Rules.SPIN.prizes, roll)
 					if not prize then
 						break
 					end

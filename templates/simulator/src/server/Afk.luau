@@ -244,8 +244,7 @@ function Afk.start(deps: Deps): any
 		local session = sessions[player]
 		if session and rules.afkIslandSpinTake(session) then
 			deps.dailySpin.grant(data, deps.spinDay(), 1)
-			local prize =
-				deps.dailySpin.spin(data, deps.spinDay(), {}, rules.SPIN.prizes, deps.random)
+			local prize = deps.dailySpin.spin(data, deps.spinDay(), rules.SPIN.prizes, deps.random)
 			if prize then
 				local amount = math.floor(prize.amount * deps.gain(player, data))
 				deps.economy:apply(

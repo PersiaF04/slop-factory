@@ -2,6 +2,7 @@ local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
 local DailySpin = require("../packages/framework/src/DailySpin")
+local SpinBank = require("../templates/simulator/src/shared/SpinBank")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
@@ -142,22 +143,18 @@ return function(t)
 	)
 
 	t.test("free daily spin: earned by active play, once a day, odds shown", function()
-		t.expect(Rules.spinActive(100, 100 + Rules.SPIN.active), "a recent Train tap is play")
-		t.expect(not Rules.spinActive(100, 131) and not Rules.spinActive(nil, 0), "idle isn't")
-		local data, day, needs = Rules.defaults(Config), 20000, Rules.SPIN.needs
-		for _ = 1, needs[1] do
-			DailySpin.play(data, day, 1)
-		end
-		local prize = DailySpin.spin(data, day, needs, Rules.SPIN.prizes, function()
+		local data, day = Rules.defaults(Config), 20000
+		SpinBank.tick(data, day, 3600, 3600, 10) -- no Train activity needed (#2185)
+		local prize = SpinBank.spin(data, day, Rules.SPIN.prizes, function()
 			return 0.99
 		end)
 		t.expect(prize and prize.name == "Legendary", "the rarest slice is last")
-		t.expect(DailySpin.left(data, day, needs) == needs[2] - needs[1], "the second spin waits")
-		DailySpin.play(data, day, needs[2] - needs[1])
-		t.expect(DailySpin.spin(data, day, needs, Rules.SPIN.prizes, function()
+		t.expect(SpinBank.left(data, day, 3600) == 3600, "the next hour restarts")
+		SpinBank.tick(data, day, 3600, 3600, 10)
+		t.expect(SpinBank.spin(data, day, Rules.SPIN.prizes, function()
 			return 0
-		end) ~= nil, "the second free spin")
-		t.expect(DailySpin.left(data, day, needs) == nil, "spent")
+		end) ~= nil, "the next timer spin")
+		t.expect(SpinBank.bank(data, day) == 0, "spent")
 		local rows = table.concat(DailySpin.rows(Rules.SPIN.prizes), "|")
 		t.expect(
 			rows
