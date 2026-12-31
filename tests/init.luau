@@ -285,6 +285,7 @@ local SPECS = {
 	HurricaneServer = require("./HurricaneServer.spec"),
 	Pinata = require("./Pinata.spec"),
 	Event = require("./Event.spec"),
+	EventLaunch = require("./EventLaunch.spec"),
 	EventLook = require("./EventLook.spec"),
 	UiEventDress = require("./UiEventDress.spec"),
 	UiEventMount = require("./UiEventMount.spec"),
