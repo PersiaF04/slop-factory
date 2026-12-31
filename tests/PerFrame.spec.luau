@@ -173,6 +173,27 @@ local function scan(): { [string]: { { any } } }
 	return found
 end
 
+-- #1569: a per-frame hook reuses what it draws (pools, a part built once at mount); it never
+-- makes one. The body of each inline `function(` hook, up to its closing `end` at the
+-- connect's indent, must hold no Instance.new, :Clone() or make(...) call.
+local MAKERS = { "Instance%.new%(", ":Clone%(", "%f[%w_]make%(" }
+local function makes(lines: { string }, at: number): number?
+	local indent = #(lines[at]:match("^%s*") or "")
+	for n = at + 1, #lines do
+		local line = lines[n]
+		if #(line:match("^%s*") or "") <= indent and line:match("^%s*end") then
+			return nil
+		end
+		local code = line:gsub("%-%-.*$", "")
+		for _, maker in MAKERS do
+			if code:find(maker) then
+				return n
+			end
+		end
+	end
+	return nil
+end
+
 -- SITES entries are "code\towner"; split once (tabs never appear mid-line in formatted Luau).
 local function pinned(entries: { string }): { [string]: { n: number, owner: string } }
 	local byCode = {}
@@ -233,5 +254,34 @@ return function(t)
 				"\n  "
 			)}`
 		)
+	end)
+
+	t.test("no per-frame hook makes an instance", function()
+		local found, checked = {}, 0
+		for file, sites in scanned do
+			local lines, from = string.split(fs.readFile(file), "\n"), 1
+			for _, site in sites do
+				-- scan() numbers non-empty lines only, so find the site by its code
+				local at = from
+				while lines[at] and lines[at]:match("^%s*(.-)%s*$") ~= site.code do
+					at += 1
+				end
+				from = at + 1
+				local inline = lines[at] ~= nil and site.code:find("function%(") ~= nil
+				checked += if inline then 1 else 0
+				local n = if inline then makes(lines, at) else nil
+				if n then
+					table.insert(found, `{file}:{n}: {lines[n]:match("^%s*(.-)%s*$")}`)
+				end
+			end
+		end
+		t.expect(checked >= 15, `the scan reads the inline hooks' bodies ({checked})`)
+		t.expect(#found == 0, `pool it or build it at mount:\n  {table.concat(found, "\n  ")}`)
+		local hook =
+			{ "x.Heartbeat:Connect(function()", '\tlocal p = Instance.new("Part")', "end)" }
+		t.expect(makes(hook, 1) == 2, "the scan sees a make inside the hook")
+		local after = { "x.Heartbeat:Connect(function()", "end)", 'Instance.new("Part")' }
+		t.expect(makes(after, 1) == nil, "and stops at the hook's end")
+		t.expect(makes({ "f(function()", "\tlocal c = m:Clone()" }, 1) == 2, "a Clone counts")
 	end)
 end
