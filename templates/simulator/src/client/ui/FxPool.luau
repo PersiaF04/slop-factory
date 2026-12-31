@@ -12,7 +12,7 @@
 --   fx.coins(from, to, { count = 6, disc = Tokens.base.premium })  -- paper diamonds, no image
 --   fx.pop(kite.PrimaryPart, Text.format(...))          -- a rising "+N" over a part
 --
--- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 moving preview ViewportFrame, at most 20 still critter portraits,
+-- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst (scaled by env.budget's rate), 1 moving preview ViewportFrame, at most 20 still critter portraits,
 -- <= 5 Highlights and <= 2 CanvasGroups alive at once, <= 8 pops rising at once.
 
 local FxPool = {}
@@ -56,6 +56,7 @@ export type Env = {
 	theme: any?, -- shared/Theme
 	layer: (() -> any)?, -- the 2D FX parent (a ScreenGui); coins fly in its coordinates
 	billboards: any?, -- where pops live (PlayerGui)
+	budget: (() -> { rate: number })?, -- Effects.budget by graphics level (#1569): burst scale
 	delay: ((number, () -> ()) -> ())?, -- task.delay
 }
 
@@ -123,6 +124,9 @@ function FxPool.new(env: Env)
 		local n = if env.motion.enabled()
 			then math.clamp(math.floor(count), 0, FxPool.BUDGET.particles)
 			else 0
+		if n > 0 and env.budget then -- a lower graphics level bursts fewer, never none
+			n = math.max(1, math.floor(n * env.budget().rate + 0.5))
+		end
 		if n > 0 then
 			emitter:Emit(n)
 		end

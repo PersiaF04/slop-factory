@@ -110,6 +110,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		billboards = player:WaitForChild("PlayerGui"),
 		delay = task.delay,
+		budget = require(script.Parent.WorldFx).live().budget, -- fewer burst particles at low levels
 	})
 	local hud = require(script.Parent.DuneHud).start({
 		roar = function() -- every surfacing: the cue is silent until its asset lands

@@ -79,6 +79,23 @@ return function(t)
 		t.expect(fx.particles(emitter, 0) == 0 and #emitted == 2, "an empty burst emits nothing")
 		local lite = rig(false)
 		t.expect(lite.particles(emitter, 5) == 0 and #emitted == 2, "Lite and reduced motion")
+		-- #1569: a lower graphics level's budget scales the burst, never to nothing.
+		local half = FxPool.new({
+			Instance = {},
+			motion = {
+				enabled = function()
+					return true
+				end,
+				lite = function()
+					return false
+				end,
+			},
+			budget = function()
+				return { rate = 0.5 }
+			end,
+		})
+		t.expect(half.particles(emitter, 30) == 4 and half.particles(emitter, 3) == 2, "halved")
+		t.expect(half.particles(emitter, 1) == 1 and half.particles(emitter, 0) == 0, "floor of 1")
 	end)
 
 	t.test("coins scatter then arc to the counter, release, and call done once", function()

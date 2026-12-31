@@ -61,6 +61,7 @@ function AfkUi.env(gui: ScreenGui): any
 				return gui
 			end,
 			delay = task.delay,
+			budget = require(script.Parent.WorldFx).live().budget, -- fewer burst particles at low levels
 		}),
 		phone = info.smallScreen,
 	}
