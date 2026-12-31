@@ -263,7 +263,7 @@ return function(t)
 			{
 				{ "slug: kite%-rush", "slug: Kite Rush", "slug: has an invalid format" },
 				{ 'primary: "#4dabf7"', "primary: blue", "theme.primary: has an invalid format" },
-				{ "cost: 2000", "cost: -5", "zones[2].cost: must be >= 0" },
+				{ "cost: 800,", "cost: -5,", "zones[2].cost: must be >= 0" },
 				{ "base: 1", "base: one", "train.base: expected integer" },
 				{
 					"cost: 0, bonus",
@@ -271,8 +271,8 @@ return function(t)
 					"zones[1].cost: the first zone must be free",
 				},
 				{
-					"currency: Breeze, cost: 500",
-					"currency: Gold, cost: 500",
+					"currency: Breeze, cost: 200",
+					"currency: Gold, cost: 200",
 					"egg.currency: unknown currency Gold",
 				},
 				{ "rarity: Rare", "rarity: Epic", "collection: " },

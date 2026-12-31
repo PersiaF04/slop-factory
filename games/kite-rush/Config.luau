@@ -1046,7 +1046,7 @@ return {
 		streak = {
 			currency = "Breeze",
 			resetHour = 0,
-			rewards = { 500, 500, 1000, 1000, 1500, 1500, 2500 },
+			rewards = { 200, 200, 400, 400, 600, 600, 1000 },
 		},
 	},
 	minigames = {

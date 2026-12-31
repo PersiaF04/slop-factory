@@ -222,7 +222,7 @@ collection:
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
 egg: { name: Breeze Egg, currency: Breeze, cost: 200, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
-liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+liveops: { streak: { currency: Breeze, rewards: [200, 200, 400, 400, 600, 600, 1000] } }
 # The countdown board at spawn (#888): the Tempest weekend is the next update. Add the Roblox
 # Experience Event's `eventId` once it exists, and the board offers its Notify Me prompt.
 nextUpdate: { name: "The Iron Sovereign's Tempest", at: 1799431200 }
