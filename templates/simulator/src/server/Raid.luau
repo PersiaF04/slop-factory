@@ -31,7 +31,11 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 
 	function self.state(at: number): { [string]: any }
 		local phase, secs = Rules.raid(config, at)
-		phase = if Rules.event(config, at, deps.placeId) then phase else "off"
+		local eventOn = Rules.event(config, at, deps.placeId)
+		if eventOn and phase == "warn" then -- never warn for a raid the end timestamp cancels
+			eventOn = Rules.event(config, at + secs, deps.placeId)
+		end
+		phase = if eventOn then phase else "off"
 		-- The end card's word, until the next raid's warning.
 		local shown = if phase == "warn" then nil else result
 		return {
