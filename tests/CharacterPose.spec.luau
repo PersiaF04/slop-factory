@@ -91,4 +91,28 @@ return function(t)
 			"skips throttled Animators"
 		)
 	end)
+	t.test("a fast sideways carry still glides, while a tucked dive never does", function()
+		local k2 = CharacterPose.TUNING
+		t.expect(k2.glideDrop > 14 and k2.glideDrop < 80, "below glide speed, below dive speed")
+		local client =
+			require("@lune/fs").readFile("templates/simulator/src/client/CharacterPose.luau")
+		t.expect(client:find("sideways >= k.glideFast", 1, true) ~= nil, "Patchwork carries count")
+		t.expect(
+			client:find("RaceTrack.BOOST.speed", 1, true) ~= nil,
+			"only a race burst rises, not drafting"
+		)
+	end)
+
+	t.test("the glide leans into turns and rises on boosts", function()
+		local right = CharacterPose.turnLean(0, -20, 12, -16, 0.1)
+		local left = CharacterPose.turnLean(0, -20, -12, -16, 0.1)
+		t.expect(right > 0 and left < 0, "signed lean")
+		t.expect(CharacterPose.turnLean(0, 0, 10, 0, 0.1) == 0, "no motion, no lean")
+		local _, _, rz = CharacterPose.offset({ glide = 1 }, "Root", { lean = 1, boost = 0 })
+		local _, _, lz = CharacterPose.offset({ glide = 1 }, "Root", { lean = -1, boost = 0 })
+		t.expect(rz * lz < 0 and math.abs(rz) > 0.2, "the root banks both ways")
+		local bx = CharacterPose.offset({ glide = 1 }, "Neck", { boost = 1 })
+		local nx = CharacterPose.offset({ glide = 1 }, "Neck", { boost = 0 })
+		t.expect(bx > nx, "the rider rises into a boost")
+	end)
 end

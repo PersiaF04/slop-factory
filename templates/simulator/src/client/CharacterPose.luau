@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Simulator = game:GetService("ReplicatedStorage"):WaitForChild("Simulator")
 local CharacterPose = require(Simulator.CharacterPose)
+local RaceTrack = require(Simulator.RaceTrack)
 local KiteWorld = require(script.Parent.KiteWorld)
 
 local Pose = {}
@@ -65,6 +66,7 @@ function Pose.mount(motion: any, Device: any)
 		local animatorOf = character:FindFirstChildOfClass("Humanoid")
 		f.animator = animatorOf and animatorOf:FindFirstChildOfClass("Animator")
 		f.slowFall, f.fall, f.flareAt, f.base, f.wrote = 0, 0, -math.huge, {}, {}
+		f.lean, f.boost, f.vx, f.vz = 0, 0, nil, nil
 		local graph = Simulator:FindFirstChild("PoseGraph")
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
@@ -83,15 +85,25 @@ function Pose.mount(motion: any, Device: any)
 		ray.FilterDescendantsInstances = { f.character }
 		local hang = root.Size.Y / 2 + 3.2 -- an R15 root's hip height, and a little give
 		local grounded = workspace:Raycast(root.Position, Vector3.new(0, -hang, 0), ray) ~= nil
-		local vy = root.AssemblyLinearVelocity.Y
-		local k = CharacterPose.TUNING
+		local v = root.AssemblyLinearVelocity
+		local vy, k = v.Y, CharacterPose.TUNING
+		local sideways = math.sqrt(v.X * v.X + v.Z * v.Z)
+		if f.vx then
+			local want = CharacterPose.turnLean(f.vx, f.vz, v.X, v.Z, PERIOD)
+			f.lean += (want - f.lean) * 0.45
+		end
+		f.vx, f.vz = v.X, v.Z
+		local speed = player:GetAttribute("RaceSpeed") or 1
+		local race = if speed >= RaceTrack.BOOST.speed then 1 else 0 -- a burst, not drafting
+		f.boost = math.max(race, math.clamp(vy / 12, 0, 1))
 		if grounded then
 			if not f.grounded and (f.gliding or f.fall > DIVE) then
 				f.flareAt = now
 			end
 			f.slowFall, f.gliding, f.fall = 0, false, 0
 		else
-			f.slowFall = if vy >= -k.glideSink and vy <= 20 then f.slowFall + PERIOD else 0
+			local sink = if sideways >= k.glideFast then k.glideDrop else k.glideSink
+			f.slowFall = if vy >= -sink and vy <= 20 then f.slowFall + PERIOD else 0
 			f.gliding, f.fall = f.slowFall >= k.glideAfter, math.max(-vy, 0)
 		end
 		f.grounded = grounded
@@ -166,7 +178,8 @@ function Pose.mount(motion: any, Device: any)
 				-- A joint no animation moves still holds our last write: layer on its base again.
 				local now = joint.Transform
 				local base = if f.wrote[joint] == now then f.base[joint] else now
-				local x, y, z = CharacterPose.offset(f.weights, name)
+				local x, y, z =
+					CharacterPose.offset(f.weights, name, { lean = f.lean, boost = f.boost })
 				joint.Transform = CFrame.Angles(x, y, z) * base -- offset * Transform
 				f.base[joint], f.wrote[joint] = base, joint.Transform
 			end
