@@ -149,7 +149,8 @@ function CritterSlot.new(
 		end
 	end)
 
-	local thumb, thumbId = nil, nil
+	local thumb: any = nil
+	local thumbId: string? = nil
 	local function dropThumb()
 		if thumb then
 			thumb:ClearAllChildren()
