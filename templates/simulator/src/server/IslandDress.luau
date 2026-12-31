@@ -223,7 +223,16 @@ end
 -- The map's own authored emitters (#1569: the zones' wind streaks and petals, the forge's
 -- smoke, the crystals' sparkles) loop forever but were never tagged, so Effects: Lite never
 -- reached them. Tags each untagged one for client/WorldFx; returns how many it tagged.
-IslandDress.FX = { ParticleEmitter = true, Sparkles = true, Smoke = true, Fire = true }
+-- The map's 30 authored PointLights join them, so Lite and the light budget reach them too.
+IslandDress.FX = {
+	ParticleEmitter = true,
+	Sparkles = true,
+	Smoke = true,
+	Fire = true,
+	PointLight = true,
+	SpotLight = true,
+	SurfaceLight = true,
+}
 function IslandDress.tagFx(root: any): number
 	local tagged = 0
 	for _, node in root:GetDescendants() do
