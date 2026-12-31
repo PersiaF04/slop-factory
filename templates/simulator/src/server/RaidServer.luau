@@ -276,9 +276,7 @@ function RaidServer.start(ctx: any)
 			end
 			site.Parent = if show then workspace else nil
 			raid.tick(now)
-			if show then
-				hazard(raid.state(now).phase, now)
-			end
+			hazard(raid.state(now).phase, now)
 			for _, player in Players:GetPlayers() do -- walking away pauses practice until re-entry
 				local part = RaidServer.root(player)
 				local d = part and part.Position - centre.Position

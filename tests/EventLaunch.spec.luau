@@ -77,6 +77,10 @@ return function(t)
 			local warnAt = START + 26 * 3600 - 60
 			state = raidState(raid, warnAt)
 			t.expect(state.phase == "warn" and state.left == 60, "the next raid's 300 s warning")
+			t.expect(
+				raidState(raid, ENDS - 60).phase == "off",
+				"no false warning for a raid the end cancels"
+			)
 			t.expect(raidState(raid, ENDS).phase == "off", "no raid exactly at the end")
 			t.expect(raidState(raid, ENDS + 60).phase == "off", "no raid after the end")
 		end
