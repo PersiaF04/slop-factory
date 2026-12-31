@@ -101,11 +101,13 @@ return function(t)
 	t.test("the server tags every one of the map's own emitters for this gate", function()
 		local file = fs.readFile("games/kite-rush/map/KiteRushMap.rbxm")
 		local map = roblox.deserializeModel(file)[1]
-		local fx = 0
+		local fx, lights = 0, 0
 		for _, node in map:GetDescendants() do
 			fx += if IslandDress.FX[node.ClassName] then 1 else 0
+			lights += if node:IsA("Light") then 1 else 0
 		end
-		t.expect(fx >= 15, `the map's streaks, petals, smoke and sparkles ({fx})`)
+		t.expect(fx - lights >= 15, `the map's streaks, petals, smoke and sparkles ({fx})`)
+		t.expect(lights >= 30, `and its authored lights, for Lite and the budget ({lights})`)
 		t.expect(IslandDress.tagFx(map) == fx, "each is tagged")
 		t.expect(IslandDress.tagFx(map) == 0, "a second pass tags none again")
 	end)

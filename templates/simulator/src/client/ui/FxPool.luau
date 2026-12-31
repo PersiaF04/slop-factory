@@ -7,12 +7,12 @@
 --   fx.particles(emitter, 12)                          -- emits at most 8; 0 when gated
 --   local hl = fx.lease("highlight"); if hl then hl.Adornee = chest end
 --   fx.release(hl)                                     -- back to the pool for the next one
---   local vp = fx.lease("viewport")                    -- the ONE live ViewportFrame, or nil
+--   local vp = fx.lease("viewport")                    -- the ONE moving preview ViewportFrame, or nil
 --   fx.coins(fx.centre(chest), fx.centre(counter), { count = 6, image = icon, done = bump })
 --   fx.coins(from, to, { count = 6, disc = Tokens.base.premium })  -- paper diamonds, no image
 --   fx.pop(kite.PrimaryPart, Text.format(...))          -- a rising "+N" over a part
 --
--- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 live ViewportFrame,
+-- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 moving preview ViewportFrame, at most 20 still critter portraits,
 -- <= 5 Highlights and <= 2 CanvasGroups alive at once, <= 8 pops rising at once.
 
 local FxPool = {}
@@ -21,6 +21,7 @@ FxPool.BUDGET = table.freeze({
 	coins = 8,
 	particles = 8,
 	viewport = 1,
+	critterViewport = 20, -- static Index portraits; the one moving preview stays "viewport"
 	highlight = 5,
 	canvasGroup = 2,
 	pop = 8,
@@ -28,6 +29,7 @@ FxPool.BUDGET = table.freeze({
 
 local CLASS = table.freeze({
 	viewport = "ViewportFrame",
+	critterViewport = "ViewportFrame",
 	highlight = "Highlight",
 	canvasGroup = "CanvasGroup",
 	image = "ImageLabel",
@@ -36,7 +38,16 @@ local CLASS = table.freeze({
 	pop = "BillboardGui",
 })
 
-export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "label" | "pop" | "value"
+export type Kind =
+	"viewport"
+	| "critterViewport"
+	| "highlight"
+	| "canvasGroup"
+	| "image"
+	| "label"
+	| "pop"
+	| "value"
+
 export type Env = {
 	Instance: any,
 	motion: any, -- client/ui/Motion: the reduced-motion / Lite gate

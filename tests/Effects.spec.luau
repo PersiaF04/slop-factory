@@ -16,6 +16,19 @@ return function(t)
 		t.expect(Effects.lite("auto", nil) == true, "unknown device: the low end")
 	end)
 
+	-- #1569: Full's ambient budget by graphics level. Pinned so a raise is a reviewed change.
+	t.test("Full spends less on the world's emitters and lights at lower levels", function()
+		local low, mid, high = Effects.BUDGET.low, Effects.BUDGET.mid, Effects.BUDGET.high
+		t.expect(low.rate == 0.5 and low.lights == 6, "low: half rate, 6 lights")
+		t.expect(mid.rate == 0.75 and mid.lights == 12, "mid: three-quarter rate, 12 lights")
+		t.expect(high.rate == 1 and high.lights == 24, "high: authored rate, 24 lights")
+		t.expect(Effects.budget("Automatic") == low and Effects.budget(nil) == low)
+		t.expect(Effects.budget("QualityLevel4") == low and Effects.budget("QualityLevel5") == mid)
+		t.expect(Effects.budget("QualityLevel7") == mid and Effects.budget("QualityLevel8") == high)
+		t.expect(Effects.budget("QualityLevel10") == high and Effects.budget("Ultra") == low)
+		t.expect(table.isfrozen(Effects.BUDGET) and table.isfrozen(low), "read-only")
+	end)
+
 	t.test("bad or missing saves read as Auto", function()
 		t.expect(Effects.mode(nil) == "auto" and Effects.mode("ultra") == "auto")
 		t.expect(Effects.mode(true) == "auto" and Effects.mode("full") == "full")

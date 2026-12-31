@@ -30,13 +30,16 @@ end
 return function(t)
 	t.test("the #1131 budget: 8 coins, 8 particles, 1 viewport, 5 highlights, 2 groups", function()
 		local b = FxPool.BUDGET
-		t.expect(b.coins == 8 and b.particles == 8 and b.viewport == 1, "bursts and viewport")
-		t.expect(b.highlight == 5 and b.canvasGroup == 2, "highlights and canvas groups")
+		t.expect(b.coins == 8 and b.particles == 8 and b.viewport == 1, "bursts and preview")
+		t.expect(
+			b.highlight == 5 and b.canvasGroup == 2 and b.critterViewport == 20,
+			"highlights, groups and portraits"
+		)
 	end)
 
 	t.test("leases stop at the budget and released instances are reused", function()
 		local fx, made = rig(true)
-		for kind, cap in { viewport = 1, highlight = 5, canvasGroup = 2 } do
+		for kind, cap in { viewport = 1, critterViewport = 20, highlight = 5, canvasGroup = 2 } do
 			local got = {}
 			for _ = 1, cap do
 				table.insert(got, fx.lease(kind :: any))
@@ -47,7 +50,7 @@ return function(t)
 			t.expect(got[1].Parent == nil and fx.live(kind :: any) == cap - 1, "released")
 			t.expect(fx.lease(kind :: any) == got[1], `{kind} reused`)
 		end
-		t.expect(made() == 8, "no instance made twice")
+		t.expect(made() == 28, "no instance made twice")
 		local hl = fx.lease("highlight")
 		t.expect(hl == nil, "still full")
 		fx.release({}) -- not ours: ignored

@@ -115,7 +115,7 @@ function JourneyMap.mount(deps: Deps)
 		local cliff = disc(island, hex("kraft"), { x = 0.5, y = 0.62 }, 0.9) -- the underside
 		stroke(cliff, hex("ink"), Theme.stroke.regular)
 		local top = disc(island, hex("buy"), centre, 0.9)
-		top.Name = "Top"
+		top.Name, top.ZIndex = "Top", 6
 		stroke(top, hex("ink"), Theme.stroke.regular)
 		local number = Instance.new("TextLabel")
 		number.Name = "Num"
@@ -128,7 +128,8 @@ function JourneyMap.mount(deps: Deps)
 		at(cloud, centre, 1.3)
 		for k, puff in { { 0.3, 0.55, 0.55 }, { 0.55, 0.42, 0.68 }, { 0.75, 0.58, 0.5 } } do
 			local d = disc(cloud, hex("chalk"), { x = puff[1], y = puff[2] }, puff[3])
-			d.ZIndex = 3 + k
+			d.ZIndex = 2 + k
+			d.BackgroundTransparency = 0.38
 			stroke(d, mix("sky", "ink", 0.3), Theme.stroke.hairline)
 		end
 		cloud.Parent = island

@@ -40,6 +40,27 @@ function Effects.lite(saved: any, quality: string?): boolean
 	return level == nil or level < Effects.FULL_FROM
 end
 
+-- What Full may spend on the world's ambient effects, by graphics level (#1569). `rate`
+-- scales every WorldFx emitter's authored Rate; `lights` is how many tagged lights stay on,
+-- nearest the camera first. Lite spends nothing (WorldFx turns all of them off). A player
+-- who forces Full on Automatic or a low level gets the LOW tier: their choice, the phone's
+-- budget. The numbers are pinned in tests/Effects.spec.luau.
+Effects.BUDGET = table.freeze({
+	low = table.freeze({ rate = 0.5, lights = 6 }), -- Automatic, levels 1-4
+	mid = table.freeze({ rate = 0.75, lights = 12 }), -- levels 5-7
+	high = table.freeze({ rate = 1, lights = 24 }), -- levels 8-10
+})
+Effects.HIGH_FROM = 8
+
+-- The BUDGET tier for SavedQualityLevel's Enum name.
+function Effects.budget(quality: string?): { rate: number, lights: number }
+	local level = tonumber(string.match(quality or "", "^QualityLevel(%d+)$"))
+	if level == nil or level < Effects.FULL_FROM then
+		return Effects.BUDGET.low
+	end
+	return if level < Effects.HIGH_FROM then Effects.BUDGET.mid else Effects.BUDGET.high
+end
+
 -- The value a tap sends next.
 function Effects.next(saved: any): string
 	local i = table.find(Effects.MODES, Effects.mode(saved)) :: number
