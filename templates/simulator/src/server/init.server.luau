@@ -582,6 +582,9 @@ task.spawn(function()
 				end
 				quests.flush(player, saved)
 				local day = spinDay()
+				-- Milestone perks (#976): auto-train taps at half speed; the rest are
+				-- attributes the HUD cards read. A dailySpin rung is a daily banked reward now.
+				local held = perksOfData(saved)
 				SpinBank.tick(
 					saved,
 					day,
@@ -589,14 +592,15 @@ task.spawn(function()
 					(spinSpec.interval or SpinBank.INTERVAL),
 					(spinSpec.cap or SpinBank.CAP)
 				) -- in game, whatever they are doing
+				if held.spins > 0 and saved.spin.perkDay ~= day then -- tick() migrated the shape
+					SpinBank.grant(saved, day, held.spins)
+					saved.spin.perkDay = day
+				end
 				player:SetAttribute(
 					"SpinLeft",
 					SpinBank.left(saved, day, (spinSpec.interval or SpinBank.INTERVAL))
 				)
 				player:SetAttribute("SpinBank", SpinBank.bank(saved, day))
-				-- Milestone perks (#976): auto-train taps at half speed; the rest are
-				-- attributes the HUD cards read.
-				local held = perksOfData(saved)
 				player:SetAttribute(
 					"KiteTrail",
 					held.kiteTrail and 1 + (saved.rebirths or 0) // 10 or 0

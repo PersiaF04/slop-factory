@@ -92,7 +92,7 @@ return function(t)
 		t.expect(count.UIGradient == #labels, "one painted half-disc per wedge")
 		t.expect(count.CanvasGroup == 1, "the face turns as one picture")
 		local fixed = 5 + 4 * #labels -- root, rim, face, 2 halves, paint, seam+holder, pegs
-		t.expect(count.Frame == fixed + Roulette.BULBS + 3, "plus bulbs, pointer, hub, hub gold")
+		t.expect(count.Frame == fixed + Roulette.BULBS + 5, "plus bulbs, needle, hub, hub gold")
 	end)
 
 	t.test("spins out to the server's wedge, clicking slower, then lets go of PreRender", function()
@@ -119,6 +119,27 @@ return function(t)
 			t.expect(gaps[i - 1] >= Roulette.MIN_TICK - 1e-9, "clicks are throttled")
 		end
 		t.expect(#gaps > 10 and gaps[#gaps] > 4 * gaps[1], "the clicks slow down")
+		local labels, strokes, needle, labelCount = {}, {}, nil, 0
+		for _, inst in made do
+			if inst.Name == "NeedleTip" then
+				needle = inst
+			elseif inst.ClassName == "TextLabel" then
+				labelCount += 1
+				labels[labelCount] = inst
+			elseif inst.ClassName == "UIStroke" and inst.Parent.ClassName == "TextLabel" then
+				strokes[labelCount] = inst
+			end
+		end
+		t.expect(
+			needle and needle.Size[1] * needle.Parent.Size[1] < (2 * math.pi * 0.455 / 8) / 4,
+			"slim tip"
+		)
+		t.expect(labels[6] and labels[6].TextTransparency == 0, "the winner reads")
+		t.expect(labels[5] and labels[5].TextTransparency > 0.4, "the rest dim")
+		t.expect(
+			strokes[6] and strokes[6].Color == string.lower(Theme.base.premium),
+			"the winner glows"
+		)
 	end)
 
 	t.test("reduced motion: lands at once, and the rim holds still", function()

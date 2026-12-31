@@ -173,6 +173,17 @@ return function(t)
 		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(init:find("MinSize = Vector2.new(56, 44)", 1, true) ~= nil, "button floor")
 		t.expect(init:find("remotes.Spin:FireServer()", 1, true) ~= nil, "the tap asks")
+		t.expect(init:find("Rules.SPIN_TEXT.button, count", 1, true) ~= nil, "button count")
+		t.expect(
+			init:find('local side = make("ScrollingFrame"', 1, true) ~= nil,
+			"phone column scrolls"
+		)
+		t.expect(init:find('GetAttributeChangedSignal("SpinBank")', 1, true) ~= nil, "badge count")
+		t.expect(init:find('Name = "SpinBankBadge"', 1, true) ~= nil, "HUD badge")
+		t.expect(
+			init:find("buy.Parent.Visible = spinShopVisible(item)", 1, true) ~= nil,
+			"all Robux buttons hide"
+		)
 		t.expect(init:find("title = name", 1, true) ~= nil, "the card shows the pick")
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		t.expect(

@@ -2865,10 +2865,13 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Size = UDim2.fromScale(0.56, 1),
 			BackgroundTransparency = 1,
 		}, stage)
-		local side = make("Frame", {
+		local side = make("ScrollingFrame", {
 			Size = UDim2.fromScale(0.42, 1),
 			Position = UDim2.fromScale(0.58, 0), -- device-check: ignore (inside the slot-placed card)
 			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 4,
 		}, stage)
 		make("UIListLayout", {
 			Padding = UDim.new(0, 10),
@@ -2929,51 +2932,48 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				done()
 			end)
 		end
-		local refreshExtra: (number?) -> ()
-		local spinTimer = require(script.ui.SpinTimer).mount(paper, spinButton) -- fills to the next free spin
+		local spinTimer = require(script.ui.SpinTimer).mount(paper, spinButton) -- fills to the next timer spin
+		local spinSkip = ((Config :: any).spin or {}).skip or { currency = "Gems", perMinute = 1 }
+		local skipButton = button("", spinRows, function()
+			(remotes :: any).SpinSkip:FireServer()
+		end, HUE.spin)
+		skipButton.Parent.LayoutOrder, skipButton.Parent.Parent = 2, side
+		local hudBadge = make("TextLabel", { Name = "SpinBankBadge" }, journey)
+		hudBadge.Size, hudBadge.AnchorPoint = UDim2.fromOffset(22, 22), Vector2.new(1, 0.5)
+		hudBadge.Position, hudBadge.BackgroundColor3, hudBadge.ZIndex =
+			UDim2.new(1, -4, 0.5, 0), Color3.fromHex(HUE.spin), 5 -- device-check: ignore
+		hudBadge.BackgroundTransparency, hudBadge.Visible = 0, false
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, hudBadge)
 		local function refreshSpin()
-			local left = player:GetAttribute("SpinLeft")
+			local left, count =
+				player:GetAttribute("SpinLeft") or 0, player:GetAttribute("SpinBank") or 0
 			spinTimer(left)
-			local text = Rules.SPIN_TEXT
-			spinButton.Parent.Visible = left ~= nil and left >= 0
-			spinButton.Text = if left == 0
-				then text.ready
-				else string.format(
-					text.wait,
-					SessionHooks.countdown(os.time() + (left or 0), os.time())
-				)
-			refreshExtra(left)
+			spinButton.Text = string.format(Rules.SPIN_TEXT.button, count)
+			hudBadge.Visible, hudBadge.Text = count > 0, tostring(count)
+			local minutes = math.max(1, math.ceil(left / 60))
+			local cost = minutes * spinSkip.perMinute
+			skipButton.Parent.Visible = left > 0 and count < 10
+			skipButton.Text = string.format(Rules.SPIN_TEXT.skip, minutes, cost, spinSkip.currency)
 		end
-		-- Extra Spin (#888): when every free spin is spent, the wheel card sells one more; the
-		-- server grants it through the receipt's extraSpin action, and SpinLeft flips to 0.
-		local extraProduct
-		local products: any = Config.monetization.products or {}
-		for _, item in products do
+		local function spinShopVisible(item: any): boolean
+			local barred = player:GetAttribute("SpinRestricted") == true
+			return item.id > 0 and not item.pending and not barred
+		end
+		for _, item in (Config.monetization.products or {}) :: any do
 			if item.grant and item.grant.action == "extraSpin" then
-				extraProduct = item
-			end
-		end
-		local extraButton = extraProduct
-			and button("", spinRows, function()
-				local barred = player:GetAttribute("SpinRestricted") == true -- paid random (#1566)
-				if extraProduct.id > 0 and not extraProduct.pending and not barred then
-					MarketplaceService:PromptProductPurchase(player, extraProduct.id)
-				end
-			end, HUE.spin)
-		if extraButton then
-			extraButton.Parent.LayoutOrder, extraButton.Parent.Parent = 2, side
-		end
-		refreshExtra = function(left: number?)
-			if extraButton then
-				extraButton.Parent.Visible = left == nil
-					and extraProduct.id > 0
-					and not extraProduct.pending -- hidden until the real product id lands (#888)
-					and player:GetAttribute("SpinRestricted") ~= true -- paid random (#1566)
-				extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
+				local buy = button("", spinRows, function()
+					MarketplaceService:PromptProductPurchase(player, item.id)
+				end, HUE.spin)
+				buy.Parent.LayoutOrder, buy.Parent.Parent = #side:GetChildren(), side
+				buy.Text = string.format(Rules.SPIN_TEXT.extra, item.name, item.price or 0)
+				player:GetAttributeChangedSignal("SpinRestricted"):Connect(function()
+					buy.Parent.Visible = spinShopVisible(item)
+				end)
+				buy.Parent.Visible = spinShopVisible(item)
 			end
 		end
 		player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
-		player:GetAttributeChangedSignal("SpinRestricted"):Connect(refreshSpin)
+		player:GetAttributeChangedSignal("SpinBank"):Connect(refreshSpin)
 		refreshSpin()
 		remotes
 			:WaitForChild("SpinResult").OnClientEvent
