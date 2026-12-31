@@ -122,6 +122,11 @@ return function(t)
 				string.find(project(nil, 'Say "Hi"'), '"title": "Say Hi"', 1, true),
 				"quotes can't break the JSON"
 			)
+			local both = project({ paperCloud = 98765432101, paperPanel = 12345678901 })
+			t.expect(
+				string.find(both, '"paperPanel": 12345678901', 1, true) ~= nil,
+				"the HUD paper art id reaches the loader"
+			)
 		end
 	)
 

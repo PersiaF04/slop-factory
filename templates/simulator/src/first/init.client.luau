@@ -237,6 +237,10 @@ task.spawn(function()
 		end
 	end
 	local targets = Loading.targets(roots)
+	local hudArt = Loading.uiArt(rbx, tonumber(script:GetAttribute("paperPanel")))
+	if hudArt then
+		table.insert(targets, hudArt)
+	end
 	for i, target in targets do
 		if not done then
 			setProgress(Loading.progress(i - 1, #targets), target.group)
