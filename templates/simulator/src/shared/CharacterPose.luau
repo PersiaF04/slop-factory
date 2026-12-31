@@ -59,8 +59,11 @@ CharacterPose.POSES = table.freeze({
 
 CharacterPose.TUNING = table.freeze({
 	ease = 8, -- weight a second toward the picked state
-	glideSink = 12, -- studs/s: a slower fall than this, held for `glideAfter`, is a glide
+	glideSink = 15, -- studs/s: a slower fall than this, held for `glideAfter`, is a glide (the dive kite falls at 14)
 	glideAfter = 0.25, -- seconds (a plain fall passes glideSink a breath after its peak)
+	glideFast = 20, -- studs/s sideways: a fast airborne carry can drop farther and still be a glide
+	glideDrop = 35, -- studs/s down at glideFast; a dive's tuck falls far faster
+	leanTurn = 2.5, -- radians/s of horizontal turn for a full lean
 	flare = 0.45, -- seconds of flare after a glide or a dive lands
 	celebrate = 1.4, -- seconds a level up celebrates
 	pull = 0.08, -- the tug (0..1) that counts as a pull
@@ -74,6 +77,8 @@ export type Input = {
 	sinceCheer: number, -- seconds since a level up
 	tug: number, -- the string's tug, 0..1 (yours only)
 }
+
+export type Move = { lean: number?, boost: number? } -- -1 left..1 right, 0..1 risen
 
 -- The state for this frame, or nil for none (no kite and nothing to cheer).
 function CharacterPose.pick(i: Input): string?
@@ -92,6 +97,20 @@ function CharacterPose.pick(i: Input): string?
 	return "hold"
 end
 
+-- The signed lean for a horizontal velocity change, -1 left to 1 right. Right turns are
+-- positive; tiny or stopping motion holds no lean. Pure x/z so specs need no engine Vector3.
+function CharacterPose.turnLean(ax: number, az: number, bx: number, bz: number, dt: number): number
+	local am, bm = math.sqrt(ax * ax + az * az), math.sqrt(bx * bx + bz * bz)
+	if am < 1 or bm < 1 then
+		return 0
+	end
+	local nx, nz, mx, mz = ax / am, az / am, bx / bm, bz / bm
+	local dot = math.clamp(nx * mx + nz * mz, -1, 1)
+	local cross = nz * mx - nx * mz -- a x b's Y: negative when the turn is to the right
+	local rate = math.atan2(math.abs(cross), dot) / math.max(dt, 1e-3)
+	return math.clamp(rate / CharacterPose.TUNING.leanTurn, -1, 1) * (if cross < 0 then 1 else -1)
+end
+
 -- Weights eased toward `state` (1) and away from the rest (0); a snap when gated.
 function CharacterPose.blend(
 	weights: { [string]: number },
@@ -108,16 +127,35 @@ function CharacterPose.blend(
 	return out
 end
 
--- The weighted offset for `joint` in radians about X, Y and Z.
+-- The weighted offset for `joint` in radians about X, Y and Z. During the glide `move`
+-- banks the root into the turn and a boost lifts chest, arms and legs into the rise.
 function CharacterPose.offset(
 	weights: { [string]: number },
-	joint: string
+	joint: string,
+	move: Move?
 ): (number, number, number)
 	local x, y, z = 0, 0, 0
 	for name, w in weights do
 		local row = CharacterPose.POSES[name] and CharacterPose.POSES[name][joint]
 		if row and w > 0 then
 			x, y, z = x + row[1] * w, y + row[2] * w, z + row[3] * w
+		end
+	end
+	local g = weights.glide or 0
+	if g > 0 and move then
+		local lean, boost = (move.lean or 0) * g, (move.boost or 0) * g
+		if joint == "Root" then
+			x, z = x + boost * 10, z - lean * 24
+		elseif joint == "Waist" then
+			x, z = x + boost * 4, z - lean * 8
+		elseif
+			joint == "Neck"
+			or joint == "RightShoulder"
+			or joint == "LeftShoulder"
+			or joint == "RightKnee"
+			or joint == "LeftKnee"
+		then
+			x += boost * 8 -- head, arms and trailing legs rise into the boost
 		end
 	end
 	return math.rad(x), math.rad(y), math.rad(z)
