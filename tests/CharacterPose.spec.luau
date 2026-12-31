@@ -93,7 +93,10 @@ return function(t)
 	end)
 	t.test("a fast sideways carry still glides, while a tucked dive never does", function()
 		local k2 = CharacterPose.TUNING
-		t.expect(k2.glideDrop > 14 and k2.glideDrop < 80, "below glide speed, below dive speed")
+		t.expect(
+			k2.glideSink >= 14 and k2.glideDrop < 80,
+			"the open dive kite counts; a tucked dive never does"
+		)
 		local client =
 			require("@lune/fs").readFile("templates/simulator/src/client/CharacterPose.luau")
 		t.expect(client:find("sideways >= k.glideFast", 1, true) ~= nil, "Patchwork carries count")

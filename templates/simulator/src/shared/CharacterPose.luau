@@ -59,7 +59,7 @@ CharacterPose.POSES = table.freeze({
 
 CharacterPose.TUNING = table.freeze({
 	ease = 8, -- weight a second toward the picked state
-	glideSink = 12, -- studs/s: a slower fall than this, held for `glideAfter`, is a glide
+	glideSink = 15, -- studs/s: a slower fall than this, held for `glideAfter`, is a glide (the dive kite falls at 14)
 	glideAfter = 0.25, -- seconds (a plain fall passes glideSink a breath after its peak)
 	glideFast = 20, -- studs/s sideways: a fast airborne carry can drop farther and still be a glide
 	glideDrop = 35, -- studs/s down at glideFast; a dive's tuck falls far faster
