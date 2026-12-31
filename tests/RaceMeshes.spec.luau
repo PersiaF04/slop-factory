@@ -8,6 +8,7 @@ local function deck(meshId)
 	local model = roblox.Instance.new("Model")
 	local mesh = roblox.Instance.new("MeshPart")
 	mesh.Name, mesh.MeshId, mesh.Parent = "Deck", meshId, model
+	mesh.CollisionFidelity = roblox.Enum.CollisionFidelity.Box -- Lune has no default to read
 	return model, mesh
 end
 
@@ -29,13 +30,17 @@ return function(t)
 			roblox.CFrame.new(4, 5, 6), "rbxassetid://tex", 0.2
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
 			true, false, false, false, false
-		part.Parent = rig
+		part.Parent, part.CollisionFidelity = rig, roblox.Enum.CollisionFidelity.Box
 		part:AddTag("Pulse")
 		part:SetAttribute("speed", 1.3)
 		local made = roblox.Instance.new("MeshPart")
 		local assets = {
-			CreateMeshPartAsync = function(_, content)
+			CreateMeshPartAsync = function(_, content, options)
 				t.expect(content == "content:rbxassetid://123", "the mesh content uri")
+				t.expect(
+					options.CollisionFidelity == roblox.Enum.CollisionFidelity.Box,
+					"the stub's collision fidelity"
+				)
 				return made
 			end,
 		}

@@ -29,7 +29,11 @@ function RaceMeshes.rebuild(part: any, assets: any, content: any): any
 		return part
 	end
 	local ok, fresh = pcall(function()
-		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId))
+		-- fidelity is read-only after creation: a Box or Hull stub keeps its cheap collider
+		return assets:CreateMeshPartAsync(content.fromUri(part.MeshId), {
+			CollisionFidelity = part.CollisionFidelity,
+			RenderFidelity = part.RenderFidelity,
+		})
 	end)
 	if not (ok and fresh) then
 		return part
