@@ -77,7 +77,7 @@ return function(t)
 		local icon = pack.buy:FindFirstChild("RobuxIcon")
 		t.expect(icon and icon:IsA("Frame") and icon.Visible, "a frame token, no asset")
 		t.expect(pack.buy:FindFirstChildOfClass("UIPadding") ~= nil, "text clears the icon")
-		local soon = StoreCard.row(e, entry("Skip the Wait"), Emblems.skip)
+		local soon = StoreCard.row(e, entry("Triple Egg Open"), Emblems.skip) -- still id 0
 		t.expect(not soon.buy.RobuxIcon.Visible, "Soon carries no token")
 		local vip = StoreCard.row(e, entry("VIP"), Emblems.vip)
 		vip.set(true)

@@ -1232,7 +1232,7 @@ return {
 			},
 			{
 				grant = { action = "skipHurricane" },
-				id = 0,
+				id = 3756901767,
 				name = "Skip the Wait",
 				price = 29,
 				priceReason = "Persia's #888 plan (R$29)",
