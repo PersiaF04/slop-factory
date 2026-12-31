@@ -34,6 +34,7 @@ export type Deps = {
 	tokens: any?, -- shared/Theme
 	ink: any?, -- shared/TextInk
 	slot: any?, -- ui/CritterSlot, or a spec's recording fake
+	models: any?, -- ReplicatedStorage.PetMeshes, for a found slot's still portrait
 }
 
 -- The engine datatypes (env.rbx; specs pass @lune/roblox) and the shared modules land here when
@@ -114,7 +115,13 @@ function CritterBook.mount(env: any, deps: Deps)
 	Tokens = deps.tokens or require(game:GetService("ReplicatedStorage").Simulator.Theme)
 	TextInk = deps.ink or require(game:GetService("ReplicatedStorage").Simulator.TextInk)
 	local Slot = deps.slot or CritterSlot
-	local slotEnv = { theme = Tokens, motion = env.motion, cue = env.rarityCue } -- cues: #1196
+	local slotEnv = {
+		theme = Tokens,
+		motion = env.motion,
+		cue = env.rarityCue,
+		fx = env.fx,
+		models = deps.models,
+	}
 	local tap = deps.tap or function(b: any, fn: () -> ())
 		b.Activated:Connect(fn)
 	end

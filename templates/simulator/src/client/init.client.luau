@@ -3348,6 +3348,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				pick = function(entry, page)
 					detail.open(entry, page, colour(entry.rarity))
 				end,
+				models = ReplicatedStorage:FindFirstChild("PetMeshes"),
 			})
 			roots.book = bookCard
 			button(text.title, section(petsPanel, -1), function()

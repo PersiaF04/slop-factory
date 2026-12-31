@@ -44,8 +44,8 @@ function CritterSlot.look(tokens: any, entry: any, rarity: string, unknown: stri
 	local frame = CritterSlot.tone(rarity)
 	return {
 		frame = frame,
-		face = if found then tokens.mix(frame, base.paper, 0.8) else base.skyDeep,
-		disc = if found then frame else base.ink,
+		face = if found then tokens.mix(frame, base.paper, 0.88) else base.skyDeep,
+		disc = if found then tokens.mix(frame, base.paper, 0.78) else base.ink,
 		ring = if found then tokens.mix(frame, base.ink, 0.3) else frame,
 		mark = if found then string.upper(string.sub(entry.name, 1, 1)) else "?",
 		name = if found then entry.name else unknown,
@@ -149,6 +149,47 @@ function CritterSlot.new(
 		end
 	end)
 
+	local thumb, thumbId = nil, nil
+	local function dropThumb()
+		if thumb then
+			thumb:ClearAllChildren()
+			env.fx.release(thumb)
+			thumb = nil
+		end
+		thumbId, mark.Visible = nil, true
+	end
+	-- The mesh the hatch reveal uses, held still in one small portrait. A busy pool keeps the
+	-- initial as the fallback instead of dropping the cell's readability.
+	local function showThumb(id: string): boolean
+		if thumbId == id then
+			mark.Visible = false
+			return true
+		end
+		dropThumb()
+		local source = env.fx and env.models and env.models:FindFirstChild(id)
+		if not (source and source:IsA("Model")) then
+			return false
+		end
+		local frame = env.fx.lease("critterViewport")
+		if not frame then
+			return false
+		end
+		frame:ClearAllChildren()
+		frame.Size, frame.BackgroundTransparency, frame.Parent = UDim2.fromScale(1, 1), 1, disc
+		local world = Instance.new("WorldModel")
+		world.Parent = frame
+		local model = source:Clone()
+		model.Parent = world
+		local pivot, size = model:GetBoundingBox()
+		local camera = Instance.new("Camera")
+		camera.Parent, frame.CurrentCamera = frame, camera
+		local away = math.max(size.X, size.Y, size.Z) * 1.55
+		camera.CFrame =
+			CFrame.lookAt(pivot.Position + Vector3.new(0, away * 0.28, -away), pivot.Position)
+		thumb, thumbId, mark.Visible = frame, id, false
+		return true
+	end
+
 	-- Repaint for an entry; a critter found since the last paint bumps once.
 	function slot.paint(entry: any, rarity: string, unknown: string)
 		local was = slot.entry
@@ -165,11 +206,17 @@ function CritterSlot.new(
 			env.cue.stamp(disc, entry.rarity, { radius = UDim.new(0.5, 0) })
 			env.cue.stamp(ribbon, entry.rarity, { icon = true, pattern = false })
 		end
+		if entry.found then
+			showThumb(entry.id)
+		else
+			dropThumb()
+		end
 		if was and was.id == entry.id and entry.found and not was.found then
 			env.motion.scale(face, "pulse")
 		end
 	end
 	function slot.hide()
+		dropThumb()
 		slot.entry, button.Visible = nil, false
 	end
 	return slot
