@@ -49,6 +49,16 @@ return function(t)
 		local stroke = b:FindFirstChildOfClass("UIStroke")
 		t.expect(stroke and stroke.Thickness == env.theme.stroke, "3 px dark stroke")
 		t.expect(b.Font == (roblox.Enum.Font :: any)[env.theme.font], "the theme font")
+		-- The text's own edge is thin (#1562), never the old 2 px blob.
+		for _, s in b:GetChildren() do
+			if
+				s.ClassName == "UIStroke"
+				and s.ApplyStrokeMode == roblox.Enum.ApplyStrokeMode.Contextual
+			then
+				t.expect(s.Thickness == Ui.edge(b.TextSize) and s.Thickness <= 1.5, "thin ink edge")
+			end
+		end
+		t.expect(Ui.edge(14) == 1 and Ui.edge(24) == 1.5, "1 px under 18 px")
 		local scale = b:FindFirstChildOfClass("UIScale")
 		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
 		t.expect(math.abs(scale.Scale - 0.94) < 1e-4, "press shrinks")
