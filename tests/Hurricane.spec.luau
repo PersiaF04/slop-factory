@@ -57,7 +57,7 @@ return function(t)
 		t.expect(config ~= nil and Rules.hurricane(config).name == "MEGA HURRICANE")
 	end)
 
-	t.test("Skip the Wait and Triple Egg Open stay pending at id 0", function()
+	t.test("Skip the Wait is live and Triple Egg Open stays pending at id 0", function()
 		local config, product, pass = loadSpec(), nil, nil
 		for _, item in config.monetization.products do
 			product = if item.grant.action == "skipHurricane" then item else product
@@ -65,7 +65,10 @@ return function(t)
 		for _, item in config.monetization.passes do
 			pass = if item.perk.tripleHatch then item else pass
 		end
-		t.expect(product and product.id == 0 and product.price == 29, "Skip the Wait, R$29, id 0")
+		t.expect(
+			product and product.id == 3756901767 and product.price == 29,
+			"Skip the Wait, R$29, live id"
+		)
 		t.expect(pass and pass.id == 0, "Triple Egg Open, id 0")
 		local skipped = 0
 		local actions = Rules.actions(config, nil, {
