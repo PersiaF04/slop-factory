@@ -95,7 +95,8 @@ function Pose.mount(motion: any, Device: any)
 		f.vx, f.vz = v.X, v.Z
 		local speed = player:GetAttribute("RaceSpeed") or 1
 		local race = if speed >= RaceTrack.BOOST.speed then 1 else 0 -- a burst, not drafting
-		f.boost = math.max(race, math.clamp(vy / 12, 0, 1))
+		local rise = math.max(race, math.clamp(vy / 12, 0, 1))
+		f.boost += (rise - f.boost) * 0.45 -- the pose climbs into a burst instead of popping
 		if grounded then
 			if not f.grounded and (f.gliding or f.fall > DIVE) then
 				f.flareAt = now
