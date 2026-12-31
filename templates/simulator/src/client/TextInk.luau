@@ -1,7 +1,8 @@
 --!strict
 -- TextInk on screen (shared/TextInk): every label in the game's ScreenGuis passes the one
 -- dark-text rule when it appears and whenever its colour changes, so no module can bring the
--- thick black text back. Text boxes (what a player types) and Roblox's own chat are left alone.
+-- thick black text back. Text boxes (what a player types), Roblox's own chat and the spin
+-- wheel ("Roulette", rebuilt in #2185 with its own look) are left alone.
 local TextInk = require(game:GetService("ReplicatedStorage"):WaitForChild("Simulator").TextInk)
 
 local Ink = {}
@@ -26,9 +27,18 @@ local function fillOf(gui: Instance): string?
 end
 
 local function apply(label: any)
-	local look = TextInk.decide("#" .. label.TextColor3:ToHex(), fillOf(label))
+	if label:FindFirstAncestor("Roulette") then
+		return
+	end
+	local look = TextInk.decide("#" .. label.TextColor3:ToHex(), fillOf(label), label.TextSize)
 	if look.text then
 		label.TextColor3 = Color3.fromHex(look.text)
+	end
+	if look.weight then
+		local face, weight = label.FontFace, (Enum.FontWeight :: any)[look.weight]
+		if face.Weight ~= weight then
+			label.FontFace = Font.new(face.Family, weight, face.Style)
+		end
 	end
 	if look.outline == nil then
 		return
@@ -54,7 +64,7 @@ local function apply(label: any)
 	end
 	local s = stroke :: UIStroke
 	s.Enabled, s.Color = true, Color3.fromHex("#1e223c")
-	s.Thickness = TextInk.outlineFor(label.TextSize)
+	s.Thickness = look.outline :: number
 end
 
 local function watch(d: Instance)
