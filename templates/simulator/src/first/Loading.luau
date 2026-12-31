@@ -41,7 +41,12 @@ Loading.TEXT = {
 	play = "Tap to play",
 	status = "%d%%  ·  %s",
 	done = "Ready",
-	groups = { PetMeshes = "Critters", EggMeshes = "Eggs", KiteMeshes = "Kites" },
+	groups = {
+		PetMeshes = "Critters",
+		EggMeshes = "Eggs",
+		KiteMeshes = "Kites",
+		HudArt = "Interface",
+	},
 }
 
 Loading.CAP_SECONDS = 12 -- a slow asset never blocks play
@@ -105,6 +110,18 @@ function Loading.tipIndex(elapsed: number, count: number): number
 		return 1
 	end
 	return math.floor(math.max(elapsed, 0) / Loading.TIP_SECONDS) % count + 1
+end
+
+-- The HUD's uploaded paper art as one preload target. ReplicatedFirst gets its id as a
+-- script attribute because Config has not replicated yet; the hidden ImageLabel makes
+-- PreloadAsync read it as image content rather than guessing from a bare string.
+function Loading.uiArt(rbx: any, id: number?): { instance: any, group: string }?
+	if not id or id <= 0 then
+		return nil
+	end
+	local image = rbx.Instance.new("ImageLabel")
+	image.Name, image.Visible, image.Image = "PreloadHudArt", false, `rbxassetid://{id}`
+	return { instance = image, group = "HudArt" }
 end
 
 -- The content properties each preloadable class carries. PreloadAsync on a bare id string

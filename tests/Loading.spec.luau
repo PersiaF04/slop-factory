@@ -58,6 +58,15 @@ return function(t)
 		t.expect(decals == 1, "a decal preloads as its own instance")
 	end)
 
+	t.test("the HUD's uploaded paper art becomes a preload target", function()
+		local target = Loading.uiArt(roblox, 12345)
+		t.expect(target ~= nil and target.group == "HudArt", "grouped as HUD art")
+		t.expect(target.instance.ClassName == "ImageLabel" and target.instance.Visible == false)
+		t.expect(target.instance.Image == "rbxassetid://12345", "the uploaded image")
+		t.expect(Loading.uiArt(roblox, 0) == nil, "no id, no target")
+		t.expect(Loading.TEXT.groups.HudArt ~= nil, "its progress line has words")
+	end)
+
 	t.test("status names the percent and the group, and reads Ready at full", function()
 		t.expect(Loading.status(0) == "0%", "no group yet")
 		t.expect(
