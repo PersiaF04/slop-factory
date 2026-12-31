@@ -37,6 +37,8 @@ jobs:
       - name: Upload and write back ids
         env:
           ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
+          # Generates the planned SFX (e.g. the Mega-Wurm roar, #1164); without it they stay 0.
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           GAME: ${{ inputs.game }}
         run: |
           [[ "$GAME" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$GAME/spec.yaml" ]] || { echo "no games/$GAME"; exit 1; }

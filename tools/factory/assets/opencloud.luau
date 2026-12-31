@@ -24,6 +24,13 @@ export type Upload = {
 
 local OpenCloud = {}
 
+-- The `request` metadata goes as a plain form field, as `curl --form 'request={...}'` sends it:
+-- no filename and no Content-Type. With a filename Roblox reads it as a file and answers
+-- 400 "Request body cannot be empty." (Upload assets run 52913474017, #1568).
+function OpenCloud.requestField(meta: string): string
+	return `--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"\r\n\r\n{meta}\r\n`
+end
+
 function OpenCloud.multipart(upload: Upload, creator: any): string
 	local meta = serde.encode("json", {
 		assetType = upload.assetType,
@@ -32,7 +39,7 @@ function OpenCloud.multipart(upload: Upload, creator: any): string
 		creationContext = { creator = creator },
 	})
 	return table.concat({
-		`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"; filename="request.json"\r\nContent-Type: application/json\r\n\r\n{meta}\r\n`,
+		OpenCloud.requestField(meta),
 		`--{BOUNDARY}\r\nContent-Disposition: form-data; name="fileContent"; filename="{upload.fileName}"\r\n`,
 		`Content-Type: {upload.contentType}\r\n\r\n{upload.content}\r\n--{BOUNDARY}--\r\n`,
 	})
@@ -93,8 +100,7 @@ function OpenCloud.new(options: Options)
 			table.insert(previews, { asset = `assets/{id}`, altText = altText })
 		end
 		local meta = serde.encode("json", { assetId = placeId, previews = previews })
-		local body =
-			`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"; filename="request.json"\r\nContent-Type: application/json\r\n\r\n{meta}\r\n--{BOUNDARY}--\r\n`
+		local body = OpenCloud.requestField(meta) .. `--{BOUNDARY}--\r\n`
 		local path = `assets/{placeId}?updateMask=previews`
 		local reply = call("PATCH", path, body, `multipart/form-data; boundary={BOUNDARY}`)
 		if string.match(reply.path or "", "^operations/") then

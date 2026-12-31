@@ -24,7 +24,15 @@ function ElevenLabs.new(apiKey: string, request: (options: any) -> any)
 			body = serde.encode("json", body),
 		})
 		if not response.ok then
-			error(`ElevenLabs {what} failed: {response.statusCode} {response.statusMessage}`, 0)
+			-- The error body names the reason (quota, bad prompt); withheld if it echoes the key.
+			local reason = string.sub(tostring(response.body or ""), 1, 300)
+			if string.find(reason, apiKey, 1, true) then
+				reason = "(body withheld)"
+			end
+			error(
+				`ElevenLabs {what} failed: {response.statusCode} {response.statusMessage} {reason}`,
+				0
+			)
 		end
 		return response.body
 	end
