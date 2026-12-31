@@ -133,6 +133,31 @@ return function(t)
 		t.expect(R.rebuildStores(root, api) == 3, "a filled id rebuilds on the next pass")
 	end)
 
+	t.test("the server rebuilds the stores before any loader reads them", function()
+		local init = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local pass = string.find(init, "RaceMeshes.rebuildStores(ReplicatedStorage", 1, true)
+		t.expect(pass ~= nil, "init.server runs the shared pass")
+		for _, loader in { "Dune).start", "WorldServer).start", "DressingServer).start" } do
+			local at = string.find(init, loader, 1, true)
+			t.expect(at and pass < at, `the pass runs before {loader}`)
+		end
+		local function walk(dir)
+			for _, name in fs.readDir(dir) do
+				local path = `{dir}/{name}`
+				if fs.isDir(path) then
+					walk(path)
+				elseif name ~= "RaceMeshes.luau" and string.match(name, "%.luau$") then
+					local src = fs.readFile(path)
+					t.expect(
+						not string.find(src, "CreateMeshPartAsync", 1, true),
+						`{path} rebuilds alone`
+					)
+				end
+			end
+		end
+		walk("templates/simulator/src") -- one shared rebuild, never a copy per loader
+	end)
+
 	t.test("seatAt puts the bounding-box top centre on the pad's top centre", function()
 		local rbx = { CFrame = roblox.CFrame }
 		local bbCf = roblox.CFrame.new(10, 20, 30)

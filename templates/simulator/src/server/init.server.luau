@@ -26,6 +26,12 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
+-- Rojo leaves every uploaded mesh unscaled: rebuild the mesh stores at engine scale before
+-- any loader clones from them (#1164). Stubs with an empty MeshId wait for their upload.
+do
+	local RaceMeshes = require(ReplicatedStorage.Simulator.RaceMeshes)
+	RaceMeshes.rebuildStores(ReplicatedStorage, RaceMeshes.api(), task)
+end
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
@@ -443,10 +449,7 @@ if rush.inDune then
 			local meshes = ReplicatedStorage:FindFirstChild("ChosenMeshes")
 			return meshes and meshes:FindFirstChild("DesertChosen")
 		end)(),
-		meshApi = {
-			assets = game:GetService("AssetService"),
-			content = getfenv(0).Content, -- luau-lsp 1.32 predates the Content constructor
-		},
+		meshApi = require(ReplicatedStorage.Simulator.RaceMeshes).api(),
 		players = Players,
 		saves = saves,
 		economy = economy,
