@@ -22,11 +22,12 @@ function HatchMoves.new(env: any)
 		E.HorizontalAlignment.Center, E.VerticalAlignment.Center
 	layout.SortOrder, layout.Parent = E.SortOrder.LayoutOrder, stage.grid
 	local card: { any }, featured: any, swings: { number }, cells: { any } = {}, nil, {}, {}
+	local countdown, lastCount = 0, 0
 
 	local m = {}
 	-- The card (rarest first, up to GRID.max cells), its featured critter and its swings.
-	function m.set(list: { any }, chosen: any, swingList: { number })
-		card, featured, swings = list, chosen, swingList
+	function m.set(list: { any }, chosen: any, swingList: { number }, count: number?)
+		card, featured, swings, countdown, lastCount = list, chosen, swingList, count or 0, 0
 		stage.egg.Rotation = 0
 	end
 
@@ -35,6 +36,9 @@ function HatchMoves.new(env: any)
 		motion.tween(half, "tear", { Position = goal, Rotation = to[3] })
 	end
 	m.beat = {
+		countdown = function()
+			stage.count.Visible = true
+		end,
 		enter = function()
 			motion.scale(stage.stage, "burst")
 		end,
@@ -42,6 +46,7 @@ function HatchMoves.new(env: any)
 			motion.scale(stage.egg, "pulse")
 		end,
 		tear = function()
+			stage.count.Visible = false
 			stage.egg.Rotation = 0
 			env.sfx("hatch")
 			fly(stage.top, HatchMoves.FLY.top)
@@ -51,6 +56,7 @@ function HatchMoves.new(env: any)
 			end
 		end,
 		reveal = function()
+			stage.count.Visible = false
 			stage.egg.Visible = false
 			if #card > 1 then
 				local cols, rows = env.rules.grid(#card, env.portrait())
@@ -74,6 +80,14 @@ function HatchMoves.new(env: any)
 	function m.frame(phase: string, t: number, elapsed: number, _dt: number)
 		if not motion.enabled() then
 			return
+		elseif phase == "countdown" and countdown > 0 then
+			local n = math.clamp(math.ceil((countdown - t) / countdown * 3), 1, 3)
+			stage.count.Text = tostring(n)
+			if n ~= lastCount then
+				lastCount = n
+				motion.scale(stage.count, "slam")
+				env.punch()
+			end
 		elseif phase == "wobble" then
 			for i, s in swings do
 				if t < s or i == #swings then
@@ -91,6 +105,7 @@ function HatchMoves.new(env: any)
 
 	-- After the card closes: the viewport back to the pool, the cells gone (a card holds 9).
 	function m.clear()
+		stage.count.Visible = false
 		env.view.drop()
 		for _, cell in cells do
 			cell:Destroy()

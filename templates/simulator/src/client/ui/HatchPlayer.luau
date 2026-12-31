@@ -75,10 +75,20 @@ function HatchPlayer.new(env: any)
 		end)
 		local featured, fast = card[1], env.fast()
 		local gated = not motion.enabled()
-		beats =
-			rules.timeline(env.presets, featured.rank, featured.top, { fast = fast, gated = gated })
+		local epic = featured.rank == featured.top and featured.top > 1
+		beats = rules.timeline(
+			env.presets,
+			featured.rank,
+			featured.top,
+			{ fast = fast, gated = gated, epic = epic }
+		)
 		local swing = env.presets.rock.time * (if fast then rules.FAST else 1)
-		moves.set(card, featured, rules.wobbles(swing, featured.rank, featured.top))
+		moves.set(
+			card,
+			featured,
+			rules.wobbles(swing, featured.rank, featured.top),
+			if epic then beats[1].seconds else nil
+		)
 		stage.paint({
 			hex = featured.hex,
 			word = featured.word,

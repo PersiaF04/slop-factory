@@ -33,6 +33,19 @@ return function(t)
 		end
 	end)
 
+	t.test(
+		"the rarest possible hatch starts with a 3-2-1 countdown; gated motion skips it",
+		function()
+			local epic = HatchReveal.timeline(Motion.HATCH, 5, 5, { epic = true })
+			t.expect(phases(epic) == "countdown,enter,anticipate,wobble,tear,reveal,hold,dismiss")
+			t.expect(epic[1].seconds == HatchReveal.COUNTDOWN, "the countdown's length")
+			local common = HatchReveal.timeline(Motion.HATCH, 1, 5, {})
+			t.expect(not common[1].phase:find("countdown", 1, true), "common: no countdown")
+			local gated = HatchReveal.timeline(Motion.HATCH, 5, 5, { epic = true, gated = true })
+			t.expect(phases(gated) == "reveal,hold,dismiss", "reduced motion stays immediate")
+		end
+	)
+
 	t.test("wobbles shorten each swing, and rarer eggs rock more", function()
 		local common = HatchReveal.wobbles(0.16, 1, 5)
 		local rarest = HatchReveal.wobbles(0.16, 5, 5)

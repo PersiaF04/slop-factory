@@ -76,6 +76,13 @@ return function(t)
 		t.expect(log.reports[1] == true and not stage.root.Visible, "skipped and closed")
 	end)
 
+	t.test("a hatch of the rarest tier gets the countdown beat", function()
+		local player = rig()
+		player.push({ critter(5) }, false)
+		-- rig's moves mock does not draw, but HatchPlayer still schedules the epic phase.
+		t.expect(HatchReveal.timeline(Motion.HATCH, 5, 5, { epic = true })[1].phase == "countdown")
+	end)
+
 	t.test("Auto Hatch keeps to toasts; a batch while showing waits its turn", function()
 		local player, stage, log, run = rig()
 		player.push({ critter(1) }, true)
